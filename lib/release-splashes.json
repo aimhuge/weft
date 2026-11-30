@@ -1,4 +1,11 @@
 {
+  "0.9.2": {
+    "lines": [
+      "Use Ask in New thread for quick questions. When the answer is ready, the thread files itself in Done.",
+      "A thread waiting for your answer can hold a restart for up to ten minutes. It asks again after Weft reopens.",
+      "Switching cards no longer crashes the browser pane when a tab closes unexpectedly."
+    ]
+  },
   "0.9.1": {
     "lines": [
       "Your AI can now work in your own Chrome, so it reaches pages that need your sign-in, like Substack.",

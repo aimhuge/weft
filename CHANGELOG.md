@@ -8,9 +8,22 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-11-30
+
+### Added
+
+- **Ask mode for quick questions.** The New thread dialog has an **Ask** switch beside Start (it's the first chip on a phone). An Ask card runs on the same warm CLI, so the reply still starts in about 2 seconds. The reply is the answer: no stage, plan page or review tour. Once it has answered, the card files itself in Done, tagged `ask`. It never waits in Review and never runs the Done move's commit and push. Reply to it and it reopens like any card. When the question turns into real work, right-click → **Make It a Build Thread**. Works on weft.zip and on Weft Workers too (`lib/ask-mode.ts`, `components/AskSwitch.tsx`, `lib/turn-env.ts`, `lib/runner-turn.ts`).
+
 ### Changed
 
+- **📄 README and weft.zip ready for launch.** The README now opens with what Weft is in one sentence, Mac and Windows download links, a one-line source install, a hero image and three bullets (one shared checkout with ~2s replies and symbol claims, the agent-driven browser pane with a review tour, the 🔐 vault and webhook relay), plus a plain license line: FSL-1.1-ALv2, Apache 2.0 after two years. weft.zip's plans section gains a `#plans` anchor and "What Weft sends home", five honest lines on analytics with a link to the privacy policy. Its fine print no longer says "open source", and the link-preview image says Mac and Windows (`README.md`, `components/home/SendsHome.tsx`, `lib/home-sends-home.ts`, `components/home/Plans.tsx`, `app/opengraph-image.tsx`).
 - **YOLO threads can read Claude's transcripts.** A card in YOLO can now read your past sessions under `~/.claude/projects/` with Read, Grep, Glob and read-only shell commands (`cat`, `jq`, `grep`, `find`, or a node or python one-liner that writes to /tmp). You no longer have to run the export yourself in Terminal. Only reading is allowed: in every mode, Claude's settings, hooks, `~/.claude.json`, `.env` files and Weft's own data stay sealed, and so does writing into transcripts. A card that isn't in YOLO is now told to ask you to switch it to YOLO. The mode is checked on every tool call, so switching a card to YOLO mid-thread works on its next step (`lib/secret-guard-transcripts.ts`, `lib/secret-guard-tool.ts`, `lib/secret-guard-why.ts`).
+
+### Fixed
+
+- **Replies to a worker's cards no longer vanish while it waits to restart.** A card stopped on a question used to hold a restart, and on a Weft Worker every message sent to any of its cards, until someone answered. Now an unanswered question holds a restart or a worker's update for 10 minutes at most, then the card picks its turn back up and asks again. The review tour shows the messages held on its card (with take-back and cancel), the open worker card says which card its update is waiting on, Done in the tour sends one `/weft:done` instead of stacking one per click, and a held slash command goes out on its own instead of joined into a longer message (`lib/ask-grace.ts`, `lib/restart-when-idle.ts`, `lib/worker-update-loop.ts`, `lib/scheduled-hold.ts`, `components/ReviewPanelTour.tsx`, `components/OpenCard.tsx`).
+
+- **Fixed a browser-pane crash when switching cards.** Weft removes a tab when Electron destroys its page and can open a fresh tab when you return to that card.
 
 ## [0.9.1] - 2026-11-24
 
