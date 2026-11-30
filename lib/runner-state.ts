@@ -75,6 +75,9 @@ export class Inbox implements AsyncIterable<SDKUserMessage> {
 
 // What a CLI process is started with. A spare's spec has no session yet.
 export interface Spec {
+  // The card this thread runs as, so the prompt can name it: the thread needs its own id to find
+  // and read its own thread (mcp__board__read_thread). A spare's spec has none until a card takes it.
+  cardId?: string;
   // Where the CLI runs: the card's folder, or its worktree when it's isolated (lib/work-dir.ts).
   cwd: string;
   // The card's project folder when cwd is a worktree, for what's kept per project (webhooks, the changelog, new cards).
@@ -236,6 +239,7 @@ export function specFor(card: Card): Spec {
   const cardModel = modelOn(card.backend, card.model);
   const settingsModel = goose ? gooseModelId() : "";
   return {
+    cardId: card.id,
     cwd: workDir(card),
     ...(card.worktree ? { project: card.cwd } : {}),
     backend: card.backend,

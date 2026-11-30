@@ -15,6 +15,8 @@ let utilization: { fiveHour: number; sevenDay: number };
 // Antigravity's quota is its own module's (lib/antigravity-usage.test.ts): never run the real agy here.
 const agyUsage = vi.hoisted(() => vi.fn(() => Promise.resolve(false)));
 vi.mock("./antigravity-usage", () => ({ pollAntigravityUsage: agyUsage }));
+const codexUsage = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock("./codex-usage", () => ({ pollCodexUsage: codexUsage }));
 
 vi.mock("./runner-session", () => ({
   open: vi.fn(() => ({
@@ -61,14 +63,17 @@ async function load() {
 }
 
 describe("startLimitPoll", () => {
-  it("asks agy for Antigravity's quota on every tick", async () => {
+  it("asks Antigravity and Codex for their quotas on every tick regardless of the default CLI", async () => {
     const { startLimitPoll, LIMITS_POLL_MS } = await load();
     agyUsage.mockClear();
+    codexUsage.mockClear();
     startLimitPoll();
     await vi.advanceTimersByTimeAsync(0);
     expect(agyUsage).toHaveBeenCalledWith(1_800_000_000_000);
+    expect(codexUsage).toHaveBeenCalledWith(1_800_000_000_000);
     await vi.advanceTimersByTimeAsync(LIMITS_POLL_MS);
     expect(agyUsage).toHaveBeenCalledTimes(2);
+    expect(codexUsage).toHaveBeenCalledTimes(2);
   });
 
   it("records a sample on the first tick and on every interval, idempotently", async () => {
@@ -97,15 +102,17 @@ describe("startLimitPoll", () => {
     ]);
   });
 
-  it("does nothing for codex (no equivalent CLI usage API yet)", async () => {
+  it("reads Codex usage through its own poll with no Agent SDK call", async () => {
     vi.doMock("./settings", () => ({
       defaultBackend: () => "codex" as const,
       listProjects: () => [{ path: "/repo", lastUsedAt: 1 }],
     }));
     const { startLimitPoll } = await load();
+    codexUsage.mockClear();
     startLimitPoll();
     await vi.advanceTimersByTimeAsync(0);
-    expect(lines()).toEqual([]);
+    expect(codexUsage).toHaveBeenCalledOnce();
+    expect(usageMock).not.toHaveBeenCalled();
   });
 
   it("does nothing for Antigravity, which reads its usage with agy itself", async () => {

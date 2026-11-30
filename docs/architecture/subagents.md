@@ -18,8 +18,8 @@ at once. The copilot is left out (it runs the board, not code).
 ## The setting
 
 `SubagentModel` is `"choose"`, `"inherit"`, or a model id from `MODELS` in `lib/new-thread.ts` (Claude: Fable 5.2, Fable 5.1,
-Opus 5.5, Sonnet 5.5, Haiku 5.5; Puku: Opus 4.8, Puku AI 2.8, Puku AI 2.7). The picker groups the ids under Claude and
-Puku, so a new model added to `MODELS` shows up here without another edit. `subagentBackend(id)` says which CLI serves it.
+Opus 5.5, Sonnet 5.5, Haiku 5.5; Puku: Opus 4.8, Puku AI 2.8, Puku AI 2.7; Codex: explicit GPT model ids).
+The picker groups models by CLI. `subagentBackend(id)` says which CLI serves each id.
 
 | Pick | Prompt | Env |
 | --- | --- | --- |
@@ -51,6 +51,9 @@ stdout is the report. Read-only by default; the thread adds `Edit Write` to `--a
 files. Several Bash calls in one message run in parallel, and `run_in_background` covers long ones. A single read-only run
 took about 13s on puku-cli and 17s on claude. If the other CLI isn't installed or logged in, the thread is told to say so
 and use the Agent tool.
+
+An explicit Codex pick uses `codex exec --model <id>` in a read-only sandbox, including from a Codex parent
+thread. The parent applies any edits.
 
 ## Patterns
 

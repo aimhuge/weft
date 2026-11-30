@@ -27,10 +27,10 @@ const session = (over: Record<string, unknown> = {}, spec: Record<string, unknow
 
 describe("argsFor", () => {
   it("starts a new session with the folder, model, images, effort and sandbox", () => {
-    const args = argsFor(session({}, { model: "gpt-5", effort: "high", permissionMode: "acceptEdits" }), ["a.png", "b.png"], ["--config", "mcp"]);
+    const args = argsFor(session({}, { model: "gpt-6.2-sol", effort: "high", permissionMode: "acceptEdits" }), ["a.png", "b.png"], ["--config", "mcp"]);
     expect(args).toEqual([
       "exec", "--json", "--cd", "/proj", "--skip-git-repo-check", "--config", "mcp",
-      "--model", "gpt-5", "--image", "a.png", "--image", "b.png",
+      "--model", "gpt-6.2-sol", "--image", "a.png", "--image", "b.png",
       "--config", 'model_reasoning_effort="high"',
       "--sandbox", "workspace-write", "--config", 'approval_policy="never"', "-",
     ]);
@@ -52,8 +52,8 @@ describe("argsFor", () => {
   });
 
   it("resumes a saved session by id, keeping only the model and images", () => {
-    const fromSession = argsFor(session({ sessionId: "s1" }, { model: "m" }), ["i.png"], ["--config", "x"]);
-    expect(fromSession).toEqual(["exec", "resume", "--json", "--config", "x", "--model", "m", "--image", "i.png", "s1", "-"]);
+    const fromSession = argsFor(session({ sessionId: "s1" }, { model: "gpt-6.2-astra" }), ["i.png"], ["--config", "x"]);
+    expect(fromSession).toEqual(["exec", "resume", "--json", "--config", "x", "--model", "gpt-6.2-astra", "--image", "i.png", "s1", "-"]);
     expect(argsFor(session({}, { sessionId: "s2" }), [])).toEqual(["exec", "resume", "--json", "s2", "-"]);
   });
 });

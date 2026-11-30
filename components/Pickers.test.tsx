@@ -14,9 +14,9 @@ describe("ModelPicker", () => {
     const list = openModels("Model");
     expect(within(list).getByRole("group", { name: "Claude Code" })).toBeInTheDocument();
     expect(within(list).getByRole("group", { name: "puku-cli" })).toBeInTheDocument();
-    expect(within(list).getByRole("group", { name: /^Codex/ })).toBeInTheDocument();
-    // Codex's model lives in its own config, so its one row names it.
-    expect(within(list).getByRole("option", { name: rowName("Codex’s configured model") })).toBeInTheDocument();
+    const codex = within(within(list).getByRole("group", { name: /^Codex/ }));
+    expect(codex.getByRole("option", { name: rowName("Codex’s configured model") })).toBeInTheDocument();
+    expect(codex.getByRole("option", { name: rowName("GPT-6.2 Sol") })).toBeInTheDocument();
   });
 
   it("shows the picked model's name in the field", () => {
@@ -36,8 +36,8 @@ describe("ModelPicker", () => {
   it("forwards the picked value", () => {
     const onChange = vi.fn();
     render(<ModelPicker value="claude-opus-5-5" onChange={onChange} label="Model" />);
-    pickModel("Model", "Opus 4.8");
-    expect(onChange).toHaveBeenCalledWith("opus-4.8");
+    pickModel("Model", "GPT-6.2 Astra");
+    expect(onChange).toHaveBeenCalledWith("gpt-6.2-astra");
   });
 
   it("narrows the list to what's typed, across every CLI", () => {
@@ -76,7 +76,7 @@ describe("ModelPicker as the CLI picker", () => {
     render(<ModelPicker value="" onChange={onChange} label="Model" cli={{ backend: "puku", onPick }} />);
     // No model picked: the field shows the model puku-cli runs, not a "let it choose" row.
     expect(screen.getByRole("combobox", { name: "Model" })).toHaveValue("Opus 4.8");
-    // Codex's model lives in its own config, so its one row is that model, and it picks the CLI.
+    // The configured-model row selects Codex and lets it use its own config.
     expect(within(openModels("Model")).getAllByRole("option", { name: rowName("Codex’s configured model") })).toHaveLength(1);
     pickModel("Model", "Codex’s configured model");
     expect(onPick).toHaveBeenCalledWith("codex");

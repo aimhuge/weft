@@ -41,7 +41,7 @@ export function isBackend(value: string): value is Backend {
  * Empty for a CLI whose model lives in its own config (Codex, Goose, Antigravity) — those have their own row.
  */
 export function cliChoiceModel(backend: Backend): string {
-  if (backend === "goose" || backend === "antigravity") return "";
+  if (backend === "codex" || backend === "goose" || backend === "antigravity") return "";
   return MODELS[backend].find((m) => !CLI_DEFAULT_IDS.has(m.id))?.id ?? "";
 }
 

@@ -32,7 +32,7 @@ describe("the rows of a menu", () => {
   });
 
   it("gives a CLI whose model lives in its own config one row for it", () => {
-    expect(optionsFor("codex").map((r) => r.label)).toEqual(["Codex’s configured model"]);
+    expect(optionsFor("codex")[0]?.label).toBe("Codex’s configured model");
     expect(optionsFor("goose").map((r) => r.label)).toContain("Your BYOK model");
   });
 

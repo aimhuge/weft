@@ -83,7 +83,19 @@ export const MODELS: Record<Backend, { id: string; label: string }[]> = {
     { id: "puku-ai-2.8", label: "Puku AI 2.8" },
     { id: "puku-ai-2.7", label: "Puku AI 2.7" },
   ],
-  codex: [{ id: CODEX_DEFAULT_MODEL, label: "Codex’s configured model" }],
+  codex: [
+    { id: CODEX_DEFAULT_MODEL, label: "Codex’s configured model" },
+    { id: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
+    { id: "gpt-6.2-astra", label: "GPT-6.2 Astra" },
+    { id: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
+    { id: "gpt-6.1-sol", label: "GPT-6.1 Sol" },
+    { id: "gpt-6-astra", label: "GPT-6 Astra" },
+    { id: "gpt-6-sol", label: "GPT-6 Sol" },
+    { id: "gpt-6-luna", label: "GPT-6 Luna" },
+    { id: "gpt-5.6-sol", label: "GPT-5.6 Sol" },
+    { id: "gpt-5.6-terra", label: "GPT-5.6 Terra" },
+    { id: "gpt-5.6-luna", label: "GPT-5.6 Luna" },
+  ],
   // Goose's models come from the provider the user set up (lib/goose-provider.ts): each provider
   // serves its own ids, so a fixed list here would be wrong for all but one of them. This is the
   // one row every Goose menu has — the provider's own pick.

@@ -34,9 +34,9 @@ describe("NewThreadDefaults", () => {
     render(<NewThreadDefaults backend="claude" onBackend={onBackend} />);
     pickModel("Default model", "Codex’s configured model");
     expect(onBackend).toHaveBeenCalledWith("codex");
-    pickModel("Default model", "Opus 4.8");
-    expect(onBackend).toHaveBeenLastCalledWith("puku");
-    // No "the CLI chooses" row left to pick: the count is the two picks above.
+    pickModel("Default model", "GPT-6.2 Sol");
+    expect(onBackend).toHaveBeenLastCalledWith("codex");
+    expect(localStorage.getItem("weft.model.codex")).toBe("gpt-6.2-sol");
     expect(onBackend).toHaveBeenCalledTimes(2);
   });
 });

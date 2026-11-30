@@ -1,4 +1,5 @@
 import { pollAntigravityUsage } from "./antigravity-usage";
+import { pollCodexUsage } from "./codex-usage";
 import { globalSingleton } from "./global-singleton";
 import { defaultBackend, listProjects } from "./settings";
 import { recordLimits, setOnLimitReset } from "./limit-history";
@@ -14,8 +15,7 @@ import type { Backend } from "./types";
 // This poller asks the CLI for its 5-hour and weekly windows every LIMITS_POLL_MS, recording the same
 // shape `recordLimits` already takes. The CLI's `usage_EXPERIMENTAL_*` is a local in-process read of
 // the CLI's bookkeeping (no network, no tokens); the cost is one process startup on the first poll if
-// no spare is open yet, and zero once one is. Codex has no equivalent yet, so the chart still shows
-// its "no log yet" stretches there.
+// no spare is open yet, and zero once one is. Codex and Antigravity have separate usage commands.
 
 export const LIMITS_POLL_MS = 15 * 60_000;
 
@@ -92,10 +92,11 @@ async function withSession<T>(backend: Backend, cwd: string, ask: (session: Sess
 }
 
 async function pollOnce(now = Date.now()): Promise<void> {
-  // Antigravity's quota comes from `agy -p /usage` on the same tick, whatever the default CLI (lib/antigravity-usage.ts).
+  // Codex and Antigravity read their own account limits on each tick, whatever the default CLI.
   void pollAntigravityUsage(now);
+  void pollCodexUsage(now);
   const backend = pollBackend();
-  // Neither has the Agent SDK's usage call; Antigravity's is read above.
+  // Neither has the Agent SDK's usage call.
   if (backend === "codex" || backend === "antigravity") return;
   const cwd = pollCwd();
   if (!cwd) return;

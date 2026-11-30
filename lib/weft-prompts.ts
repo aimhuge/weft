@@ -68,7 +68,15 @@ export function promptsBuild() {
   return `${PINNED}:${sha(`${threadPrompt()}\n${subagentModelFor()}\n${savedAgentsHash()}`)}`;
 }
 
-export type PromptSpec = { backend: Backend; copilot?: boolean; persona?: string; agent?: string; project?: string };
+export type PromptSpec = { backend: Backend; copilot?: boolean; persona?: string; agent?: string; project?: string; cardId?: string };
+
+// Which card this thread is. Without it a thread can't find its own conversation: it has to guess
+// its id from list_cards, and reading the transcript meant reaching into ~/.weft/threads, which is
+// outside the CLI's working-directory scope and so refused. The id is the card's own, so a thread
+// that names it can read its thread through mcp__board__read_thread.
+export function thisCardPrompt(cardId: string): string {
+  return `This thread is card ${cardId} on the board (the id list_cards gives, before the column and the title). Use it with mcp__board__read_thread to read your own conversation — the user messages, your replies, the tool calls and the permission requests — when you need to see what was said or done earlier, especially after a restart or a resume, where you have no memory of it. It reads any card's thread, so give it another card's id to read that one.`;
+}
 
 // An isolated card's thread (docs/architecture/worktrees.md): cwd is its own worktree, and Weft lands the branch on Done.
 export const ISOLATED_PROMPT = `This card is isolated: your working directory is a git worktree of its own (under ~/.weft/worktrees), on its own branch (weft/* unless the user picked one), made from the project's HEAD or that branch. Other cards' half-done edits aren't here, and yours aren't in their folder. Work, test, typecheck and run the dev server here, never in the project folder itself. Commit on this branch as you go (by path or git add -A both fine here; reset and restore only touch your own work). Don't push and don't merge (in /weft:done, commit with commit.sh, then skip push.sh and deploy.mjs: pushing would publish your branch): when the card moves to Done, Weft commits what's left, rebases your branch on the project's branch and fast-forwards the project to it. If that rebase conflicts, Weft tells you which files; resolve them here and the next Done lands it.`;
@@ -85,12 +93,12 @@ export function toolPrompts(worker = onWorker()): string[] {
 
 // Weft's part of the system prompt. Puku's gateway drops it, so a puku session sends it in its first message (lib/puku-context.ts).
 export function weftSystemPrompt(spec: PromptSpec): string {
-  const key = `${promptsBuild()}|${spec.copilot ? `copilot:${personaOf(spec.persona).id}` : `${spec.backend}:${agentOf(spec.agent, listAgents()).id}`}${spec.project ? "|isolated" : ""}`;
+  const key = `${promptsBuild()}|${spec.copilot ? `copilot:${personaOf(spec.persona).id}` : `${spec.backend}:${agentOf(spec.agent, listAgents()).id}`}${spec.project ? "|isolated" : ""}${spec.cardId ? `|card:${spec.cardId}` : ""}`;
   const cached = built.get(key);
   if (cached !== undefined) return cached;
   const parts = spec.copilot
     ? [WEFT_SOUL_PROMPT, BROWSER_PROMPT, COPILOT_PROMPT, personaOf(spec.persona).prompt, ENV_PROMPT].filter(Boolean)
-    : [agentOf(spec.agent, listAgents()).soul, ...toolPrompts(), reachesChrome(spec) ? CHROME_PROMPT : "", SIMULATOR_PROMPT, decisionsPrompt(spec.backend), RESTART_PROMPT, subagentPrompt(subagentModelFor(), spec.backend), threadPrompt(), REVIEW_PROMPT, ENV_PROMPT, spec.project ? ISOLATED_PROMPT : ""].filter(Boolean);
+    : [agentOf(spec.agent, listAgents()).soul, ...toolPrompts(), reachesChrome(spec) ? CHROME_PROMPT : "", SIMULATOR_PROMPT, decisionsPrompt(spec.backend), RESTART_PROMPT, subagentPrompt(subagentModelFor(), spec.backend), threadPrompt(), REVIEW_PROMPT, ENV_PROMPT, spec.project ? ISOLATED_PROMPT : "", spec.cardId ? thisCardPrompt(spec.cardId) : ""].filter(Boolean);
   // A settings change makes a new key; the old prompts are of no further use.
   if (built.size >= 8) built.clear();
   const text = parts.join("\n\n");

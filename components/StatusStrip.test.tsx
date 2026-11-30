@@ -59,6 +59,11 @@ describe("StatusStrip", () => {
     expect(out).toContain("150.0k/200.0k");
   });
 
+  it("shows Codex account windows in its thread footer", () => {
+    plans = { claude: CLAUDE, codex: { reportedAt: 2, fiveHour: { used: 25 }, sevenDay: { used: 40 } } };
+    expect(text(<StatusStrip backend="codex" stats={{ model: "gpt-6.2-sol" }} />)).toBe("[codex · gpt-6.2-sol]5hr:75%7d:60%");
+  });
+
   it("shows the stack size alone when there is no window to measure it against", () => {
     const out = text(<StatusStrip backend="claude" stats={{ contextUsed: 30, contextTokens: 50_000 }} />);
     expect(out).toContain("ctx:70%");

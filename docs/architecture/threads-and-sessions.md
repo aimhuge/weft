@@ -32,7 +32,9 @@ Codex is driven separately by `lib/codex-runner.ts`. A turn starts with `codex e
 JSONL events for assistant text, command output, file changes and completion, and saves the `thread_id`
 on the card. Later turns use `codex exec resume --json <thread_id> -`, so the conversation survives the
 short-lived CLI process. The initial command receives the card folder, sandbox mode, model and reasoning
-effort. The resume command supports a model override but no sandbox or reasoning-effort flags; Codex
+effort. The Codex group in the model picker uses the shared catalog in `lib/new-thread.ts`.
+Picking an explicit model passes its id to `--model` on both fresh and resumed turns.
+The configured-model row leaves model selection to Codex. The resume command supports a model override but no sandbox or reasoning-effort flags; Codex
 keeps the original sandbox and effort for that saved session. Starting a fresh Codex session is required
 to change either. Weft maps its
 permission choices to Codex sandbox settings and uses Codex's own approval flow.

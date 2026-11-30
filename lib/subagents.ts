@@ -78,6 +78,11 @@ function crossCli(model: string | undefined, backend: Backend, thread: Backend =
   const id = model ? bareModel(model) : undefined;
   const why = model ? `Subagents run on ${subagentLabel(model)} (the user's Weft setting)${reach}.` : "Subagents run on the same provider and model as this thread.";
   const tail = `Several Bash calls in one message run in parallel; use run_in_background for long ones. If it fails because ${COMMAND[backend]} isn't installed or logged in, say so and ${fallback}.`;
+  if (backend === "codex") {
+    return `Subagents run on ${subagentLabel(model ?? "")} (the user's Weft setting). Run each one with Bash:
+codex exec --sandbox read-only -c 'approval_policy="never"' --model ${id} "<self-contained task>"
+Its output is the subagent's report. Keep the subagent read-only and apply any edits in the parent thread. ${tail}`;
+  }
   if (backend === "antigravity") {
     // agy's print mode takes no tool list or permission flag: --mode plan keeps a read-only subagent read-only.
     return `${why} Run each one with Bash instead:
@@ -111,7 +116,7 @@ export function subagentPrompt(model: SubagentModel, backend: Backend): string {
   if (model === "choose") return backend === "claude" ? `${DELEGATE}\n\n${CHOOSE}` : DELEGATE;
   if (model === "inherit") return `${DELEGATE}\n\nSubagents run on the same model as this thread (the user's Weft setting), so leave the Agent tool's model input out.`;
   const serves = subagentBackend(model);
-  if (serves && serves !== backend) return `${DELEGATE}\n\n${crossCli(model, serves)}`;
+  if (serves && (serves !== backend || serves === "codex")) return `${DELEGATE}\n\n${crossCli(model, serves)}`;
   return `${DELEGATE}\n\nSubagents run on ${subagentLabel(model)} (the user's Weft setting), so leave the Agent tool's model input out.`;
 }
 

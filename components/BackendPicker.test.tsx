@@ -26,8 +26,8 @@ describe("BackendPicker", () => {
     expect(screen.getByRole("group", { name: "puku-cli" })).toBeInTheDocument();
     // Every CLI runs behind Weft's guards (lib/guards), so no heading carries a warning.
     expect(screen.getByRole("group", { name: "Codex" })).not.toHaveTextContent("guards");
-    await userEvent.click(screen.getByRole("button", { name: "Puku AI 2.7" }));
-    expect(api.switchBackend).toHaveBeenCalledWith("c1", "puku", false, "puku-ai-2.7");
+    await userEvent.click(screen.getByRole("button", { name: "GPT-6.2 Sol" }));
+    expect(api.switchBackend).toHaveBeenCalledWith("c1", "codex", false, "gpt-6.2-sol");
   });
 
   it("a puku card left with a Claude model reads as the default — there is no default model", async () => {

@@ -48,6 +48,11 @@ describe("subagents", () => {
     expect(subagentEnv("claude-haiku-5-5", "puku")).toEqual({});
   });
 
+  it.each(["claude", "codex", "goose"] as const)("pins a Codex subagent's model from a %s thread", (backend) => {
+    const text = subagentPrompt("gpt-6.2-sol", backend);
+    expect(text).toContain(`codex exec --sandbox read-only -c 'approval_policy="never"' --model gpt-6.2-sol "<self-contained task>"`);
+  });
+
   // Goose is the fourth CLI, and it takes none of Claude Code's and puku-cli's shapes: no
   // Agent tool, so no subagent-model env var, and its own `run --text` command line.
   it("labels a Goose model with Goose, not Codex", () => {

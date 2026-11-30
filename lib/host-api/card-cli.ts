@@ -53,9 +53,7 @@ export async function rerunModelVerb({ id, model }: { id: string; model: unknown
     throw new Error("model must be a non-empty string.");
   }
   const backend = backendFor(model);
-  // backendFor returns undefined for codex's default ("codex-default") because MODELS.codex
-  // only lists that one model and the picker recognizes it as a token, not as a CLI lookup.
-  // Any id in MODELS, regardless of CLI, is a valid backup.
+  // backendFor skips the Codex default sentinel. The catalog also accepts that picker value.
   const inAnyCli = ALL_MODEL_IDS.has(model);
   if (!backend && !inAnyCli) {
     throw new Error(`${model} isn't a model any installed CLI serves.`);

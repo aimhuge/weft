@@ -92,7 +92,7 @@ export default function BackendPicker({ card, up = false }: { card: Card; up?: b
         {up && <Icon name="chevronDown" size={12} className="shrink-0 text-muted" />}
       </button>
       {open && (
-        <div className={`absolute left-0 z-30 w-48 rounded-lg ${up ? "bottom-full mb-1 max-h-[60vh] overflow-y-auto" : "top-full mt-1"} border border-line bg-panel p-1 shadow-lg`}>
+        <div className={`absolute left-0 z-30 max-h-[60vh] w-48 overflow-y-auto rounded-lg ${up ? "bottom-full mb-1" : "top-full mt-1"} border border-line bg-panel p-1 shadow-lg`}>
           <div role="group" aria-label={t("Default")}>
             <button
               type="button"
