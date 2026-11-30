@@ -168,6 +168,21 @@ describe("the note under a worker card's thread", () => {
     expect(note()).toBe("1 change waits for Your worker to take it.");
   });
 
+  it("names the card a held update waits on, but not the worker's other notes", () => {
+    const held = "Update to c749483 is waiting for a card: “Move cards” (needs your answer).";
+    setup({ worker: { name: "m1mini", status: "online", note: `${held} Browser runs without sandbox.` } });
+    expect(note()).toBe(`m1mini: ${held}`);
+    cleanup();
+    setup({ worker: { name: "m1mini", status: "online", note: "Browser runs without sandbox." } });
+    expect(note()).toBe("");
+  });
+
+  it("puts a held update under the queued changes", () => {
+    queued.count = 1;
+    setup({ worker: { name: "m1mini", status: "online", note: "Update to abc is waiting for the worker to go idle." } });
+    expect(note()).toBe("1 change waits for m1mini to take it.m1mini: Update to abc is waiting for the worker to go idle.");
+  });
+
   it("isn't there for a card on this Mac", () => {
     queued.count = 3;
     setup({ card: { ...card, cwd: "/r" }, worker: undefined });

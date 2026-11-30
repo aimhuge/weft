@@ -61,6 +61,9 @@ export interface NewCardDialogLogic {
   // Who the thread is (lib/agents.ts): the folder's default (Settings → Agents) until you pick one, Builder when it has none.
   agent: ThreadAgent;
   setAgent: (a: ThreadAgent) => void;
+  // Ask: a quick question that settles in Done once answered (lib/ask-mode.ts).
+  ask: boolean;
+  setAsk: (on: boolean) => void;
   promptLength: number;
   submit: (
     start: boolean,
@@ -133,6 +136,8 @@ export function useNewCardDialog(
   const { isolated, setIsolated, toggleIsolated, branch, pickBranch, promptLength, notePrompt } = useIsolate(cwd, local);
   // The agent you picked here; a new folder goes back to its own default.
   const [pickedAgent, setAgent] = useState<ThreadAgent | null>(null);
+  // Ask: a quick question that settles in Done once answered (lib/ask-mode.ts), the footer's switch.
+  const [ask, setAsk] = useState(false);
   const { projects: projectAgents } = useAgentList();
   const agent = pickedAgent ?? projectAgents[cwd] ?? "builder";
 
@@ -242,6 +247,7 @@ export function useNewCardDialog(
           model: bareModel(model),
           effort: effortFor(backend, effort),
           ...(isolated ? { isolated: true, ...(branch ? { branch } : {}) } : {}),
+          ...(ask ? { ask: true } : {}),
           // Always named, so Builder picked here wins over the folder's default.
           agent,
           start,
@@ -265,7 +271,7 @@ export function useNewCardDialog(
         setBusy(false);
       }
     },
-    [busy, cwd, home, backend, permissionMode, model, effort, isolated, branch, agent, promptToStart, local],
+    [busy, cwd, home, backend, permissionMode, model, effort, isolated, branch, ask, agent, promptToStart, local],
   );
 
   return {
@@ -295,6 +301,8 @@ export function useNewCardDialog(
     pickBranch,
     agent,
     setAgent,
+    ask,
+    setAsk,
     promptLength,
     submit,
   };

@@ -199,6 +199,8 @@ describe("boardFrom", () => {
     expect(boardFrom([quiet], folders, [], NOW, { known: new Set(["w1"]), present: new Map([["w1", "busy"]]) }).projects[0]!.status).toBe("busy");
     expect(boardFrom([quiet], folders, [], NOW, { known: new Set(["w1"]), present: new Map() }).projects[0]!.status).toBe("offline");
     expect(boardFrom([quiet], folders, [], NOW).projects[0]!.status).toBe("online");
+    expect(boardFrom([{ ...quiet, update_note: "Update to a is waiting for the worker to go idle." }], folders, [], NOW).projects[0]!.note).toBe("Update to a is waiting for the worker to go idle.");
+    expect(boardFrom([quiet], folders, [], NOW).projects[0]).not.toHaveProperty("note");
   });
 
   it("reads a worker that has never been seen as offline", () => {

@@ -1,7 +1,6 @@
 // The side browser pane: a native view laid over the board where the board's placeholder sits.
 // The board drives it over IPC; agents drive it through a token-protected control server on
 // 127.0.0.1 (see lib/browser-tools.ts).
-const { WebContentsView, dialog, systemPreferences } = require("electron");
 const fs = require("node:fs");
 const http = require("node:http");
 const { isSelfUrl, isWorkerPageUrl } = require("./self-url.cjs");
@@ -23,10 +22,13 @@ const { appsDir, attachWebContentsView, createAppReload } = require("./app-reloa
 const { createPaneTabs } = require("./pane-tabs.cjs");
 const { createPaneFind } = require("./pane-find.cjs");
 const { addressBarUrl, normalizeUrl, tabState } = require("./pane-url.cjs");
-const { PANE_PARTITION, paneWebPreferences, placeView } = require("./pane-view.cjs");
+const { PANE_PARTITION, paneWebPreferences, placeView, loadInView } = require("./pane-view.cjs");
 
 
-function createBrowserPane({ getWindow, getAppView, token, onContents, pages, onLink, secrets, secretRun = () => undefined, routes: moreRoutes = {}, askUser, sites }) {
+function createBrowserPane(
+  { getWindow, getAppView, token, onContents, pages, onLink, secrets, secretRun = () => undefined, routes: moreRoutes = {}, askUser, sites },
+  { WebContentsView, dialog, systemPreferences } = require("electron"),
+) {
   // Each card (keyed by card id) has its own tabs, so each review keeps its own browser; "board" is the
   // one shown with no card open. Only the active card's current tab is on screen (electron/pane-tabs.cjs).
   const tabs = createPaneTabs();
@@ -73,14 +75,15 @@ function createBrowserPane({ getWindow, getAppView, token, onContents, pages, on
   }
 
   function sendState() {
-    const appView = getAppView();
-    if (appView && !appView.webContents.isDestroyed()) appView.webContents.send("browser:state", state());
+    boardContents()?.send("browser:state", state());
   }
 
   function layout() {
     for (const { key, view } of tabs.all()) {
+      const wc = view.webContents;
+      if (!wc || wc.isDestroyed()) continue;
       // Until a page loads, the board shows its own placeholder instead of a blank view.
-      const hasPage = Boolean(view.webContents.getURL());
+      const hasPage = Boolean(wc.getURL());
       const cardsCurrent = view === viewOf(key);
       const onScreen = key === active && cardsCurrent && visible && hasPage && bounds.width > 0 && bounds.height > 0;
       placeView(view, { bounds, onScreen, cardsCurrent, focusBoard: () => boardContents()?.focus() });
@@ -100,7 +103,14 @@ function createBrowserPane({ getWindow, getAppView, token, onContents, pages, on
   // A new tab for a card, after its current one, and on screen if the card is.
   function addTab(key) {
     const view = createView(key);
-    tabs.add(key, view);
+    const { id } = tabs.add(key, view);
+    view.webContents.once("destroyed", () => {
+      // Electron can destroy contents independently of the tab strip, even for a card off screen.
+      if (!tabs.close(key, id, { keepLast: false })) return;
+      detach(view);
+      layout();
+      if (key === active) sendState();
+    });
     layout();
     return view;
   }
@@ -132,7 +142,7 @@ function createBrowserPane({ getWindow, getAppView, token, onContents, pages, on
       else {
         const tab = addTab(key);
         if (key === active) sendState();
-        loadInView(tab, url).catch(() => {});
+        loadInView(tab, url, boardContents).catch(() => {});
       }
       return { action: "deny" };
     });
@@ -162,11 +172,15 @@ function createBrowserPane({ getWindow, getAppView, token, onContents, pages, on
     return view;
   }
 
+  function detach(view) {
+    const win = getWindow();
+    if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
+  }
+
   function destroy(view) {
-    try {
-      getWindow().contentView.removeChildView(view);
-      view.webContents.close();
-    } catch {}
+    detach(view);
+    const wc = view.webContents;
+    if (wc && !wc.isDestroyed()) wc.close();
   }
 
   // Tabs act on the open card's browser, the one on screen.
@@ -291,21 +305,7 @@ function createBrowserPane({ getWindow, getAppView, token, onContents, pages, on
     // opts.newTab (an agent's open_url new_tab) keeps the card's current page in its own tab.
     const v = opts.newTab && prior ? addTab(targetKey) : ensure(targetKey);
     if (targetKey === active) setVisible(true);
-    return loadInView(v, url);
-  }
-
-  // Loading a page takes keyboard focus; an agent's page shouldn't pull it out of the board mid-typing.
-  async function loadInView(v, url) {
-    const boardFocused = Boolean(boardContents()?.isFocused());
-    try {
-      await v.webContents.loadURL(url);
-    } catch (err) {
-      // Redirects reject the first load with ERR_ABORTED; the page still loads.
-      if (err.code !== "ERR_ABORTED") throw err;
-    } finally {
-      if (boardFocused && !v.webContents.isDestroyed() && v.webContents.isFocused()) boardContents()?.focus();
-    }
-    return { url: v.webContents.getURL(), title: v.webContents.getTitle() };
+    return loadInView(v, url, boardContents);
   }
 
   function requirePage(key = active) {

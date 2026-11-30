@@ -26,6 +26,10 @@ describe("remoteMenu", () => {
     expect(ids(remoteMenu([{ id: "mode:plan", label: "Plan" }, { id: "skill:", label: "x" }]))).toEqual(["mode:plan"]);
   });
 
+  it("keeps Make It a Build Thread on an Ask card: it's a card.update", () => {
+    expect(ids(remoteMenu(cardMenu(card({ ask: true }))))).toContain("build-thread");
+  });
+
   it("keeps Stop on a live card and Start on a Backlog one", () => {
     expect(ids(remoteMenu(cardMenu(card({ column: "running" }))))).toContain("stop");
     expect(ids(remoteMenu(cardMenu(card({ column: "backlog" }))))).toContain("start");

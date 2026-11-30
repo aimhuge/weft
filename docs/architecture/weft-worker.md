@@ -110,8 +110,13 @@ up 60 s and a heartbeat landed ──▶ update-trial deleted
   which points that condition at the CommonJS build); and `loadEngine()`'s `Promise.all` raced jiti's async imports, which
   hand a half-run module to a second importer (PLUGIN_DIR undefined in `lib/puku-dotenv.ts`), so it loads one at a time now.
 - **What counts as busy:** `engine.live`, the runner's real sessions (`busyCards`), for both the update and the row's
-  `busy` status. A card waiting on a permission is mid-turn, so it holds the update too, and a forgotten question holds
-  it until someone answers. An idle card's CLI does get cut, and resumes from its saved session on the next message, as after a sign-in.
+  `busy` status. A card waiting on a permission or a question is mid-turn, so it holds the update too, but only for
+  `ASK_GRACE_MS` (10 minutes, `lib/ask-grace.ts`): past that, with every busy card only asking (`idleButAsking` in
+  `lib/worker-daemon.ts`), the update goes ahead, the store marks the card interrupted on the way up and `lib/resume.ts`
+  carries its turn on, so it asks again. Before 2026-11-25 a forgotten question held the update, and with it a
+  restart-when-idle drain and every message sent to any card on the worker, indefinitely (m1mini held 30 replies,
+  ten of them `/weft:done`). A restart-when-idle drain that fires has already waited out the grace, so its check passes
+  `{ asking: true }`. An idle card's CLI does get cut, and resumes from its saved session on the next message, as after a sign-in.
 - **How a push arrives:** GitHub posts to `/api/github/push` on weft.zip (`lib/worker-push.ts`), signed with
   `WORKER_PUSH_WEBHOOK_SECRET`. A delivery for `refs/heads/main` of `aimhuge/weft` calls `worker_update_ping` (service role
   only), which sends one empty Broadcast on the public topic `worker-updates`. Every worker joins it on the socket it
@@ -125,7 +130,10 @@ up 60 s and a heartbeat landed ──▶ update-trial deleted
 - **The slow check:** hourly while the socket is joined, every 15 minutes when it isn't. On joining, it looks once, for
   anything pushed while it was away.
 - **Held updates:** the row names the cards, those asking first, up to three: `Update to abc1234 is waiting for 2 cards:
-  “Fix login” (needs your answer), “Docs”.` Card events keep that line current without touching the network, and the moment
+  “Fix login” (needs your answer), “Docs”.` When only asking cards hold it, the line adds `With no answer it updates
+  anyway in N min, and the card asks again after.` The open card on the desktop board shows the held line under its thread
+  (`WorkerNote` in `components/OpenCard.tsx`, read through `lib/worker-notes.ts` into `WorkerProject.note`), so a reply held
+  "after restart" is never silent. Card events keep that line current without touching the network, and the moment
   the worker is idle it checks. Every card event wakes that, and so do the end of a pass or clone and the 20 s heartbeat tick as a backstop. Titles are
   no new exposure: `cloud_cards` is already readable by the workspace.
 - **Update now:** a button on the worker's row, sent as an `update` command that carries nothing. It asks for the same check,

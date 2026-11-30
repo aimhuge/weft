@@ -13,6 +13,7 @@ import type { Backend } from "@/lib/types";
 import type { NewCardTransport } from "@/lib/new-card-transport";
 import Icon, { Spinner } from "./Icon";
 import StatusStrip from "./StatusStrip";
+import { AskSwitch } from "./AskSwitch";
 
 export function NewCardDialogFooter({
   error,
@@ -25,6 +26,7 @@ export function NewCardDialogFooter({
   waitsFor,
   canBacklog = true,
   minimal = false,
+  ask,
   onSubmit,
 }: {
   error: string | null;
@@ -39,11 +41,13 @@ export function NewCardDialogFooter({
   canBacklog?: boolean;
   // Simple mode's one-box dialog: just the error (or the wait) and Start; no Backlog, no hints.
   minimal?: boolean;
+  // The Ask switch (components/AskSwitch.tsx): a quick question filed in Done once answered (lib/ask-mode.ts).
+  ask?: { on: boolean; onSet: (on: boolean) => void };
   onSubmit: (start: boolean) => void;
 }) {
   const t = useUiText();
   // The button names what it does: start now, or start when the window opens.
-  const label = waitsUntil ? `${t("Start at")} ${formatAt(waitsUntil)}` : t(startBtn.label);
+  const label = startLabel(t, startBtn, waitsUntil, ask?.on);
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 px-5 pb-4 pt-3">
       <p className="min-w-0 flex-1 basis-24 truncate text-[12px]">
@@ -72,7 +76,8 @@ export function NewCardDialogFooter({
           </span>
         )}
       </p>
-      <BacklogButton shown={!minimal} busy={busy} canBacklog={canBacklog} onAdd={() => onSubmit(false)} />
+      {ask && <AskSwitch on={ask.on} onSet={ask.onSet} />}
+      <BacklogButton shown={!minimal && !ask?.on} busy={busy} canBacklog={canBacklog} onAdd={() => onSubmit(false)} />
       <button
         onClick={() => onSubmit(true)}
         disabled={!!busy}
@@ -94,6 +99,12 @@ export function NewCardDialogFooter({
       </button>
     </div>
   );
+}
+
+// The start button's words: when it waits for a window, Ask for an Ask card, else the held keys' label.
+function startLabel(t: (text: string) => string, startBtn: ReturnType<typeof startButton>, waitsUntil?: number, ask?: boolean): string {
+  if (waitsUntil) return `${t("Start at")} ${formatAt(waitsUntil)}`;
+  return ask ? t("Ask") : t(startBtn.label);
 }
 
 // Under the footer: the board's footer sits under this dialog, so its folder and plan limits show here instead (or,

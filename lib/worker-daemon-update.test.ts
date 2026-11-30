@@ -34,7 +34,19 @@ describe("the daemon's updates", () => {
     expect(update.restart).not.toHaveBeenCalled();
     d.holding.mockReturnValue([{ title: "Dark mode", asking: true }]);
     await d.daemon.checkForUpdate();
-    expect(d.setBuild).toHaveBeenLastCalledWith("0.6.6+abc1234", "Update to abc1234 is waiting for a card: “Dark mode” (needs your answer).");
+    expect(d.setBuild).toHaveBeenLastCalledWith("0.6.6+abc1234", "Update to abc1234 is waiting for a card: “Dark mode” (needs your answer). With no answer it updates anyway in 10 min, and the card asks again after.");
+  });
+
+  it("lets a restart-when-idle drain past a card that's only asking, but not past one that's working", async () => {
+    const update = fakeUpdate({ restart: true, note: null });
+    const d = makeDeps({ update });
+    d.live.mockReturnValue(true);
+    d.holding.mockReturnValue([{ title: "Dark mode", asking: false }]);
+    await d.daemon.checkForUpdate({ asking: true });
+    expect(update.restart).not.toHaveBeenCalled();
+    d.holding.mockReturnValue([{ title: "Dark mode", asking: true }]);
+    await d.daemon.checkForUpdate({ asking: true });
+    expect(update.restart).toHaveBeenCalledOnce();
   });
 
   it("isn't idle during a clone", async () => {

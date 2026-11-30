@@ -23,6 +23,7 @@ import { usePaneFull } from "@/lib/use-pane-full";
 import { useBoardSlot } from "@/lib/use-board-slot";
 import { ToolResultSourceContext } from "@/lib/use-tool-result";
 import { useWorkerQueued } from "@/lib/worker-acts";
+import { heldUpdateLine } from "@/lib/worker-notes";
 import { guarded } from "./guarded";
 import HideThread from "./HideThread";
 
@@ -97,12 +98,27 @@ export interface OpenCardProps {
 
 // A worker that's offline still takes what you send: it waits in the queue (lib/worker-board.ts). The same line says how
 // many of this card's changes wait for the worker to take them (lib/worker-acts.ts): drawn already, and run in order.
+// What waits for the worker: this card's changes it hasn't taken, or, offline, whatever you send.
+function waitsLine(name: string, queued: number, offline: boolean): string {
+  if (queued) return `${queued === 1 ? "1 change waits" : `${queued} changes wait`} for ${name} to take ${queued === 1 ? "it" : "them, in order"}.`;
+  return offline ? "What you send here waits until it's back." : "";
+}
+
+// Its standing note goes under it too: a worker holding an update or a restart for a card holds what you send to every
+// card on it ("after restart"), so the card it waits on is named here rather than your message vanishing.
 function WorkerNote({ worker, cardId }: { worker?: ProjectWorker; cardId: string }) {
   const queued = useWorkerQueued(cardId);
-  if (worker?.status !== "offline" && !queued) return null;
+  const note = heldUpdateLine(worker?.note);
+  if (worker?.status !== "offline" && !queued && !note) return null;
   const name = worker?.name ?? "Your worker";
-  const waits = queued ? `${queued === 1 ? "1 change waits" : `${queued} changes wait`} for ${name} to take ${queued === 1 ? "it" : "them, in order"}.` : "What you send here waits until it's back.";
-  return <p className="shrink-0 border-t border-line px-4 py-2 text-[12.5px] text-faint">{worker?.status === "offline" ? `${name} is offline. ` : ""}{waits}</p>;
+  const offline = worker?.status === "offline";
+  const waits = waitsLine(name, queued, offline);
+  return (
+    <div className="shrink-0 border-t border-line px-4 py-2 text-[12.5px] text-faint">
+      {(offline || waits) && <p>{offline ? `${name} is offline. ` : ""}{waits}</p>}
+      {note && <p className="text-warn">{name}: {note}</p>}
+    </div>
+  );
 }
 
 // Under the thread: a teammate's card's Take over bar, a teammate's ask for one of yours, or a worker's queue.

@@ -65,6 +65,9 @@ describe("webNewCard", () => {
       form: { prompt: "Go", backend: "claude", model: "claude-opus-5-5", effort: "high", permissionMode: "acceptEdits", tags: ["ui"], backlog: true, isolated: true, branch: "feat/x" },
     });
     expect(webNewCard(input({ isolated: true }), places)).toMatchObject({ form: { isolated: true } });
+    // An Ask card (lib/ask-mode.ts) goes as one; off, the form says nothing.
+    expect(webNewCard(input({ ask: true }), places)).toMatchObject({ form: { ask: true } });
+    expect(webNewCard(input({}), places)).not.toHaveProperty("form.ask");
   });
 
   it("leaves out skip-permissions and the agent", () => {

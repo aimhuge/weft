@@ -28,6 +28,7 @@ export interface WorkerThreadInput {
   tags?: string[];
   isolated?: boolean;
   branch?: string;
+  ask?: boolean;
   // false leaves it in the worker's Backlog.
   start?: boolean;
   // Whether this Mac signs the start for the GitHub connector: only when Weft's own window asked (app/api/cards).
@@ -46,9 +47,9 @@ const BOARD_ID = /^[0-9a-zA-Z-]{8,64}$/;
 // The fields a new worker card is made from: never its folder (the row's), agent or read scope, which remoteRefusal
 // would turn away, nor a mode that skips prompts (only RUN_MODES), and only what was given.
 export function createArgs(body: WorkerThreadInput): Record<string, unknown> {
-  const { prompt, title, backend, model, effort, tags, isolated, branch, start } = body;
+  const { prompt, title, backend, model, effort, tags, isolated, branch, ask, start } = body;
   const permissionMode = RUN_MODES.find((m) => m === body.permissionMode);
-  const all: Record<string, unknown> = { prompt: prompt.trim(), title, backend, model, effort, permissionMode, tags, isolated, branch, start: start !== false };
+  const all: Record<string, unknown> = { prompt: prompt.trim(), title, backend, model, effort, permissionMode, tags, isolated, branch, ask: ask || undefined, start: start !== false };
   return Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined && v !== ""));
 }
 

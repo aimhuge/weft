@@ -183,6 +183,7 @@ export default function NewCardDialog({
         waitsFor={gate ? gateNote(gate, modelLabel(dialog.model)) : undefined}
         canBacklog={host.local || canBacklog(dialog.cwd)}
         minimal={!full}
+        ask={{ on: dialog.ask, onSet: dialog.setAsk }}
         onSubmit={(start) => void submit(start, false)}
       />
       <DialogStatus shown={full} host={host} cwd={dialog.cwd} backend={dialog.backend} />

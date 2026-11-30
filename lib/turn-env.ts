@@ -7,6 +7,7 @@ import { hostFacts, hostTz, type HostFacts } from "./host-facts";
 import { describeClient, impliedClient, lastUserTz, takeClient, type TurnClient } from "./turn-client";
 import { getCard } from "./store";
 import { ENV_TAG } from "./env-block";
+import { ASK_LINE, isAsk } from "./ask-mode";
 
 export { ENV_PROMPT, ENV_TAG, stripEnvBlock } from "./env-block";
 
@@ -73,12 +74,14 @@ export interface EnvInput {
   // The user's zone if a client reported one; a Mac falls back to its own, since you sit at it.
   userTz?: string;
   hostTz: string;
+  // A line about how this card works, after the others: an Ask card's (lib/ask-mode.ts).
+  mode?: string;
 }
 
-/** The block itself, three lines between the tags and a blank line after. */
-export function envBlock({ facts, client, now, userTz, hostTz: here }: EnvInput): string {
+/** The block itself, three lines between the tags (four with a mode) and a blank line after. */
+export function envBlock({ facts, client, now, userTz, hostTz: here, mode }: EnvInput): string {
   const tz = userTz ?? (facts.worker ? undefined : here);
-  return `<${ENV_TAG}>\n${hostLine(facts, now)}\nfrom: ${describeClient(client)}\n${timeLine(now, tz, here)}\n</${ENV_TAG}>\n\n`;
+  return `<${ENV_TAG}>\n${hostLine(facts, now)}\nfrom: ${describeClient(client)}\n${timeLine(now, tz, here)}\n${mode ? `${mode}\n` : ""}</${ENV_TAG}>\n\n`;
 }
 
 /**
@@ -90,7 +93,7 @@ export function turnEnv(cardId: string, text: string, now: Date = new Date()): s
   if (text.startsWith("/")) return "";
   const card = getCard(cardId);
   const client = noted ?? impliedClient(card, card?.parentId ? getCard(card.parentId)?.title : undefined);
-  return envBlock({ facts: hostFacts(), client, now, userTz: client.tz ?? lastUserTz(), hostTz: hostTz() });
+  return envBlock({ facts: hostFacts(), client, now, userTz: client.tz ?? lastUserTz(), hostTz: hostTz(), ...(isAsk(card) ? { mode: ASK_LINE } : {}) });
 }
 
 /** The local routes' sender: the board in this Mac's window (it carries the launch token), else a thread's or script's call. */

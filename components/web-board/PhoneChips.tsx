@@ -3,7 +3,7 @@
 // The chips above weft.zip's phone-width input bar (components/web-board/PhoneNewCard.tsx): the New thread dialog's
 // pickers in the desktop's own order (NEW_CARD_FIELDS), each a chip over a native select, so a phone opens its own
 // picker. Where it runs, Shared or a worktree, the model (which picks the CLI), the effort and the mode, with Plan first
-// before it on a worker. The Agent stays the project's default from a browser (lib/new-card-transport.ts), and tags
+// before it on a worker, and Ask first of all. The Agent stays the project's default from a browser (lib/new-card-transport.ts), and tags
 // come from the prompt, as on the desktop.
 import type { ReactNode } from "react";
 import { useUiText } from "@/lib/ui-language";
@@ -39,6 +39,11 @@ export function PhoneChips({ dialog, places }: { dialog: NewCardDialogLogic; pla
   );
   return (
     <div className="flex gap-1.5 overflow-x-auto px-3 py-2" role="group" aria-label={t("New thread options")}>
+      {/* Ask: a quick question filed in Done once answered (lib/ask-mode.ts), first so a thumb finds it. */}
+      <label className={`${CHIP} gap-1.5 ${dialog.ask ? "border-accent/60 text-accent" : ""}`}>
+        <input type="checkbox" checked={dialog.ask} onChange={(e) => dialog.setAsk(e.target.checked)} />
+        {t("Ask")}
+      </label>
       <Chip label={t("Where it runs")}>
         <select value={dialog.cwd} onChange={(e) => dialog.chooseFolder(e.target.value)} className={SELECT}>
           {places.map(option)}

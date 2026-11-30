@@ -46,6 +46,7 @@ describe("newCardCommand", () => {
     expect(newCardCommand(target, { prompt: "x", isolated: true, branch: " feat/x " })?.payload).toEqual({ prompt: "x", isolated: true, branch: "feat/x" });
     expect(newCardCommand(target, { prompt: "x", isolated: true, branch: "" })?.payload).toEqual({ prompt: "x", isolated: true });
     expect(newCardCommand(target, { prompt: "x", isolated: false, branch: "feat/x" })?.payload).toEqual({ prompt: "x" });
+    expect(newCardCommand(target, { prompt: "x", ask: true })?.payload).toEqual({ prompt: "x", ask: true });
   });
 
   it("leaves out a model no CLI serves and an empty pick", () => {
@@ -59,6 +60,8 @@ describe("newCardBody", () => {
     expect(newCardBody({ folder: "/a", payload: { prompt: "p", isolated: true, branch: "feat/x" } })).toMatchObject({ isolated: true, branch: "feat/x" });
     expect(newCardBody({ folder: "/a", payload: { prompt: "p", isolated: true, branch: 3 } as unknown as CloudCommandRow["payload"] })).not.toHaveProperty("branch");
     expect(newCardBody({ folder: "/a", payload: { prompt: "p", isolated: "yes" } as unknown as CloudCommandRow["payload"] })).not.toHaveProperty("isolated");
+    expect(newCardBody({ folder: "/a", payload: { prompt: "p", ask: true } })).toMatchObject({ ask: true });
+    expect(newCardBody({ folder: "/a", payload: { prompt: "p", ask: "yes" } as unknown as CloudCommandRow["payload"] })).not.toHaveProperty("ask");
   });
 
   it("is the request body of POST /api/cards, in the command's folder", () => {

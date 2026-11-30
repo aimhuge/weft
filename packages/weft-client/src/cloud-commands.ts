@@ -33,6 +33,8 @@ export interface NewCardPayload {
   // A worktree of its own, on `branch` when it names a valid one (lib/new-card.ts isolationFromBody).
   isolated?: true;
   branch?: string;
+  // An Ask card: a quick question that settles in Done once answered (the Mac's lib/ask-mode.ts).
+  ask?: true;
   // Who the thread is (lib/agents.ts). Only with `widen`, a signed approval for it (lib/create-widen.ts).
   agent?: string;
   widen?: unknown;
@@ -175,12 +177,20 @@ export function newCardCommand(
   const tags = form.tags?.map((t) => t.trim()).filter(Boolean);
   if (tags?.length) payload.tags = tags;
   if (form.backlog) payload.start = false;
-  if (form.isolated) {
-    payload.isolated = true;
-    const branch = form.branch?.trim();
-    if (branch) payload.branch = branch;
-  }
+  Object.assign(payload, cardKind(form));
   return { org_id: target.orgId, kind: "new_card", target_device: target.device, folder: target.folder, payload };
+}
+
+// What kind of card: a worktree of its own (on its branch when one is named), an Ask card, or neither.
+function cardKind(form: NewCardForm): Pick<NewCardPayload, "isolated" | "branch" | "ask"> {
+  const kind: Pick<NewCardPayload, "isolated" | "branch" | "ask"> = {};
+  if (form.isolated) {
+    kind.isolated = true;
+    const branch = form.branch?.trim();
+    if (branch) kind.branch = branch;
+  }
+  if (form.ask) kind.ask = true;
+  return kind;
 }
 
 // The row the web inserts to reply to a card, addressed to the Mac and folder the card runs in; null for an empty reply.

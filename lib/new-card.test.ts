@@ -52,6 +52,11 @@ beforeEach(() => {
 });
 
 describe("createCardFromBody", () => {
+  it("makes an Ask card: flagged, with the ask tag beside the ones given", () => {
+    createCardFromBody({ prompt: "What does this do?", cwd: "/dev/app", ask: true, tags: ["docs"] });
+    expect(vi.mocked(store.createCard).mock.calls[0]?.[0]).toMatchObject({ ask: true, tags: ["docs", "ask"], tagsBy: "user" });
+  });
+
   it("needs a prompt", () => {
     expect(() => createCardFromBody({ prompt: "  " })).toThrow("Write a prompt for this thread.");
   });

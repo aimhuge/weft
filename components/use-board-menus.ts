@@ -8,6 +8,7 @@ import { BACKEND_LABELS, type Backend, type Card, type Column, type DevServerSta
 import { useUiText } from "@/lib/ui-language";
 import { useDeleteDialog } from "@/lib/use-delete-dialog";
 import { findAgent } from "@/lib/agents";
+import { buildThreadPatch } from "@/lib/ask-mode";
 import { useAgents } from "@/lib/use-agents";
 
 // What the board's right-click menus act through: the same functions its buttons, drag and command palette use.
@@ -83,9 +84,16 @@ export function useBoardMenus(deps: BoardMenuDeps) {
     if (tagging) patchNow(tagging.id, { tags }, () => hostOf(tagging).act("card.update", { id: tagging.id, body: { tags } }, () => api.mark(tagging.id, { tags }))).catch(deps.notify);
   }
 
-  // Star, Tags… and Share…: true when the action was one of these.
+  // "Make it a build thread": an Ask card (lib/ask-mode.ts) drops its flag and tag, so its next turn is an ordinary one.
+  function makeBuildThread(card: Card) {
+    const body = { ask: false as const };
+    patchNow(card.id, buildThreadPatch(card), () => hostOf(card).act("card.update", { id: card.id, body }, () => api.mark(card.id, body))).catch(deps.notify);
+  }
+
+  // Star, Tags…, Share… and Make it a build thread: true when the action was one of these.
   function runMarkAction(card: Card, action: CardAction) {
     if (action === "star") toggleStar(card);
+    else if (action === "build-thread") makeBuildThread(card);
     else if (action === "tags") setTagging(card);
     else if (action === "share") setSharing(card);
     else return false;

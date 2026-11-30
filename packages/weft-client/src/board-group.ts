@@ -51,6 +51,8 @@ export type WorkerProjectStatus = "online" | "busy" | "offline";
 export interface ProjectWorker {
   name: string;
   status: WorkerProjectStatus;
+  // Its standing note: an update or restart it's holding, and which card holds it (cloud_workers.update_note).
+  note?: string;
 }
 
 export interface BoardView {

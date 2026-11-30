@@ -8,7 +8,7 @@ import { showStarter } from "./show";
 import { isOpenElsewhere } from "./import";
 import { holdForRestart } from "./restart-when-idle";
 import { sessionRewindPoint } from "./rewind";
-import { holdMessage } from "./scheduled-hold";
+import { holdMessage, nextHeldBatch } from "./scheduled-hold";
 import { answerPermission, settle } from "./runner-pending";
 import { needLogin } from "./runner-login";
 import { canSteer, steer } from "./runner-steer";
@@ -24,6 +24,7 @@ import { appendThread, foldThread, getCard, getThread, updateCard } from "./stor
 import { takeTaskNote } from "./task-ledger";
 import { takeBreakNote } from "./crash-blame";
 import { turnEnv } from "./turn-env";
+import { isAsk } from "./ask-mode";
 import { carryGrants, dropDenialPrompts } from "./classifier-denial";
 import type { Card, PermissionMode } from "./types";
 import { awaitingWorktree, workDir } from "./work-dir";
@@ -126,7 +127,13 @@ export function sendMessage(cardId: string, text: string, { echo = true, cli = t
   session.inbox.push(`${session.preamble ?? ""}${env}${takeTaskNote(cardId)}${takeBreakNote(cardId)}${forCli}`, promptId);
   keepSessionId(cardId, session);
   session.preamble = undefined;
-  if (!session.spec.copilot) showStarter(cardId, card.title, text).catch(() => {});
+  if (wantsStarter(card, session)) showStarter(cardId, card.title, text).catch(() => {});
+}
+
+// The pane's starter page (lib/show.ts): not for the copilot, nor for an Ask card, which shows something only when it
+// helps the answer (lib/ask-mode.ts).
+function wantsStarter(card: Card, session: Session): boolean {
+  return !session.spec.copilot && !isAsk(card);
 }
 
 // A new conversation's id is Weft's own (lib/runner-session.ts open), so the card keeps it from the first
@@ -194,15 +201,16 @@ function holdForTurn(card: Card, text: string) {
   return true;
 }
 
-// As a turn ends: what waited for it goes out as one message, in the order it came.
+// As a turn ends: what waited for it goes out in the order it came, plain messages joined into one, a slash command
+// on its own (lib/scheduled-hold.ts nextHeldBatch). The rest stays held for the end of the turn this one starts.
 function sendHeld(cardId: string) {
   const scheduled = getCard(cardId)?.scheduled ?? [];
-  const held = scheduled.filter((m) => m.afterTurn);
-  if (!held.length || isBusy(cardId)) return;
-  const rest = scheduled.filter((m) => !m.afterTurn);
+  const batch = nextHeldBatch(scheduled.filter((m) => m.afterTurn));
+  if (!batch.length || isBusy(cardId)) return;
+  const rest = scheduled.filter((m) => !batch.includes(m));
   updateCard(cardId, { scheduled: rest.length ? rest : undefined });
   try {
-    sendUserMessage(cardId, held.map((m) => m.text).join("\n\n"));
+    sendUserMessage(cardId, batch.map((m) => m.text).join("\n\n"));
   } catch (err) {
     safeUpdate(cardId, { error: `A message that waited for the turn couldn't go: ${errorText(err)}` });
   }

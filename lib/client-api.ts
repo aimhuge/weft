@@ -63,6 +63,8 @@ export interface NewCardInput {
   tags?: string[];
   // A git worktree of its own (docs/architecture/worktrees.md); left out, the shared folder.
   isolated?: boolean;
+  // A quick question that settles in Done once answered (lib/ask-mode.ts).
+  ask?: boolean;
   // The branch that worktree works on (lib/branch-name.ts); left out, its own weft/* branch.
   branch?: string;
   // Who the thread is (lib/agents.ts); left out, Builder.
@@ -213,7 +215,7 @@ export const api = {
     call<{ card: Card; start: { started: boolean; at?: number } }>("POST", "/api/agents/design", input),
   archive: (id: string, archived: boolean) => call<{ card: Card }>("PATCH", `/api/cards/${id}`, { archived }),
   // ★ and tags. Tags are normalized on the server, become yours (tagsBy "user"), and new ones join the catalog.
-  mark: (id: string, patch: { starred?: boolean; tags?: string[] }) => call<{ card: Card }>("PATCH", `/api/cards/${id}`, patch),
+  mark: (id: string, patch: { starred?: boolean; tags?: string[]; ask?: false }) => call<{ card: Card }>("PATCH", `/api/cards/${id}`, patch),
   // The Share… dialog: the card's share link, or why it can't have one yet (lib/card-share.ts).
   getShare: (id: string) => call<CardShareState>("GET", `/api/cards/${id}/share`),
   setShare: (id: string, update: CardShareUpdate) => call<CardShareState>("PUT", `/api/cards/${id}/share`, update),

@@ -38,7 +38,7 @@ afterEach(async () => {
 });
 
 describe("held for after the turn", () => {
-  it("sendUserMessage on a busy thread holds it for after the turn, then sends what waited as one message", async () => {
+  it("sendUserMessage on a busy thread holds it for after the turn, then sends each held slash command on its own", async () => {
     addCard({ id: "c1" });
     runner.sendUserMessage("c1", "first");
     await flush();
@@ -51,8 +51,12 @@ describe("held for after the turn", () => {
     // A turn that ends needing you still lets your message through: it's the answer.
     lastQuery().emit(success(`Question?\n${STATUS}`));
     await flush();
+    expect(lastQuery().received).toEqual(["first", "/tweak"]);
+    expect(card("c1").scheduled).toMatchObject([{ text: "/color", afterTurn: true }]);
+    lastQuery().emit(success("tweaked"));
+    await flush();
     expect(card("c1").scheduled).toBeUndefined();
-    expect(lastQuery().received).toEqual(["first", "/tweak\n\n/color"]);
+    expect(lastQuery().received).toEqual(["first", "/tweak", "/color"]);
   });
 
   it("a held message waits for the queued automations, keeps other scheduled ones, and notes a send that fails", async () => {

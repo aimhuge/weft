@@ -171,7 +171,7 @@ export function openWorkerThread(board: Pick<WorkerBoard, "cards" | "projects"> 
   const card = board.cards.find((c) => c.id === selectedId);
   if (!card) return null;
   const project = board.projects.find((p) => p.path === card.cwd);
-  const worker: ProjectWorker = { name: project?.worker ?? "Your worker", status: project?.status ?? "offline" };
+  const worker: ProjectWorker = { name: project?.worker ?? "Your worker", status: project?.status ?? "offline", ...(project?.note ? { note: project.note } : {}) };
   return { card, worker, handlers: workerThreadHandlers(card, ctx) };
 }
 

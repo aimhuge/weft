@@ -19,6 +19,8 @@ export interface NewCardForm {
   // A git worktree of its own (docs/architecture/worktrees.md), on `branch` when it names one, else its own weft/* one.
   isolated?: boolean;
   branch?: string;
+  // A quick question that settles in Done once answered (the Mac's lib/ask-mode.ts).
+  ask?: boolean;
 }
 
 // The pickers under the prompt, in the order every client shows them. The prompt (with its files, voice and @ and /

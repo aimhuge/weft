@@ -296,8 +296,9 @@ async function startCommand() {
   });
   const stop = daemon.start();
   // mcp__board__restart_weft_when_idle here: once every turn has ended, update to the newest main and exit into it
-  // (lib/restart-when-idle.ts). A box that doesn't update itself says so, and the held work goes on.
-  (await import("../lib/restart-when-idle")).restartWith(() => daemon.checkForUpdate() ?? Promise.resolve(NO_UPDATER));
+  // (lib/restart-when-idle.ts). A box that doesn't update itself says so, and the held work goes on. The drain has already
+  // waited out any card only asking you (lib/ask-grace.ts), so such a card doesn't hold the update here either.
+  (await import("../lib/restart-when-idle")).restartWith(() => daemon.checkForUpdate({ asking: true }) ?? Promise.resolve(NO_UPDATER));
   // Each folder's header reads, for the desktop board's badges (lib/worker-projects.ts).
   const projects = createProjectPublisher({
     folders: () => listProjectFolders(root),

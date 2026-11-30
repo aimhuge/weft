@@ -4,6 +4,7 @@ import { isAgent, storedAgent } from "../agents";
 import { listAgents } from "../agent-store";
 import { repointCard } from "../card-repoint";
 import { resolveFolder } from "../folders";
+import { buildThreadPatch } from "../ask-mode";
 import { asText, cleanTitle } from "../format";
 import { withReadScope } from "../read-scope";
 import { endSession, isBusy, setPermissionMode } from "../runner";
@@ -41,6 +42,8 @@ function setTitleAndArchive(card: Card, body: CardPatch) {
 function setMarks(id: string, body: CardPatch) {
   if (body.starred !== undefined) updateCard(id, { starred: Boolean(body.starred) });
   if (body.broke === null) updateCard(id, { broke: undefined });
+  // "Make it a build thread": an Ask card (lib/ask-mode.ts) becomes an ordinary one, its ask tag gone.
+  if (body.ask === false) updateCard(id, buildThreadPatch(getCard(id) ?? {}));
   if (body.tags === undefined) return;
   if (!Array.isArray(body.tags)) throw new Error("Tags must be a list.");
   const tags = normalizeTags(body.tags.map((t) => asText(t)));

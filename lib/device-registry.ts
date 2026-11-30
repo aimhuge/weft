@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { accountClient } from "./account";
 import { deviceId } from "./device-id";
+import { workerNotes } from "./worker-notes";
 
 export type DeviceKind = "mac" | "worker" | "phone" | "browser";
 
@@ -132,13 +133,6 @@ export async function moveThreads(from: string, to: string, client: SupabaseClie
   return { moved: Number(data) || 0 };
 }
 
-// Each worker's note, read from its own row (the view doesn't carry it). Only a line under a name, so a failed read
-// leaves the notes off rather than the list.
-async function workerNotes(client: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
-  if (!ids.length) return new Map();
-  const { data } = (await client.from("cloud_workers").select("id, update_note").in("id", ids)) as { data: { id: string; update_note: string | null }[] | null };
-  return new Map((data ?? []).flatMap((w) => (w.update_note ? [[w.id, w.update_note] as const] : [])));
-}
 
 // Revokes one of your devices, whatever its kind, and says which kind it was. A worker's key stops working at once;
 // a Mac's or a phone's grants go. A phone or browser this Mac pinned is revoked through main instead

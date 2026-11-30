@@ -219,6 +219,8 @@ export function createDaemon(deps: DaemonDeps) {
     ? createUpdateLoop({
         update: deps.update,
         idle,
+        // Its busy cards are all stopped asking you: they hold an update only so long (lib/ask-grace.ts).
+        idleButAsking: () => inbox.idle() && engine.holding().every((h) => h.asking),
         holders: () => engine.holding(),
         show: showBuild,
         release: () => void poll(),
@@ -259,5 +261,5 @@ export function createDaemon(deps: DaemonDeps) {
     };
   }
 
-  return { start, poll, runOne, checkForUpdate: () => updates?.check(), lanLine: (sealed: Sealed) => lanLine(table.openLine, deps.owner, sealed) };
+  return { start, poll, runOne, checkForUpdate: (opts?: { asking?: boolean }) => updates?.check(opts), lanLine: (sealed: Sealed) => lanLine(table.openLine, deps.owner, sealed) };
 }

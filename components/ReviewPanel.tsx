@@ -17,7 +17,7 @@ export default function ReviewPanel({
 }) {
   // A new plan (the thread answered feedback) starts the tour over.
   return card.review ? (
-    <ReviewPanelTour key={JSON.stringify(card.review)} cardId={card.id} cwd={card.cwd} plan={card.review} items={items} onSend={onSend} />
+    <ReviewPanelTour key={JSON.stringify(card.review)} cardId={card.id} cwd={card.cwd} plan={card.review} items={items} scheduled={card.scheduled} onSend={onSend} />
   ) : (
     <ReviewPanelNoTour cardId={card.id} items={items} onSend={onSend} />
   );

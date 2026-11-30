@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ASK_GRACE_MS } from "./ask-grace";
 import { createUpdateLoop, holdNote, type UpdateLoopDeps } from "./worker-update-loop";
 import type { Tick } from "./worker-update";
 
@@ -23,6 +24,14 @@ describe("holdNote", () => {
   it("shortens a long title and fits the column", () => {
     const cards = Array.from({ length: 9 }, () => ({ title: "x".repeat(500), asking: true }));
     expect(holdNote("abc1234", cards).length).toBeLessThanOrEqual(400);
+  });
+
+  it("says when only asking cards hold it, and how long until it goes anyway", () => {
+    expect(holdNote("abc1234", [{ title: "A", asking: true }], 125_000)).toBe(
+      "Update to abc1234 is waiting for a card: “A” (needs your answer). With no answer it updates anyway in 3 min, and the card asks again after.",
+    );
+    expect(holdNote("abc1234", [{ title: "A", asking: true }], -5)).toMatch(/anyway in 1 min/);
+    expect(holdNote("abc1234", [{ title: "A", asking: true }, { title: "B", asking: false }], 60_000)).not.toMatch(/anyway/);
   });
 
   it("says when nothing it can name is in the way", () => {
@@ -107,6 +116,53 @@ describe("the update loop", () => {
     l.updates.changed();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(l.tick).toHaveBeenCalledTimes(2);
+  });
+
+  it("a card only asking holds it for ASK_GRACE_MS, then it goes", async () => {
+    const idleButAsking = vi.fn(() => true);
+    const l = loop({ idleButAsking, holders: () => [{ title: "Q", asking: true }] });
+    l.idle.mockReturnValue(false);
+    await l.updates.check();
+    expect(l.tick).toHaveBeenCalledOnce();
+    expect(l.show).toHaveBeenLastCalledWith(expect.stringMatching(/anyway in 10 min/));
+    // Another look before the grace is over still holds, and doesn't start a second timer.
+    await l.updates.check();
+    await vi.advanceTimersByTimeAsync(ASK_GRACE_MS - 1_000);
+    expect(l.release).not.toHaveBeenCalled();
+    expect(l.tick).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1_000 + 1_000);
+    expect(l.tick).toHaveBeenCalledTimes(3);
+    expect(l.show).toHaveBeenLastCalledWith(null);
+  });
+
+  it("a card working holds it past the grace; a drain's own check goes past one asking at once", async () => {
+    const idleButAsking = vi.fn(() => false);
+    const l = loop({ idleButAsking });
+    l.idle.mockReturnValue(false);
+    await l.updates.check();
+    await vi.advanceTimersByTimeAsync(ASK_GRACE_MS + 2_000);
+    expect(l.tick).toHaveBeenCalledOnce();
+    expect(l.show).toHaveBeenLastCalledWith("Update to abc1234 is waiting for a card: “Dark mode”.");
+    idleButAsking.mockReturnValue(true);
+    l.holders.mockReturnValue([{ title: "Q", asking: true }]);
+    await l.updates.check({ asking: true });
+    expect(l.show).toHaveBeenLastCalledWith(null);
+  });
+
+  it("stop clears the grace timer", async () => {
+    const l = loop({ idleButAsking: () => true });
+    l.idle.mockReturnValue(false);
+    await l.updates.check();
+    l.updates.stop();
+    await vi.advanceTimersByTimeAsync(ASK_GRACE_MS + 2_000);
+    expect(l.tick).toHaveBeenCalledOnce();
+  });
+
+  it("without idleButAsking an asking card holds it as before", async () => {
+    const l = loop();
+    l.idle.mockReturnValue(false);
+    await l.updates.check({ asking: true });
+    expect(l.show).toHaveBeenLastCalledWith("Update to abc1234 is waiting for a card: “Dark mode”.");
   });
 
   it("does nothing on a change when nothing is held", async () => {

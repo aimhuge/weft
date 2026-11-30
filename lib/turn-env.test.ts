@@ -89,6 +89,16 @@ describe("turnEnv", () => {
     expect(turnEnv("c1", "go on", NOW)).toContain("from: Weft itself");
   });
 
+  it("an Ask card's turn carries the Ask line; an ordinary card's doesn't", async () => {
+    const { ASK_LINE } = await import("./ask-mode");
+    cards.set("q", { id: "q", ask: true });
+    cards.set("b", { id: "b" });
+    const block = turnEnv("q", "what is a weft?", NOW);
+    expect(block).toContain(`${ASK_LINE}\n</weft-env>`);
+    expect(stripEnvBlock(`${block}what is a weft?`)).toBe("what is a weft?");
+    expect(turnEnv("b", "build it", NOW)).not.toContain("mode: Ask");
+  });
+
   it("a card's first turn says who made it", () => {
     cards.set("p", { id: "p", title: "Parent card" });
     cards.set("c1", { id: "c1", parentId: "p" });

@@ -69,6 +69,7 @@ export type CardAction =
   | "copy-path"
   | "copy-resume"
   | "star"
+  | "build-thread"
   | "tags"
   | "share"
   | "archive"
@@ -87,10 +88,13 @@ export const MENU_SKILLS = ["weft:done", "weft:commit", "weft:preview"];
 // The key for the "Run on <CLI>" item at this position in BACKENDS. The first is plain J and the
 // rest add a modifier, so every CLI gets a key no other item uses. Derived from the position
 // rather than written out, so a CLI added to BACKENDS always gets one.
-const SWITCH_MODIFIERS = ["", "Shift+", "Alt+", "Ctrl+"];
+// J with a different modifier per CLI, in BACKENDS order; append new ones so every existing key stays put.
+const SWITCH_MODIFIERS = ["", "Shift+", "Alt+", "Ctrl+", "Ctrl+Shift+", "Alt+Shift+", "Ctrl+Alt+", "Ctrl+Alt+Shift+"];
 
-function switchKey(index: number) {
-  return `${SWITCH_MODIFIERS[index] ?? `Ctrl+Shift+`}J`;
+// Past the modifiers, Alt+1, Alt+2…: still one key per CLI (the skills' plain digits stay free).
+export function switchKey(index: number) {
+  const modifier = SWITCH_MODIFIERS[index];
+  return modifier === undefined ? `Alt+${index - SWITCH_MODIFIERS.length + 1}` : `${modifier}J`;
 }
 
 // Columns you can move a card to by hand (app/api/cards/[id]/route.ts); Running and Needs you follow the thread.
@@ -127,6 +131,7 @@ const MENU_KEYS: Record<string, string> = {
   "copy-path": "C",
   "copy-resume": "Shift+C",
   star: "K",
+  "build-thread": "Shift+B",
   tags: "G",
   share: "Shift+S",
   archive: "Shift+A",
@@ -225,8 +230,10 @@ function agentItems(card: Card, live: boolean, agents: AgentInfo[]): MenuItem[] 
 
 // A starred card is never auto-archived. Tags are the card's own, or ones Weft picked (lib/tags.ts).
 // Share… opens the card's link to weft.zip (components/ShareCardDialog.tsx).
+// An Ask card (lib/ask-mode.ts) offers to become a build thread once the question turns into real work.
 function markItems(card: Card): MenuItem[] {
-  return [{ id: "star", label: card.starred ? "Unstar" : "Star" }, { id: "tags", label: "Tags…" }, { id: "share", label: "Share…" }];
+  const build: MenuItem[] = card.ask ? [{ id: "build-thread", label: "Make It a Build Thread" }] : [];
+  return [{ id: "star", label: card.starred ? "Unstar" : "Star" }, { id: "tags", label: "Tags…" }, { id: "share", label: "Share…" }, ...build];
 }
 
 // What to paste in a terminal to pick the thread up in Claude Code.

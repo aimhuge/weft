@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardMenu, columnMenu, humanOnlyItem, resumeCommand, translateMenuItems, type MenuItem } from "./card-menu";
+import { cardMenu, columnMenu, humanOnlyItem, resumeCommand, switchKey, translateMenuItems, type MenuItem } from "./card-menu";
 import { BUILT_IN_AGENTS } from "./agents";
 import { uiText } from "./ui-language";
 import type { Card } from "./types";
@@ -176,6 +176,14 @@ describe("translateMenuItems", () => {
   });
 });
 
+describe("cardMenu's Make It a Build Thread", () => {
+  it("shows only on an Ask card, with its own key", () => {
+    expect(ids(cardMenu(card()))).not.toContain("build-thread");
+    const menu = cardMenu(card({ ask: true }));
+    expect(item(menu, "build-thread")).toMatchObject({ label: "Make It a Build Thread", accelerator: "Shift+B" });
+  });
+});
+
 describe("humanOnlyItem", () => {
   it("names the items that widen what a card can do", () => {
     for (const id of ["mode:bypassPermissions", "mode:default", "agent:builder", "switch:codex", "vault:grant", "new-here", "reveal"]) {
@@ -187,5 +195,13 @@ describe("humanOnlyItem", () => {
     for (const id of ["open", "rename", "move:review", "stop", "vault:revoke", "copy-path", "archive", "star"]) {
       expect(humanOnlyItem(id), id).toBe(false);
     }
+  });
+});
+
+describe("switchKey", () => {
+  it("keeps the first CLIs' keys and numbers the ones past the modifiers", () => {
+    expect([0, 1, 2, 3, 4].map(switchKey)).toEqual(["J", "Shift+J", "Alt+J", "Ctrl+J", "Ctrl+Shift+J"]);
+    expect(switchKey(8)).toBe("Alt+1");
+    expect(switchKey(9)).toBe("Alt+2");
   });
 });

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { ASK_GRACE_MS } from "./ask-grace";
 import { shell } from "./browser-tools";
 import { publish, subscribe } from "./bus";
 import { globalSingleton } from "./global-singleton";
@@ -24,6 +25,9 @@ export type RestartThen = NonNullable<RestartStatus["then"]>;
 // idle this long.
 export const SETTLE_MS = 1_000;
 
+// A card only asking you holds the restart this long, no longer (lib/ask-grace.ts).
+export { ASK_GRACE_MS };
+
 export const COPILOT_HELD = "Weft restarts once the running threads finish, so the copilot is paused until then.";
 export const RERUN_HELD = "Weft restarts once the running threads finish, so this can't run now. Run it again after the restart.";
 
@@ -33,6 +37,8 @@ const GENERATION = randomUUID();
 
 interface Drain {
   then: RestartThen;
+  // When it was armed: a card that's only asking stops holding it ASK_GRACE_MS after.
+  armedAt: number;
   stop: () => void;
   timer?: ReturnType<typeof setTimeout>;
   // The status last published, so a card event that changes nothing stays quiet.
@@ -69,16 +75,21 @@ export function restartArmed(): boolean {
   return state.drain !== undefined;
 }
 
-// The cards the restart waits on: running a turn now, or with queued messages still to run.
-function waiting(): RestartStatus["waiting"] {
-  const ids = new Set([...busyCards(), ...queued.keys()]);
+// A card whose turn is stopped on a question or a permission: it waits for you, not for work.
+const asking = (id: string) => Boolean(getCard(id)?.pending) && !queued.has(id);
+
+// The cards the restart waits on: running a turn now, or with queued messages still to run. Once an armed drain's grace
+// is over, a card that's only asking no longer counts.
+function waiting(drain?: Drain): RestartStatus["waiting"] {
+  const lapsed = drain !== undefined && Date.now() - drain.armedAt >= ASK_GRACE_MS;
+  const ids = new Set([...busyCards().filter((id) => !(lapsed && asking(id))), ...queued.keys()]);
   return [...ids].map((id) => ({ id, title: getCard(id)?.title ?? "A thread" }));
 }
 
 export function restartStatus(): RestartStatus {
   const drain = state.drain;
   return drain
-    ? { armed: true, then: drain.then, waiting: waiting(), ...(drain.requestedBy && { requestedBy: drain.requestedBy }) }
+    ? { armed: true, then: drain.then, waiting: waiting(drain), ...(drain.requestedBy && { requestedBy: drain.requestedBy }) }
     : { armed: false, waiting: waiting() };
 }
 
@@ -94,7 +105,7 @@ export function armRestart(then: RestartThen = "relaunch", cardId?: string): Res
     // A second card asking while the drain is armed: the newest asker is the one to mark.
     if (cardId) drain.requestedBy = askingCard(cardId);
   } else {
-    const armed = { then, generation: GENERATION, ...(cardId && { requestedBy: askingCard(cardId) }) } as Drain;
+    const armed = { then, armedAt: Date.now(), generation: GENERATION, ...(cardId && { requestedBy: askingCard(cardId) }) } as Drain;
     armed.stop = subscribe((event) => {
       if (event.type === "card") check(armed);
     });
@@ -135,9 +146,16 @@ function check(drain: Drain) {
     publish({ type: "restart", restart: status });
   }
   clearTimeout(drain.timer);
-  if (status.waiting.length) return;
+  if (status.waiting.length) {
+    // Only cards asking you: nothing else will change, so look again when their grace runs out.
+    if (status.waiting.every((w) => asking(w.id))) {
+      // Disarming clears it, so it only ever fires for the armed drain.
+      drain.timer = setTimeout(() => check(drain), drain.armedAt + ASK_GRACE_MS - Date.now());
+    }
+    return;
+  }
   drain.timer = setTimeout(() => {
-    if (state.drain === drain && !waiting().length) void restartNow(drain);
+    if (state.drain === drain && !waiting(drain).length) void restartNow(drain);
   }, SETTLE_MS);
 }
 

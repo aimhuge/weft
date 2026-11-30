@@ -445,6 +445,16 @@ Pick **Goose** to run the Goose CLI agent (the Rust one from Block), and bring y
 
 Pick **Antigravity** to run a thread on Gemini through Google's Antigravity CLI (`agy`, the CLI Google moved individual Gemini users to from Gemini CLI). Install it with `curl -fsSL https://antigravity.google/cli/install.sh | bash` and sign in once (Settings → Accounts → Log in runs `agy acp --login`). Each card keeps one `agy` process warm over the Agent Client Protocol, so a turn starts without agy's startup, **Stop** ends the turn and keeps the process, and a card picks its conversation back up after Weft restarts. Weft gives it its instructions as a system prompt, its tools (the browser pane, the board, the vault) for that session only, and its guards through agy's own pre-tool hook — one inert `weft-guards` entry in `~/.gemini/config/hooks.json` that does nothing in your own agy sessions. What agy would stop to ask about lands on the card as an ask, and Bypass answers yes itself. Pick a Gemini model (Gemini 4 Argon, Gemini 3.8 Flash…) or **Antigravity's configured model**; the slug carries the thinking level, so there's no effort setting. **A word on accounts:** Google's Antigravity FAQ says wrapping `agy` in another app isn't supported on consumer plans and can get the account suspended, so the Log in row warns when agy is signed in with a personal Google account; a Gemini API key (`"modelProvider": "gemini"` with `GEMINI_API_KEY`) or a Google Cloud sign-in avoids that (docs/architecture/antigravity.md).
 
+## Ask: quick questions
+
+Not every thread is a build. Turn on **Ask** in the New thread dialog's footer (beside Start, which then reads
+**Ask**) and the card is a quick question: it runs on the same warm CLI, so the reply starts in about 2 seconds, and
+the reply is the answer, with no stage, plan page or review tour. When it has answered, the card files itself in
+**Done**, tagged `ask`, so it never waits in Review and never runs the Done move's commit and push. Reply to it and it
+reopens like any card. When the question turns into real work, right-click the card and pick **Make It a Build
+Thread**. On weft.zip the switch is in the same place, and on a phone it's the first chip over the input
+(docs/architecture/ask-mode.md).
+
 ## How cards move
 
 | Column    | How a card gets there |
@@ -568,7 +578,8 @@ thread calling `mcp__board__restart_weft_when_idle` (you approve it). From then 
 send waits on its card, marked "after restart" above the reply box, and goes out once Weft is back. The header shows
 **⟳ Restart after N** (hover it for the threads it's waiting on, click it to cancel and send what waited). A card that
 asked for the restart is marked on the board too: a red edge and a **⟳ Restart asked** chip, so you can see which
-thread is waiting on it. When the
+thread is waiting on it. A thread that's only waiting on your answer holds it for 10 minutes at most: then the
+restart goes ahead and that thread picks up afterwards and asks again. When the
 last running turn and any queued follow-up have ended, Weft relaunches, or installs the update if the updater armed it
 (`lib/restart-when-idle.ts`, `electron/restart-when-idle.cjs`).
 

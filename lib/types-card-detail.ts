@@ -202,6 +202,9 @@ export interface Card {
   // cwd stays the project; code runs in workDir(card) (lib/work-dir.ts).
   isolated?: boolean;
   worktree?: CardWorktree;
+  // An Ask card (lib/ask-mode.ts): a quick question whose reply is the answer. Each turn's <weft-env> block says so,
+  // and the turn settles in Done, never Review. "Make it a build thread" drops it.
+  ask?: true;
   // The branch its worktree works on, when you picked one in the New thread dialog: an existing branch is checked
   // out there, a new name is made from HEAD. Left out, its own weft/<slug> (lib/worktrees.ts branchFor).
   worktreeBranch?: string;

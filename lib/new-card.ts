@@ -1,4 +1,5 @@
 import { storedAgent } from "./agents";
+import { askFromBody } from "./ask-mode";
 import { listAgents, projectAgent } from "./agent-store";
 import { firstMessage } from "./automations";
 import { validBranch } from "./branch-name";
@@ -72,6 +73,7 @@ export function createCardFromBody(body: Record<string, unknown>, id?: string): 
 
   const effort = effortFor(startBackend, body.effort as Effort | "");
 
+  const marks = marksFromBody(body, cwd);
   const card = createCard({
     title,
     ...(typedTitle ? { titleBy: "user" as const } : {}),
@@ -81,7 +83,9 @@ export function createCardFromBody(body: Record<string, unknown>, id?: string): 
     permissionMode,
     model: startModel,
     effort,
-    ...marksFromBody(body, cwd),
+    ...marks,
+    // A quick question that settles in Done once answered, tagged ask (lib/ask-mode.ts).
+    ...askFromBody(body, marks.tags),
     // Its own worktree, taken from the pool before its first turn (lib/worktree-start.ts).
     ...isolationFromBody(body),
   }, ...(id === undefined ? [] : [id]));

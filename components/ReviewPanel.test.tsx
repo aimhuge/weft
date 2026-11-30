@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeCard } from "./test-utils";
 import ReviewPanel from "./ReviewPanel";
 
-vi.mock("@/lib/client", () => ({ api: { devAction: vi.fn(() => Promise.resolve({ status: {} })) } }));
+const unschedule = vi.hoisted(() => vi.fn(() => Promise.resolve({})));
+vi.mock("@/lib/client", () => ({ api: { devAction: vi.fn(() => Promise.resolve({ status: {} })), unschedule } }));
 vi.mock("./Composer", () => import("./composer-mock"));
 
 const review = { steps: [{ title: "First", look: "a" }, { title: "Second", look: "b" }] };
@@ -162,5 +163,42 @@ describe("ReviewPanel unsent feedback", () => {
     await userEvent.click(screen.getByRole("button", { name: "Looks good, next" }));
     expect(await screen.findByText("offline")).toBeTruthy();
     expect(screen.getByRole("heading", { name: /First/ })).toBeTruthy();
+  });
+});
+
+describe("ReviewPanel held messages and Done", () => {
+  const last = async () => userEvent.click(screen.getByRole("button", { name: "Next step" }));
+
+  it("shows the messages held on the card, which the reply box would, and takes one back into the step's box", async () => {
+    const held = makeCard({ id: "c1", review, scheduled: [{ id: "m1", text: "also fix the footer", at: 1, afterRestart: true }] });
+    render(<ReviewPanel card={held} items={[]} onSend={vi.fn(() => Promise.resolve())} />);
+    expect(screen.getByText("also fix the footer")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("also fix the footer"));
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("also fix the footer");
+    expect(unschedule).toHaveBeenCalledWith("c1", "m1");
+  });
+
+  it("sends Done once while it's on its way", async () => {
+    let finish = () => {};
+    const onSend = vi.fn<(text: string) => Promise<void>>(() => new Promise((resolve) => (finish = resolve)));
+    render(<ReviewPanel card={card} items={[]} onSend={onSend} />);
+    await last();
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.getByRole("button", { name: "Done sent" })).toBeDisabled();
+    finish();
+    expect(await screen.findByRole("button", { name: "Done" })).toBeEnabled();
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps Done off while a /weft:done is held on the card, and says why a failed one didn't go", async () => {
+    const held = makeCard({ id: "c1", review, scheduled: [{ id: "d", text: "/weft:done", at: 1, afterRestart: true }] });
+    const view = render(<ReviewPanel card={held} items={[]} onSend={vi.fn(() => Promise.resolve())} />);
+    await last();
+    expect(screen.getByRole("button", { name: "Done sent" })).toBeDisabled();
+    view.unmount();
+    render(<ReviewPanel card={card} items={[]} onSend={vi.fn(() => Promise.reject(new Error("worker unreachable")))} />);
+    await last();
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByText("worker unreachable")).toBeInTheDocument();
   });
 });

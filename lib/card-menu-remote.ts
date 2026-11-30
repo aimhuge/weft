@@ -9,7 +9,7 @@
 // (lib/widen-check.ts).
 import type { MenuItem } from "./card-menu";
 
-const REMOTE = /^(open|rename|start|move:.*|stop|skill:.+|mode:(default|acceptEdits|auto|plan)|switch:.*|new-here|star|tags|share|archive|delete)$/;
+const REMOTE = /^(open|rename|start|move:.*|stop|skill:.+|mode:(default|acceptEdits|auto|plan)|switch:.*|new-here|star|build-thread|tags|share|archive|delete)$/;
 export interface SignedMenu {
   agent?: boolean;
   skip?: boolean;

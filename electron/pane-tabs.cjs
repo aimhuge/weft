@@ -39,15 +39,16 @@ function createPaneTabs() {
     return true;
   }
 
-  // Closes a tab and hands it back to be destroyed. A card's last tab stays: the pane always has a page slot.
+  // User closes keep the last tab. Electron can destroy any tab, including the last one.
   // Closing the current one moves to its right-hand neighbour, else its left, like a browser.
-  function close(key, id) {
+  function close(key, id, { keepLast = true } = {}) {
     const e = entry(key);
-    if (!e || e.tabs.length < 2) return undefined;
+    if (!e || (keepLast && e.tabs.length < 2)) return undefined;
     const at = e.tabs.findIndex((t) => t.id === id);
     if (at < 0) return undefined;
     const [tab] = e.tabs.splice(at, 1);
-    if (e.current === id) e.current = (e.tabs[at] ?? e.tabs[at - 1]).id;
+    if (!e.tabs.length) byKey.delete(key);
+    else if (e.current === id) e.current = (e.tabs[at] ?? e.tabs[at - 1]).id;
     return tab;
   }
 

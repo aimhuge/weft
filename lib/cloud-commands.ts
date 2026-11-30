@@ -81,6 +81,7 @@ export function newCardBody(command: Pick<CloudCommandRow, "folder" | "payload">
     ...(p.start === false ? { start: false } : {}),
     // A worktree of its own; lib/new-card.ts checks the branch name.
     ...(p.isolated === true ? { isolated: true, ...(typeof p.branch === "string" && p.branch ? { branch: p.branch } : {}) } : {}),
+    ...(p.ask === true ? { ask: true } : {}),
     cwd: command.folder,
     // Who asked, for the first turn's <weft-env> block (lib/turn-client.ts): a hint, never a check.
     client: commandClient(raw),

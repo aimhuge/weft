@@ -24,6 +24,7 @@ import { RTC_PURPOSE, type SealedAnswer } from "./rtc-signal";
 import { LINE_PURPOSE, type LineOffer } from "./host-line-protocol";
 import { lanAnswer } from "./lan-offer";
 import { EMPTY_WORKER_BOARD, workerProjectPath, type WorkerBoard, type WorkerProject, type WorkerProjectStatus } from "./worker-project";
+import { workerNotes } from "./worker-notes";
 import { liveStatus, type PresenceRead } from "./worker-presence";
 import { cardBlobSeal, openCardRows, workerBlobSeal, openedBlob, openPageAssets } from "./worker-board-open";
 import { SEALED_PAGE_HTML } from "./blob-seal";
@@ -43,6 +44,8 @@ interface WorkerRow {
   status: WorkerProjectStatus;
   last_seen_at: string | null;
   revoked_at?: string | null;
+  // Its row's note (lib/worker-notes.ts): an update held by a card, which the open card shows under the thread.
+  update_note?: string;
 }
 
 interface CardRow {
@@ -99,7 +102,7 @@ export function boardFrom(workers: WorkerRow[], folders: Map<string, string[]>, 
   const live = rows.filter((r) => r.card.role !== "copilot" && r.folder);
   const projects: WorkerProject[] = workers.flatMap((w) => {
     const names = new Set([...(w.revoked_at ? [] : (folders.get(w.id) ?? [])), ...live.filter((r) => r.owner_worker === w.id).map((r) => r.folder)]);
-    return [...names].sort().map((folder) => ({ path: workerProjectPath(w.id, folder), workerId: w.id, worker: w.name, folder, status: liveStatus(w, seen, now) }));
+    return [...names].sort().map((folder) => ({ path: workerProjectPath(w.id, folder), workerId: w.id, worker: w.name, folder, status: liveStatus(w, seen, now), ...(w.update_note ? { note: w.update_note } : {}) }));
   });
   return { projects, cards: live.map((r) => ({ ...r.card, cwd: workerProjectPath(r.owner_worker, r.folder) })) };
 }
@@ -116,16 +119,18 @@ export async function readWorkerBoard(client: SupabaseClient = accountClient(), 
   if (!workers.length) return { ...EMPTY_WORKER_BOARD, signedIn: true };
   const ids = workers.map((w) => w.id);
   const from = since && Number.isFinite(Date.parse(since)) ? new Date(Date.parse(since) - SINCE_OVERLAP_MS).toISOString() : null;
-  const [seen, folders, cards] = await Promise.all([
+  const [seen, folders, cards, notes] = await Promise.all([
     presence.read((fn, args) => client.rpc(fn, args), ids, { owner: who.uid, all: true }),
     reportedFolders(client, ids),
     changedCards(client, who.org, ids, from),
+    workerNotes(client, ids),
   ]);
   if (cards.error) throw new Error(`Couldn't read your worker's threads: ${cards.error.message}`);
   // A worker that holds a key grant seals its rows: opened with main's keys (lib/worker-board-open.ts).
   const rows = await openCardRows(who.org, cards.data as CardRow[]);
   const { asOf, delta, removed } = readMarks(rows, from, since);
-  const board = boardFrom(workers, folders, rows.filter((r) => !r.deleted), now, seen);
+  const noted = workers.map((w) => (notes.has(w.id) ? { ...w, update_note: notes.get(w.id) } : w));
+  const board = boardFrom(noted, folders, rows.filter((r) => !r.deleted), now, seen);
   return { signedIn: true, ...board, ...(asOf ? { asOf } : {}), ...(delta ? { delta: true, removed } : {}) };
 }
 

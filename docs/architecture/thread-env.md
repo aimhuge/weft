@@ -21,6 +21,9 @@ time: Mon 2026-11-02 22:08 Asia/Bangkok (UTC+07:00) (the user's and the host's)
 </weft-env>
 ```
 
+An Ask card (docs/architecture/ask-mode.md) gets a fourth line, `mode: Ask. …` (`ASK_LINE` in `lib/ask-mode.ts`): its
+rules ride on the turn for the same reason the facts do, so it keeps the warm spare.
+
 ## Why
 
 A thread on a Weft Worker wrote "19:00" on a progress page at 17:23, didn't notice its worker was 103 commits behind

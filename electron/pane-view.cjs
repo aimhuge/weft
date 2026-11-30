@@ -32,4 +32,20 @@ function placeView(view, { bounds, onScreen, cardsCurrent, focusBoard }) {
   wc.setBackgroundThrottling(throttlesOffScreen(cardsCurrent));
 }
 
-module.exports = { PANE_PARTITION, paneWebPreferences, placeView };
+// Loading a page takes keyboard focus; an agent's page shouldn't pull it out of the board mid-typing.
+async function loadInView(view, url, boardContents) {
+  const wc = view.webContents;
+  const boardFocused = Boolean(boardContents()?.isFocused());
+  try {
+    await wc.loadURL(url);
+  } catch (err) {
+    // Redirects reject the first load with ERR_ABORTED; the page still loads.
+    if (err.code !== "ERR_ABORTED") throw err;
+  } finally {
+    if (boardFocused && !wc.isDestroyed() && wc.isFocused()) boardContents()?.focus();
+  }
+  if (wc.isDestroyed()) throw new Error("The browser tab closed while loading");
+  return { url: wc.getURL(), title: wc.getTitle() };
+}
+
+module.exports = { PANE_PARTITION, paneWebPreferences, placeView, loadInView };

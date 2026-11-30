@@ -62,6 +62,12 @@ describe("card.update", () => {
     await expect(update({})).rejects.toBeInstanceOf(NotFound);
   });
 
+  it("makes an Ask card a build thread: ask: false drops the flag and its tag", async () => {
+    addCard({ ask: true, tags: ["ask", "docs"] });
+    await update({ ask: false });
+    expect(store.updateCard).toHaveBeenCalledWith("c1", { ask: undefined, tags: ["docs"] });
+  });
+
   it("turns one skill on or off for the card alone, as the host's skill set has it", async () => {
     const { setCardSkill } = await import("@/lib/skill-set-actions");
     addCard();

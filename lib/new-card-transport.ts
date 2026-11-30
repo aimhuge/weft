@@ -75,6 +75,7 @@ export function webNewCard(input: NewCardInput, places: WebTarget[], plan = fals
     ...(input.tags?.length ? { tags: input.tags } : {}),
     ...(input.start ? {} : { backlog: true }),
     ...(input.isolated ? { isolated: true, ...(input.branch ? { branch: input.branch } : {}) } : {}),
+    ...(input.ask ? { ask: true } : {}),
   };
   return { target, form };
 }

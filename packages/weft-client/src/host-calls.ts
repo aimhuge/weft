@@ -20,6 +20,8 @@ export type CardPatch = {
   readScope?: unknown;
   // "Allow safe SQL on this card" (the app's lib/db-calls.ts): true turns it on, false off.
   safeSql?: unknown;
+  // "Make it a build thread" on an Ask card (the app's lib/ask-mode.ts): false drops the flag and its tag.
+  ask?: unknown;
   // The backlog's drop-onto-card gesture: place this card before `before` (a sibling id)
   // in the card's own column, or at the end when null.
   before?: string | null;

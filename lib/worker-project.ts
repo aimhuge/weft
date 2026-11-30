@@ -16,6 +16,8 @@ export interface WorkerProject {
   worker: string;
   folder: string;
   status: WorkerProjectStatus;
+  // The worker's standing note (lib/worker-notes.ts), e.g. an update held by a card waiting on your answer.
+  note?: string;
   // Pin to Bar and Hide from Bar, this board's own (lib/worker-project-marks.ts).
   pinned?: boolean;
   hidden?: boolean;

@@ -47,6 +47,7 @@ export function pendingCard(id: string, input: NewCardInput, worker: string, now
     ...(input.tags?.length ? { tags: input.tags } : {}),
     ...(input.agent ? { agent: input.agent } : {}),
     ...(input.isolated ? { isolated: true } : {}),
+    ...(input.ask ? { ask: true as const } : {}),
     column: input.start ? "running" : "backlog",
     lastLine: `Sending to ${worker}…`,
     createdAt: now,

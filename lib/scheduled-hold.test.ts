@@ -8,7 +8,7 @@ vi.mock("./store", () => ({
   updateCard: (id: string, patch: Partial<Card>) => Object.assign(cards.get(id)!, patch),
 }));
 
-const { addScheduled, hold, holdMessage } = await import("./scheduled-hold");
+const { addScheduled, hold, holdMessage, isSlashCommand, nextHeldBatch } = await import("./scheduled-hold");
 
 const card = (id: string, over: Partial<Card> = {}) =>
   cards.set(id, { id, title: id, prompt: "", cwd: "/tmp", backend: "claude", permissionMode: "default", column: "review", createdAt: 0, updatedAt: 0, ...over });
@@ -80,5 +80,42 @@ describe("hold", () => {
 
   it("refuses a card that isn't there", () => {
     expect(() => hold("nope", "go", { reason: "afterRestart" })).toThrow(/No such card/);
+  });
+});
+
+describe("held slash commands", () => {
+  it("tells a slash command from a path or plain text", () => {
+    expect(isSlashCommand("/weft:done")).toBe(true);
+    expect(isSlashCommand("  /tweak the header ")).toBe(true);
+    expect(isSlashCommand("/Users/me/file.png")).toBe(false);
+    expect(isSlashCommand("looks good")).toBe(false);
+  });
+
+  it("holds a repeated slash command once, but a timed one or plain text each time", () => {
+    card("a");
+    for (let i = 0; i < 3; i++) holdMessage(cards.get("a")!, "/weft:done", { reason: "afterRestart" });
+    holdMessage(cards.get("a")!, "/weft:done", { reason: "afterTurn" });
+    holdMessage(cards.get("a")!, "yes", { reason: "afterRestart" });
+    holdMessage(cards.get("a")!, "yes", { reason: "afterRestart" });
+    holdMessage(cards.get("a")!, "/weft:done", { reason: "timed", at: 1 });
+    holdMessage(cards.get("a")!, "/weft:done", { reason: "timed", at: 2 });
+    expect(cards.get("a")!.scheduled!.map((m) => m.text)).toEqual(["/weft:done", "/weft:done", "/weft:done", "/weft:done", "yes", "yes"].sort());
+    expect(cards.get("a")!.scheduled!.filter((m) => m.afterRestart && m.text === "/weft:done")).toHaveLength(1);
+  });
+
+  it("a repeat still writes the waiting line it was given", () => {
+    card("a");
+    holdMessage(cards.get("a")!, "/go", { reason: "forSlot" });
+    holdMessage(cards.get("a")!, "/go", { reason: "forSlot", note: "Waiting for a slot" });
+    expect(cards.get("a")!).toMatchObject({ lastLine: "Waiting for a slot" });
+    expect(cards.get("a")!.scheduled).toHaveLength(1);
+  });
+
+  it("sends a slash command alone and joins only the plain messages before the next one", () => {
+    const m = (text: string) => ({ text });
+    expect(nextHeldBatch([])).toEqual([]);
+    expect(nextHeldBatch([m("/weft:done"), m("a")])).toEqual([m("/weft:done")]);
+    expect(nextHeldBatch([m("a"), m("b"), m("/weft:done"), m("c")])).toEqual([m("a"), m("b")]);
+    expect(nextHeldBatch([m("a"), m("b")])).toEqual([m("a"), m("b")]);
   });
 });

@@ -12,13 +12,16 @@ import {
 import { lastLocalUrl } from "@/lib/review-tour";
 import { usePaneOpen } from "@/lib/pane-open";
 import { hostFor } from "@/lib/project-host";
-import type { ReviewPlan, ThreadItem } from "@/lib/types";
+import { useNow } from "@/lib/use-now";
+import { useReviewDone } from "@/lib/use-review-done";
+import type { ReviewPlan, ScheduledMessage, ThreadItem } from "@/lib/types";
 import Composer, { type ComposerHandle } from "./Composer";
 import Icon from "./Icon";
 import { ReviewPanelDevServer } from "./ReviewPanelDevServer";
 import { ReviewPanelHeader } from "./ReviewPanelHeader";
 import { ReviewPanelLookFor } from "./ReviewPanelLookFor";
 import { ReviewPanelTourNav } from "./ReviewPanelTourNav";
+import { ReplyQueue } from "./ReplyQueue";
 
 // The tour a thread left for its Review card: one step at a time, with what to look for, the page
 // opened in the browser pane when it's a web product, and a box to send feedback on that step. A worker card's tour is
@@ -29,12 +32,16 @@ export function ReviewPanelTour({
   cwd,
   plan: written,
   items,
+  scheduled: server,
   onSend,
 }: {
   cardId: string;
   cwd: string;
   plan: ReviewPlan;
   items: ThreadItem[];
+  // The card's held and scheduled messages: the tour stands in for the reply box, so it shows them as that box would,
+  // or a message held for a restart (a worker draining to update) would vanish without a word.
+  scheduled?: ScheduledMessage[];
   onSend: (text: string) => Promise<void>;
 }) {
   // A tour that left out its url still has an app to show: the one the thread talked about. Not when every
@@ -53,6 +60,17 @@ export function ReviewPanelTour({
   const [collapsed, setCollapsed] = useState(false);
   // Bumped to build the box afresh from its saved draft, when text arrives before its editor exists.
   const [boxKey, setBoxKey] = useState(0);
+  const now = useNow();
+  const fail = (err: unknown) => setError(err instanceof Error ? err.message : String(err));
+  // The card's held messages, shown as the reply box would, and a Done that sends one /weft:done.
+  const { held, doneWaits, finish } = useReviewDone({
+    cardId,
+    composer,
+    scheduled: server,
+    onSend,
+    saveDraft: (markdown) => writeFeedback(cardId, boxStep.current, markdown),
+    fail,
+  });
 
   const steps = plan.steps;
   const step = steps[Math.min(index, steps.length - 1)];
@@ -151,8 +169,9 @@ export function ReviewPanelTour({
       }
     }
     if (!last) go(index + 1);
-    else void onSend("/weft:done");
+    else void finish();
   }
+
 
   // A tour always has a step (lib/review.ts drops one without any).
   if (!step) return null;
@@ -185,6 +204,19 @@ export function ReviewPanelTour({
           {plan.dev && plan.url && hostFor(cwd).can("dev") && <ReviewPanelDevServer key={cardId} cardId={cardId} plan={plan} stepUrl={url} />}
           {step.look && <ReviewPanelLookFor key={index} text={step.look} />}
           <div className="mt-2">
+            <ReplyQueue
+              scheduled={held.scheduled}
+              queue={[]}
+              paused={false}
+              live={false}
+              sending={held.sending}
+              now={now}
+              onTakeBack={held.takeBackScheduled}
+              onSendScheduled={(m) => void held.sendNow(m)}
+              onUnschedule={held.unschedule}
+              onSendNow={() => {}}
+              onRemove={() => {}}
+            />
             <Composer
               key={boxKey}
               ref={composer}
@@ -211,6 +243,7 @@ export function ReviewPanelTour({
             first={index === 0}
             last={last}
             sending={sending}
+            doneWaits={last && doneWaits}
             canSend={!empty || unsent > 0}
             unsent={unsent}
             onPrev={() => go(index - 1)}

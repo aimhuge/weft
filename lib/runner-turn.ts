@@ -26,6 +26,7 @@ import { secretAskOf } from "./vault-view";
 import { recordTask } from "./task-ledger";
 import { readFileEdit } from "./tool-file";
 import { extractStatus, type BoardStatus } from "./status";
+import { askColumn, isAsk } from "./ask-mode";
 import { appendThread, getCard, getThread, replaceThreadItem } from "./store";
 import { adoptLocalMedia, liveToolResult, type ToolResult } from "./thread-media";
 import { cacheAfter, columnAfterTurn, eventWindow, modelStats, readResult, turnCost, usageWindow } from "./turn";
@@ -246,9 +247,10 @@ function handleResult(id: string, session: Session, msg: Extract<SDKMessage, { t
   const cost = turnCost(getCard(id)?.costUsd ?? 0, msg.total_cost_usd, session.costBase);
   session.costBase = cost.base;
   appendThread(id, { kind: "result", text: summary, costUsd: cost.costUsd, isError, at: Date.now() });
+  const settled = settledColumn(id, stopped, isError, status, wrapUp);
   safeUpdate(id, {
     ...sessionFrom(msg, isError),
-    column: goesOn ? "running" : columnAfterTurn(stopped, isError, status, wrapUp),
+    column: goesOn ? "running" : settled,
     pending: null,
     costUsd: cost.costUsd,
     turns: (getCard(id)?.turns ?? 0) + 1,
@@ -264,10 +266,22 @@ function handleResult(id: string, session: Session, msg: Extract<SDKMessage, { t
     return;
   }
   // Calls auto mode's classifier denied itself, asked about on the card now that the turn is over.
-  const asked = askAboutDenials(id, session, msg.permission_denials, columnAfterTurn(stopped, isError, status, wrapUp), !stopped);
+  const asked = askAboutDenials(id, session, msg.permission_denials, settled, !stopped);
   scheduleIdle(session);
-  if (!session.spec.copilot) showAfter(id, session, { reply: summary, isError, stopped });
+  if (wantsUpdatePage(id, session)) showAfter(id, session, { reply: summary, isError, stopped });
   finishResult(id, status, stopped, isError, wrapUp, asked);
+}
+
+// Where the turn leaves the card. An Ask card's answer files it in Done (lib/ask-mode.ts); every other card goes where
+// its status line says.
+function settledColumn(id: string, stopped: boolean, isError: boolean, status: BoardStatus | undefined, wrapUp: boolean) {
+  return askColumn(getCard(id), columnAfterTurn(stopped, isError, status, wrapUp), stopped || isError);
+}
+
+// The copilot shows its own pages, and an Ask card's reply is the answer: neither gets an update page when it showed
+// nothing (lib/show.ts).
+function wantsUpdatePage(id: string, session: Session): boolean {
+  return !session.spec.copilot && !isAsk(getCard(id));
 }
 
 // A resume the CLI refused (transcript gone or too large) fails before any turn, under a new id it never writes:

@@ -38,6 +38,8 @@ export interface FeatureCard {
   agent?: ThreadAgent;
   // A git worktree of its own (docs/architecture/worktrees.md); left out, the shared folder.
   isolated?: boolean;
+  // A quick question that settles in Done once answered (lib/ask-mode.ts).
+  ask?: boolean;
   // The branch that worktree works on (lib/branch-name.ts); left out, its own weft/* branch.
   branch?: string;
   // false: made in Backlog and left there (a board tool's create_card with start=false, sent from a worker).
