@@ -10,9 +10,17 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [0.9.3] - 2026-11-30
 
+### Added
+
+- **Pick a Codex model.** The model selectors now list GPT-6.2, GPT-6.1, GPT-6 and GPT-5.6 variants alongside Codex’s configured model. Pick one for a new thread or switch to it from an existing card (`lib/new-thread.ts`, `components/BackendPicker.tsx`).
+- **Codex's account limits reach the limits chart.** A Codex card had no usage reading at all: the plan chart drew Claude's or puku's windows and nothing for Codex, because Codex has no Agent SDK usage call to ask. A new poller reads the account's own five-hour and weekly windows over ACP's `account/rateLimits/read` and records them the same way the Antigravity poller does, so the status strip's `5hr` / `7d` tells the truth for a Codex thread too (`lib/codex-usage.ts`, `lib/limit-poll.ts`).
+- **A thread can read its own conversation.** A thread could not find the conversation it was in: it had to guess its own card id from `list_cards`, and reading the transcript meant reaching into `~/.weft/threads`, which is outside the CLI's working-directory scope and so refused. The card's id now rides along in the CLI's spec and in the system prompt, so a thread names itself and reads its thread through `mcp__board__read_thread` — after a restart or a resume, it can pick up where it left off instead of starting cold (`lib/runner-state.ts`, `lib/weft-prompts.ts`).
+- **Codex threads can hand work to subagents.** A Codex thread had no way to delegate: the Agent tool isn't there, so a Codex card had to do everything itself. It now hands each subagent to `codex exec` in read-only mode, and the parent thread applies the edits itself — the subagent reads and reports, the parent writes (`lib/subagents.ts`).
+
 ### Fixed
 
 - **The model menus stay where they belong.** A model list in Settings → Models used to open somewhere else entirely — detached from its field and overlapping the browser pane — because the list was drawn inside a frosted card, and a `backdrop-filter` ancestor makes a `position: fixed` list position itself against the card rather than the window. The list is now drawn in a portal outside the card, so it opens against the field it belongs to. It also flips above the field when there is no room below (with no gap between the two), stays inside the dialog it is in instead of running off its bottom edge, keeps a usable width so the page no longer scrolls sideways, opens only one menu at a time, and closes when you click away from it.
+- **The backend picker's menu scrolls in both directions.** Only the menu that opens upward used to scroll; the one that opens downward ran off the bottom of the card, so with a long list of backends the last one was unreachable (`components/BackendPicker.tsx`).
 
 ## [0.9.2] - 2026-11-30
 
