@@ -1,4 +1,11 @@
 {
+  "0.9.3": {
+    "lines": [
+      "Weft now lists your Codex models, so a Codex thread runs the model you pick, not the one already set.",
+      "A thread can read its own conversation, so after a restart it picks up where it left off.",
+      "Your model lists stay attached to their field in Settings, so they no longer open across the pane."
+    ]
+  },
   "0.9.2": {
     "lines": [
       "Use Ask in New thread for quick questions. When the answer is ready, the thread files itself in Done.",
