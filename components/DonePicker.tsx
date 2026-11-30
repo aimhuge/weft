@@ -21,7 +21,7 @@ export default function DonePicker({ model, effort }: { model: string; effort: E
   );
   return (
     <section className="flex items-center justify-between gap-4">
-      <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-0.5">
         <h3 className="text-[13px] font-medium text-ink" data-settings-section="Run /weft:done on">{t("Run /weft:done on")}</h3>
         <p className="text-[12.5px] text-muted">
           {modelError ?? effortError ?? t("The model and effort the Done wrap-up runs on. A model applies to cards on its own CLI; each card goes back to its own afterwards.")}

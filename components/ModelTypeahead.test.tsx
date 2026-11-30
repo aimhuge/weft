@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { modelGroups } from "@/lib/model-options";
+import { FloatingHostContext } from "@/lib/floating-host";
 import ModelTypeahead from "./ModelTypeahead";
 import "./test-utils";
 
@@ -80,5 +81,51 @@ describe("ModelTypeahead", () => {
     await userEvent.click(field);
     await userEvent.type(field, "zzzz");
     expect(screen.getByText(/No model matches/)).toBeInTheDocument();
+  });
+
+  it("closes the other list when a second one opens", async () => {
+    // Two open lists overlapped each other over the page. A native <select> can't do that.
+    render(
+      <>
+        <ModelTypeahead value="" groups={groups} onChange={vi.fn()} label="First" />
+        <ModelTypeahead value="" groups={groups} onChange={vi.fn()} label="Second" />
+      </>,
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "First" }));
+    expect(screen.getAllByRole("listbox")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("combobox", { name: "Second" }));
+    expect(screen.getAllByRole("listbox")).toHaveLength(1);
+    expect(screen.getByRole("listbox", { name: "Second" })).toBeInTheDocument();
+  });
+
+  it("draws its list into the floating host, so a blurred ancestor can't move it", async () => {
+    // A list inside a backdrop-filter card is placed against the card, not the window, and lands
+    // far from its field. It draws itself into the host instead (lib/floating-host.ts).
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    render(
+      <FloatingHostContext.Provider value={host}>
+        <ModelTypeahead value="" groups={groups} onChange={vi.fn()} label="Model" />
+      </FloatingHostContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Model" }));
+    expect(host.querySelector('[role="listbox"]')).not.toBeNull();
+    expect(host.contains(screen.getByRole("listbox"))).toBe(true);
+    host.remove();
+  });
+
+  it("closes when you click away from it, even where an ancestor stops the click", async () => {
+    // A Settings card stops a mousedown in its own handler, so a bubble-phase listener on the
+    // document never sees the click — and the list stayed open when you clicked away from it.
+    render(
+      <div onMouseDown={(e) => e.stopPropagation()}>
+        <ModelTypeahead value="" groups={groups} onChange={vi.fn()} label="Model" />
+        <button type="button">Elsewhere</button>
+      </div>,
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Model" }));
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 });

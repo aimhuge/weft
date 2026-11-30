@@ -404,14 +404,15 @@ then follows whatever the last new thread used. To change it later, even mid-tur
 use the mode menu in the open thread's header or the card's right-click menu. Sessions picked up from
 Claude Code keep the mode they last ran in (say `auto`).
 
-**Every model is on offer, and no row lets the CLI choose.** Wherever Weft asks for a model — the New
+**Pick a model and its CLI together.** Wherever Weft asks for a model — the New
 thread dialog, Settings → Models (New threads, Use for subagents, Copilot, Review all, Run /weft:done
 on, Backup model), the thread header's chip — the list is every model any CLI serves, grouped under
-Claude, Puku, Codex, Goose and Antigravity. Nothing is locked to one CLI: picking a model moves the card to the CLI that
-serves it, so the choice is one row, not two. Every row is a model: the two CLIs whose model lives in their
-own config (Codex and Goose) each have one row for it — **Codex's configured model** and **Your BYOK
-model** — and a menu with nothing picked shows the model that CLI actually runs, so you always see what will
-answer. The menu is a search box: type a name or a model id and every CLI's rows filter at once. A changed
+Claude, Puku, Codex, Goose and Antigravity. Picking a model moves the card to the CLI that serves it.
+The Codex group lists GPT-6.2, GPT-6.1, GPT-6 and GPT-5.6 variants. **Codex’s configured model**
+uses the Codex CLI’s own selection, and **Your BYOK model** uses the model configured for Goose.
+Type a name or model id to filter the searchable model menus. Each menu's list opens against its own
+field — attached to it, inside the window and inside the dialog it is in, flipping above the field when
+there is no room below — and only one menu is open at a time. Clicking away from a list closes it. A changed
 default takes effect at once: the open New thread dialog follows it, and an idle thread picks it up on its
 next message.
 

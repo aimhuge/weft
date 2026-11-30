@@ -15,7 +15,7 @@ export default function BackupModelPicker({ value }: { value: string }) {
   const [current, pick, error] = useSavedPick(value, (next) => api.saveSettings({ backupModel: next }));
   return (
     <section className="flex items-center justify-between gap-4">
-      <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-0.5">
         <h3 className="text-[13px] font-medium text-ink" data-settings-section="Backup model">{t("Backup model")}</h3>
         <p className="text-[12.5px] text-muted">
           {error ?? t("When the first message of a card comes back an error, a banner lets you rerun it on this model instead of the card's own. Pick ‘Off’ to hide the rerun button.")}

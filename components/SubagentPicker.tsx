@@ -17,13 +17,15 @@ export default function SubagentPicker({ value }: { value: SubagentModel }) {
   const [model, pick, error] = useSavedPick(value, (next) => api.saveSettings({ subagentModel: next }));
   return (
     <section className="flex items-center justify-between gap-4">
-      <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-0.5">
         <h3 className="text-[13px] font-medium text-ink" data-settings-section="Use for subagents">{t("Use for subagents")}</h3>
         <p className="text-[12.5px] text-muted">
           {error ?? t("Letting the model choose picks per task. The other CLI's models run it headless as the subagent.")}
         </p>
       </div>
-      <ModelPicker value={model} label={t("Use for subagents")} leading={leading} onChange={pick} />
+      <div className="flex shrink-0 items-center gap-2">
+        <ModelPicker value={model} label={t("Use for subagents")} leading={leading} onChange={pick} />
+      </div>
     </section>
   );
 }

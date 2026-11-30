@@ -34,6 +34,22 @@ export function currentArea(): Area {
   return visibleArea({ width: window.innerWidth, height: window.innerHeight }, pane);
 }
 
+// The area a list inside a floating host may draw over: the window's visible area, narrowed to the
+// host's own bounds when there is one.
+//
+// A list drawn into a dialog's panel (lib/floating-host.ts) is placed against the window, but the
+// dialog is smaller than the window — so without this the list believes there is room below the
+// field that the dialog does not have, and it runs past the dialog's bottom edge, clipped.
+export function areaWithin(area: Area, host: { left: number; top: number; right: number; bottom: number } | null): Area {
+  if (!host) return area;
+  return {
+    left: Math.max(area.left, host.left),
+    top: Math.max(area.top, host.top),
+    right: Math.min(area.right, host.right),
+    bottom: Math.min(area.bottom, host.bottom),
+  };
+}
+
 // The widest a bubble may be and still fit the area, up to its own limit.
 export function fitWidth(area: Area, max: number): number {
   return Math.max(0, Math.min(max, area.right - area.left - 2 * MARGIN));

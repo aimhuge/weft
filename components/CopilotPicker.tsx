@@ -27,18 +27,20 @@ export default function CopilotPicker({ value }: { value: string }) {
 
   return (
     <section className="flex items-center justify-between gap-4">
-      <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-0.5">
         <h3 className="text-[13px] font-medium text-ink" data-settings-section="Copilot">{t("Copilot")}</h3>
         <p className="text-[12.5px] text-muted">
           {error ?? t("The model the copilot thread runs on. Every model is offered here; picking one moves the copilot to the CLI that serves it. The default follows the model you last picked for new threads.")}
         </p>
       </div>
-      <ModelPicker
-        value={model}
-        onChange={pick}
-        label={t("Model for the copilot")}
-        leading={leading}
-      />
+      <div className="flex shrink-0 items-center gap-2">
+        <ModelPicker
+          value={model}
+          onChange={pick}
+          label={t("Model for the copilot")}
+          leading={leading}
+        />
+      </div>
     </section>
   );
 }

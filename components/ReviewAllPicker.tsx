@@ -14,13 +14,15 @@ export default function ReviewAllPicker({ value }: { value: string }) {
   const [model, pick, error] = useSavedPick(value, (next) => api.saveSettings({ reviewAllModel: next }));
   return (
     <section className="flex items-center justify-between gap-4">
-      <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-0.5">
         <h3 className="text-[13px] font-medium text-ink" data-settings-section="Review all">{t("Review all")}</h3>
         <p className="text-[12.5px] text-muted">
           {error ?? t("The model the Review column’s “Review all” card runs on. Every model is offered here.")}
         </p>
       </div>
-      <ModelPicker value={model} onChange={pick} label={t("Model for Review all")} leading={leading} />
+      <div className="flex shrink-0 items-center gap-2">
+        <ModelPicker value={model} onChange={pick} label={t("Model for Review all")} leading={leading} />
+      </div>
     </section>
   );
 }

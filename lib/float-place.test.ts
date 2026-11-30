@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
-import { currentArea, fitWidth, paneBox, placeAbove, placeBeside, placeMenuBelow, setPaneBox, visibleArea } from "./float-place";
+import { areaWithin, currentArea, fitWidth, paneBox, placeAbove, placeBeside, placeMenuBelow, setPaneBox, visibleArea } from "./float-place";
 
 const WIN = { width: 1280, height: 800 };
 // The pane on the right, from x=700 to the window's edge.
@@ -54,8 +54,31 @@ describe("visibleArea", () => {
   });
 });
 
-describe("fitWidth", () => {
-  it("keeps the bubble's own limit when the area is wide", () => {
+describe("areaWithin", () => {
+  it("leaves the area alone when there is no host", () => {
+    const area = visibleArea(WIN, PANE);
+    expect(areaWithin(area, null)).toEqual(area);
+  });
+
+  it("narrows the area to the host's own bounds", () => {
+    // A dialog's panel, well inside the window.
+    const host = rect(100, 80, 500, 400);
+    expect(areaWithin(visibleArea(WIN, null), host)).toEqual({ left: 100, top: 80, right: 600, bottom: 480 });
+  });
+
+  it("keeps the pane's edge when the host reaches past it", () => {
+    // The host is wide, but the pane still cuts the area short on the right.
+    const host = rect(100, 80, 1000, 400);
+    expect(areaWithin(visibleArea(WIN, PANE), host).right).toBe(700);
+  });
+
+  it("keeps the host's top edge, so a list can't float above the dialog", () => {
+    const host = rect(100, 80, 500, 400);
+    expect(areaWithin(visibleArea(WIN, null), host).top).toBe(80);
+  });
+});
+
+describe("fitWidth", () => {  it("keeps the bubble's own limit when the area is wide", () => {
     expect(fitWidth(visibleArea(WIN, PANE), 260)).toBe(260);
   });
 

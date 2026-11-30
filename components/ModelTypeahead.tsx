@@ -12,13 +12,23 @@
 // closes. The rows come from lib/model-options.ts, so every menu in Weft says the same thing.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { currentArea } from "@/lib/float-place";
+import { createPortal } from "react-dom";
+import { areaWithin, currentArea } from "@/lib/float-place";
 import { placeDropdown } from "@/lib/dropdown-place";
+import { useFloatingHost } from "@/lib/floating-host";
+import { useOpenList } from "@/lib/open-list";
 import { filterGroups, labelFor, type ModelOption } from "@/lib/model-options";
 import Icon from "./Icon";
 
 // How tall the list may be before it scrolls.
 const MAX_LIST_HEIGHT = 480;
+
+// How wide the field is, in the input's own characters. It is the field's min-content width, so
+// a row that gives the picker room (a flex child with `shrink-0`) measures it, and a row that
+// doesn't — the picker as a bare flex child of a Settings row — can still shrink to it rather
+// than to nothing. An input's `size` is what gives it a min-content width; without one the
+// field collapses and its text spills past the box.
+const INPUT_SIZE = 22;
 
 export interface ModelTypeaheadProps {
   // The picked model id, or the "let the CLI choose" value.
@@ -48,10 +58,9 @@ export default function ModelTypeahead({
   placeholder = "Search models",
   showValue = true,
 }: ModelTypeaheadProps) {
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const [spot, setSpot] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
+  const [spot, setSpot] = useState<{ left: number; top: number; width: number; maxHeight: number; side: "below" | "above" } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -62,6 +71,15 @@ export default function ModelTypeahead({
   // The ids the field and the group headings point at. Built from useId, not the label: a label has
   // spaces, and an id with spaces reads as several ids to aria-controls and aria-labelledby.
   const listId = useId();
+  // Whether this menu is the open one. Only one model list is open at a time, the way a native
+  // menu behaves: opening a second one closes the first (lib/open-list.ts).
+  const [open, setOpen] = useOpenList(listId);
+  // Where the list draws itself: the dialog's panel when there is one, the body otherwise. The list
+  // is `position: fixed`, and a `backdrop-filter` ancestor (a Settings card is frosted) would make
+  // that ancestor the list's containing block, so the list's window coordinates would be measured
+  // from the card and it would land far from its field. The host has no blur of its own
+  // (lib/floating-host.ts).
+  const host = useFloatingHost();
 
   const filtered = useMemo(() => filterGroups(groups, query), [groups, query]);
 
@@ -75,6 +93,10 @@ export default function ModelTypeahead({
   // The list's place: below the field when there's room, above it when there isn't, and always
   // inside the area the page can draw over.
   //
+  // The area is the window's visible area, narrowed to the host's own bounds when the list is
+  // drawn inside a dialog — otherwise the list believes there is room below the field that the
+  // dialog does not have, and runs past the dialog's bottom edge (lib/float-place.ts).
+  //
   // The place is only read while the list is open, so a closed list leaves the last one alone
   // rather than clearing it: opening again measures afresh.
   useLayoutEffect(() => {
@@ -83,12 +105,13 @@ export default function ModelTypeahead({
       const el = field.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
+      const h = host?.getBoundingClientRect() ?? null;
       const placement = placeDropdown(
         { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width },
-        currentArea(),
+        areaWithin(currentArea(), h),
         { width: Math.max(r.width, 220), height: MAX_LIST_HEIGHT },
       );
-      setSpot({ ...placement.spot, width: placement.width, maxHeight: placement.maxHeight });
+      setSpot({ left: placement.left, top: placement.top, width: placement.width, maxHeight: placement.maxHeight, side: placement.side });
     };
     place();
     window.addEventListener("resize", place);
@@ -97,21 +120,30 @@ export default function ModelTypeahead({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, filtered.length]);
+  }, [open, filtered.length, host]);
 
   useEffect(() => {
     if (!open) cancelAnimationFrame(focusFrame.current);
   }, [open]);
 
   // A click outside closes the list.
+  //
+  // The listener is on the capture phase, so it runs before any ancestor can stop the event's
+  // propagation. A Settings card stops a mousedown in its own handler (so clicking a card doesn't
+  // reach the dialog's backdrop and close the dialog), and a bubble-phase listener on the document
+  // would never see that click — the list stayed open when you clicked away from it.
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      // The list is drawn in a portal (out of the field's own tree), so it is not inside `root`:
+      // a click on a row counts as inside, or the list would close before the row's click landed.
+      if (root.current?.contains(target) || list.current?.contains(target)) return;
+      setOpen(false);
     };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+    document.addEventListener("mousedown", onDown, true);
+    return () => document.removeEventListener("mousedown", onDown, true);
+  }, [open, setOpen]);
 
   // The highlighted row stays in view while arrowing through the list.
   useEffect(() => {
@@ -124,7 +156,7 @@ export default function ModelTypeahead({
     setOpen(true);
     // The field takes the focus so the user can type straight away.
     focusFrame.current = requestAnimationFrame(() => input.current?.focus());
-  }, []);
+  }, [setOpen]);
 
   const pick = useCallback(
     (next: string) => {
@@ -134,7 +166,7 @@ export default function ModelTypeahead({
       setQuery("");
       input.current?.blur();
     },
-    [onChange],
+    [onChange, setOpen],
   );
 
   function onKeyDown(e: React.KeyboardEvent) {
@@ -165,7 +197,7 @@ export default function ModelTypeahead({
   }
 
   return (
-    <div ref={root} className="relative min-w-0">
+    <div ref={root} className="relative inline-block max-w-full">
       <div ref={field} className="relative flex items-center">
         <input
           ref={input}
@@ -187,7 +219,8 @@ export default function ModelTypeahead({
           }}
           onKeyDown={onKeyDown}
           spellCheck={false}
-          className={`w-full bg-transparent outline-none placeholder:text-faint ${className}`}
+          size={INPUT_SIZE}
+          className={`bg-transparent outline-none placeholder:text-faint ${className}`}
         />
         <button
           type="button"
@@ -201,60 +234,69 @@ export default function ModelTypeahead({
         </button>
       </div>
 
-      {open && spot && (
-        <div
-          ref={list}
-          id={listId}
-          role="listbox"
-          aria-label={label}
-          // A click on a row would blur the field and close the list before the click lands.
-          onMouseDown={(e) => e.preventDefault()}
-          // The field usually sits inside a <label>, and a click inside a label focuses its input, which
-          // opened the list again right after a pick. Cancelling the click keeps the pick's close.
-          onClick={(e) => e.preventDefault()}
-          className="fixed z-50 overflow-y-auto rounded-lg border border-line bg-panel p-1 shadow-2xl"
-          style={{ left: spot.left, top: spot.top, width: spot.width, maxHeight: spot.maxHeight }}
-        >
-          {rows.length === 0 && <p className="px-2.5 py-2 text-[12px] text-muted">No model matches “{query.trim()}”.</p>}
-          {filtered.map((group) => (
-            // Each CLI's rows are a group named by its heading, as the native menu's optgroups were.
-            <div
-              key={group.backend}
-              role={group.heading ? "group" : undefined}
-              aria-labelledby={group.heading ? `${listId}-${group.backend}` : undefined}
-              className="mb-1 last:mb-0"
-            >
-              {group.heading && (
-                <p id={`${listId}-${group.backend}`} className="px-2.5 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-wide text-faint">
-                  {group.heading}
-                </p>
-              )}
-              {group.rows.map((row) => {
-                const i = rows.indexOf(row);
-                return (
-                  <div
-                    key={`${group.backend}:${row.value}`}
-                    role="option"
-                    aria-selected={i === current}
-                    onMouseMove={() => setActive(i)}
-                    onClick={() => pick(row.value)}
-                    className={`flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 ${
-                      i === current ? "bg-accent text-on-accent" : "text-ink"
-                    }`}
-                  >
-                    <span className="min-w-0 flex-1 truncate text-[12.5px]">{row.label}</span>
-                    {row.id && <span className={`max-w-[120px] shrink-0 truncate text-[11px] ${i === current ? "opacity-80" : "text-faint"}`}>{row.id}</span>}
-                    {row.note && (
-                      <span className={`shrink-0 text-[10.5px] ${i === current ? "opacity-80" : "text-faint"}`}>{row.note}</span>
-                    )}
-                    {i === current && <Icon name="check" size={12} className="shrink-0" />}
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      )}
+      {open && spot &&
+        createPortal(
+          <div
+            ref={list}
+            id={listId}
+            role="listbox"
+            aria-label={label}
+            // A click on a row would blur the field and close the list before the click lands.
+            onMouseDown={(e) => e.preventDefault()}
+            // The field usually sits inside a <label>, and a click inside a label focuses its input, which
+            // opened the list again right after a pick. Cancelling the click keeps the pick's close.
+            onClick={(e) => e.preventDefault()}
+            className="fixed z-50 overflow-y-auto rounded-lg border border-line bg-panel p-1 shadow-2xl"
+            // A list that opens above hangs off the field's top edge and grows upward: the
+            // transform pulls it up by its own height, so there is no gap between it and the
+            // field however tall it turns out to be.
+            style={
+              spot.side === "above"
+                ? { left: spot.left, top: spot.top, width: spot.width, maxHeight: spot.maxHeight, transform: "translateY(-100%)" }
+                : { left: spot.left, top: spot.top, width: spot.width, maxHeight: spot.maxHeight }
+            }
+          >
+            {rows.length === 0 && <p className="px-2.5 py-2 text-[12px] text-muted">No model matches “{query.trim()}”.</p>}
+            {filtered.map((group) => (
+              // Each CLI's rows are a group named by its heading, as the native menu's optgroups were.
+              <div
+                key={group.backend}
+                role={group.heading ? "group" : undefined}
+                aria-labelledby={group.heading ? `${listId}-${group.backend}` : undefined}
+                className="mb-1 last:mb-0"
+              >
+                {group.heading && (
+                  <p id={`${listId}-${group.backend}`} className="px-2.5 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-wide text-faint">
+                    {group.heading}
+                  </p>
+                )}
+                {group.rows.map((row) => {
+                  const i = rows.indexOf(row);
+                  return (
+                    <div
+                      key={`${group.backend}:${row.value}`}
+                      role="option"
+                      aria-selected={i === current}
+                      onMouseMove={() => setActive(i)}
+                      onClick={() => pick(row.value)}
+                      className={`flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 ${
+                        i === current ? "bg-accent text-on-accent" : "text-ink"
+                      }`}
+                    >
+                      <span className="min-w-0 flex-1 truncate text-[12.5px]">{row.label}</span>
+                      {row.id && <span className={`max-w-[120px] shrink-0 truncate text-[11px] ${i === current ? "opacity-80" : "text-faint"}`}>{row.id}</span>}
+                      {row.note && (
+                        <span className={`shrink-0 text-[10.5px] ${i === current ? "opacity-80" : "text-faint"}`}>{row.note}</span>
+                      )}
+                      {i === current && <Icon name="check" size={12} className="shrink-0" />}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>,
+          host ?? document.body,
+        )}
     </div>
   );
 }

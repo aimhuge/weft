@@ -6,11 +6,14 @@
 // Settings → Models picker place their list the same way: the list never runs off the bottom of
 // the window, never runs under the browser pane, and never hides the field it belongs to.
 
-import { type Area, type Spot } from "./float-place";
+import { type Area } from "./float-place";
 
 export type DropdownPlacement = {
-  // Where the list's top-left corner goes, in window coordinates.
-  spot: Spot;
+  // Where the list's left edge goes, in window coordinates.
+  left: number;
+  // Where the list's top edge goes, in window coordinates. A list that opens above hangs off
+  // this edge and grows upward (the caller pulls it up by its own height).
+  top: number;
   // Which side of the field the list opens on.
   side: "below" | "above";
   // The most the list may be tall: the room in the direction it opens.
@@ -41,6 +44,11 @@ function clamp(value: number, min: number, max: number): number {
  *
  * The width is the field's own, so the list lines up with the box the user clicked, but never
  * wider than the area allows.
+ *
+ * The list hangs off the field's near edge and grows away from it: below, its top is the field's
+ * bottom; above, its bottom is the field's top. An above list is therefore anchored by its own
+ * height (the caller pulls it up), so it never floats a gap above the field — and it stays inside
+ * the area on its own, because its height is capped to the room above.
  */
 export function placeDropdown(
   field: { left: number; top: number; right: number; bottom: number; width: number },
@@ -59,16 +67,13 @@ export function placeDropdown(
   const room = side === "below" ? roomBelow : roomAbove;
   const maxHeight = Math.max(0, Math.min(wanted.height, room));
 
+  // The list stays attached to the field's left edge. Near the area's right edge there may not be
+  // room for the whole list to the right of the field, so it slides left — never off the area.
   const left = clamp(field.left, area.left + MARGIN, Math.max(area.left + MARGIN, area.right - width - MARGIN));
-  const top = side === "below" ? field.bottom + GAP : field.top - GAP - maxHeight;
 
-  return {
-    spot: {
-      left,
-      top: clamp(top, area.top + MARGIN, Math.max(area.top + MARGIN, area.bottom - maxHeight - MARGIN)),
-    },
-    side,
-    maxHeight,
-    width,
-  };
+  // Below, the list hangs off the field's bottom edge. Above, it hangs off its top edge and grows
+  // upward; because its height is capped to the room above, it cannot leave the area.
+  const top = side === "below" ? field.bottom + GAP : field.top - GAP;
+
+  return { left, top, side, maxHeight, width };
 }

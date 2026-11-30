@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useId, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { coverIntros } from "@/lib/intro-cover";
+import { FloatingHostContext } from "@/lib/floating-host";
 import { NO_DRAG } from "@/lib/no-drag";
 import { useOverlay } from "@/lib/overlay";
 import { useEscape } from "@/lib/use-escape";
@@ -135,6 +136,10 @@ export default function Modal({
   const titleId = useId();
   const { at, z, style: stacked } = useStacking(layer);
   const host = useHost(titleId);
+  // The panel, so a list drawn inside the dialog (a dropdown's rows) can draw itself here and
+  // escape any blurred ancestor of its own — the panel has no blur, so the list is placed against
+  // the window instead of against a card (lib/floating-host.ts).
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
   useEscape(true, onClose);
   useEffect(coverIntros, []);
   useOverlay(true);
@@ -146,6 +151,7 @@ export default function Modal({
       onMouseDown={keepOnBackdrop ? undefined : onClose}
     >
       <div
+        ref={setPanel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
@@ -173,7 +179,9 @@ export default function Modal({
           </div>
         )}
         <CrashGuard what="dialog" name={typeof title === "string" ? title : label} className="m-4">
-          <OpenedFrom.Provider value={{ layer: at, z }}>{children}</OpenedFrom.Provider>
+          <OpenedFrom.Provider value={{ layer: at, z }}>
+            <FloatingHostContext.Provider value={panel}>{children}</FloatingHostContext.Provider>
+          </OpenedFrom.Provider>
         </CrashGuard>
       </div>
     </div>
