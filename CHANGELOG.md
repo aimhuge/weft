@@ -8,6 +8,8 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-11-30
+
 ### Fixed
 
 - **The model menus stay where they belong.** A model list in Settings → Models used to open somewhere else entirely — detached from its field and overlapping the browser pane — because the list was drawn inside a frosted card, and a `backdrop-filter` ancestor makes a `position: fixed` list position itself against the card rather than the window. The list is now drawn in a portal outside the card, so it opens against the field it belongs to. It also flips above the field when there is no room below (with no gap between the two), stays inside the dialog it is in instead of running off its bottom edge, keeps a usable width so the page no longer scrolls sideways, opens only one menu at a time, and closes when you click away from it.
