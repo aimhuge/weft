@@ -113,6 +113,11 @@ function handleSuggestion(id: string, suggestion: string) {
   if (text) safeUpdate(id, { suggestion: text });
 }
 
+function notePaneOpening(session: Session, tool: string) {
+  // Codex can distinguish an MCP-level failure from a successful open when it receives the result.
+  if (tool === "mcp__browser__open_url" && session.spec.backend !== "codex") session.openedPane = true;
+}
+
 // The agent's reply: its text goes to the thread (status and review blocks lifted onto the card), and
 // each tool call gets a thread item its result fills in later.
 function handleAssistant(id: string, session: Session, msg: Extract<SDKMessage, { type: "assistant" }>) {
@@ -136,7 +141,7 @@ function handleAssistant(id: string, session: Session, msg: Extract<SDKMessage, 
       const input = (block.input ?? {}) as Record<string, unknown>;
       const summary = summarizeInput(input);
       const action = toolAction(block.name, input);
-      if (block.name === "mcp__browser__open_url") session.openedPane = true;
+      notePaneOpening(session, block.name);
       recordEdit(id, block.name, input);
       // The in-thread input for an ask_add. On a Weft Worker too: the Mac draws it against its own checkout of the
       // card's repo (lib/use-ask-folder.ts), so the worker's folder here is only the ask's own.
@@ -223,12 +228,19 @@ function recoverFrom(id: string, session: Session, summary: string): boolean {
   return true;
 }
 
+type ResultMessage = Extract<SDKMessage, { type: "result" }>;
+
+function resultText(msg: ResultMessage) {
+  if (msg.subtype === "success") return msg.result;
+  return Array.isArray(msg.errors) ? msg.errors.join("\n") : undefined;
+}
+
 // The turn ended: settle the card (column, cost, stats), then archive it or send what was queued.
-function handleResult(id: string, session: Session, msg: Extract<SDKMessage, { type: "result" }>) {
+function handleResult(id: string, session: Session, msg: ResultMessage) {
   const stopped = session.stopping;
   const parsed = readResult({
     subtype: msg.subtype,
-    result: msg.subtype === "success" ? msg.result : undefined,
+    result: resultText(msg),
     isError: msg.is_error,
     stopped,
   });
@@ -392,4 +404,4 @@ function turnStats(id: string, session: Session, modelUsage: Record<string, Mode
 
 // Every function here, for the session fingerprint (BUILD in lib/runner-session.ts): changing any of them
 // replaces idle sessions started by the old code.
-export const TURN_CODE = [handle, handleSystem, handleRateLimit, handleSuggestion, handleAssistant, recordEdit, handleToolResults, storeToolResults, handleResult, finishResult, showAfter, refreshLimits, updateStats, turnStats];
+export const TURN_CODE = [handle, handleSystem, handleRateLimit, handleSuggestion, notePaneOpening, handleAssistant, recordEdit, handleToolResults, storeToolResults, resultText, handleResult, finishResult, showAfter, refreshLimits, updateStats, turnStats];

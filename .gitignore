@@ -77,3 +77,7 @@ build/
 
 # sign.weft.zip's bundle, built from sign/main.ts by scripts/build-sign.mjs before next build
 /public/sign/app.js
+
+# scratch files threads leave in the repo root
+/.probe-*
+/.weft-*.html

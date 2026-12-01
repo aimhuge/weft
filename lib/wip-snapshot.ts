@@ -7,7 +7,7 @@
 //
 // Secrets never ride along. A .env the project forgot to ignore stays as HEAD has it (absent, usually): each Mac keeps
 // its own values in its vault.
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync, utimesSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { defaultGit, type Git } from "./handover-push";
@@ -66,7 +66,14 @@ export async function worktreeTree(root: string, git: Git = defaultGit): Promise
   const env = { ...process.env, GIT_INDEX_FILE: index };
   try {
     const real = path.resolve(root, await one(git, root, ["rev-parse", "--git-path", "index"]));
-    if (existsSync(real)) copyFileSync(real, index);
+    if (existsSync(real)) {
+      copyFileSync(real, index);
+      // The copy keeps the real index's mtime. Git trusts a cached entry only when the file is older than the index
+      // ("racy git"), so a fresh mtime on the copy would hide a same-size edit made in the second the index was
+      // written, and applyWip would take the tree as clean and overwrite that edit.
+      const { atime, mtime } = statSync(real);
+      utimesSync(index, atime, mtime);
+    }
     await git(root, ["add", "-A"], env);
     const secrets = (await git(root, ["ls-files", "-z"], env)).split("\0").filter(isSecret);
     if (secrets.length) await git(root, ["restore", "--staged", "--source=HEAD", "--", ...secrets.map((file) => `:(literal)${file}`)], env);

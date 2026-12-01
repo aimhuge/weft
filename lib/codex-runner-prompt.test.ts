@@ -8,6 +8,7 @@ import { CODEX_PROMPT_CODE, argsFor, promptFor } from "./codex-runner-prompt";
 import { CODEX_DEFAULT_MODEL } from "./new-thread";
 import type { Session } from "./runner-state";
 import type { Card } from "./types";
+import { SHOW_DIR } from "./show-dir";
 
 const cards = new Map<string, Partial<Card>>();
 vi.mock("./store", async (importOriginal) => ({
@@ -32,6 +33,7 @@ describe("argsFor", () => {
       "exec", "--json", "--cd", "/proj", "--skip-git-repo-check", "--config", "mcp",
       "--model", "gpt-6.2-sol", "--image", "a.png", "--image", "b.png",
       "--config", 'model_reasoning_effort="high"',
+      "--add-dir", SHOW_DIR,
       "--sandbox", "workspace-write", "--config", 'approval_policy="never"', "-",
     ]);
   });
@@ -53,8 +55,8 @@ describe("argsFor", () => {
 
   it("resumes a saved session by id, keeping only the model and images", () => {
     const fromSession = argsFor(session({ sessionId: "s1" }, { model: "gpt-6.2-astra" }), ["i.png"], ["--config", "x"]);
-    expect(fromSession).toEqual(["exec", "resume", "--json", "--config", "x", "--model", "gpt-6.2-astra", "--image", "i.png", "s1", "-"]);
-    expect(argsFor(session({}, { sessionId: "s2" }), [])).toEqual(["exec", "resume", "--json", "s2", "-"]);
+    expect(fromSession).toEqual(["exec", "resume", "--json", "--skip-git-repo-check", "--config", "x", "--model", "gpt-6.2-astra", "--image", "i.png", "s1", "-"]);
+    expect(argsFor(session({}, { sessionId: "s2" }), [])).toEqual(["exec", "resume", "--json", "--skip-git-repo-check", "s2", "-"]);
   });
 });
 
@@ -62,6 +64,7 @@ describe("promptFor", () => {
   it("wraps the text in Weft's instructions", () => {
     const text = promptFor(session({}, { cwd: "/nonexistent-weft-test-dir" }), "hello");
     expect(text).toContain("You are a Codex CLI thread managed by Weft");
+    expect(text).toContain("make sure the pane shows something current");
     expect(text.endsWith("hello")).toBe(true);
   });
 

@@ -72,6 +72,8 @@ export interface CliProcess extends SpawnedProcess {
   pid?: number;
   // The end of what the CLI wrote to stderr, for the error shown when it fails.
   stderrTail(): string;
+  /** Ends a lingering CLI and releases pipes that its descendants may still hold open. */
+  end(): void;
 }
 
 // The SDK's spawnClaudeCodeProcess hook: its own spawn, plus `detached` for a process group of its own.
@@ -102,8 +104,13 @@ export function spawnCli(options: SpawnOptions, onStderr?: (text: string) => voi
   child.once("exit", () => pgid && endGroup(pgid));
   // The SDK aborts this signal after its own graceful close (stdin EOF, ~2s).
   const abort = () => pgid && endGroup(pgid);
-  if (options.signal.aborted) abort();
-  else options.signal.addEventListener("abort", abort, { once: true });
+  if (pgid) {
+    if (options.signal.aborted) abort();
+    else {
+      options.signal.addEventListener("abort", abort, { once: true });
+      child.once("exit", () => options.signal.removeEventListener("abort", abort));
+    }
+  }
   return {
     pid: child.pid,
     stdin: child.stdin,
@@ -118,6 +125,11 @@ export function spawnCli(options: SpawnOptions, onStderr?: (text: string) => voi
       return child.signalCode;
     },
     kill: (signal) => (pgid ? killGroup(pgid, signal) : child.kill(signal)),
+    end: () => {
+      if (child.exitCode === null && child.signalCode === null) abort();
+      child.stdout.destroy();
+      child.stderr.destroy();
+    },
     on: (event: "exit" | "error", listener: Listener) => void child.on(event, listener as ChildListener),
     once: (event: "exit" | "error", listener: Listener) => void child.once(event, listener as ChildListener),
     off: (event: "exit" | "error", listener: Listener) => void child.off(event, listener as ChildListener),

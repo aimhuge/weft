@@ -116,7 +116,11 @@ describe("hostRerunModel", () => {
     expect(modelFamily("codex-default")).toBe("codex-default");
   });
 
+  it("moves Codex's configured model to a named one", () => {
+    expect(hostRerunModel({ backend: "codex", model: "codex-default" })).toBe("gpt-6.2-sol");
+  });
+
   it("stays on a one-model CLI's own pick", () => {
-    expect(hostRerunModel({ backend: "codex", model: "codex-default" })).toBe("codex-default");
+    expect(hostRerunModel({ backend: "goose", model: "goose-default" })).toBe("goose-default");
   });
 });

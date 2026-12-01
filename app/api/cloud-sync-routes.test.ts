@@ -60,6 +60,7 @@ describe("GET /api/cloud-sync", () => {
     expect(res.status).toBe(200);
     expect(await body(res)).toEqual({
       folders: [],
+      teams: {},
       status: { waiting: 0, lastSyncAt: null, uploaded: 0, lastError: null, signedOut: false, noWorkspace: false },
     });
   });

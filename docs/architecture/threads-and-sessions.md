@@ -30,17 +30,19 @@ between turns and each user message is a new `SDKUserMessage` on the same iterat
 
 Codex is driven separately by `lib/codex-runner.ts`. A turn starts with `codex exec --json`; Weft reads
 JSONL events for assistant text, command output, file changes and completion, and saves the `thread_id`
-on the card. Later turns use `codex exec resume --json <thread_id> -`, so the conversation survives the
-short-lived CLI process. The initial command receives the card folder, sandbox mode, model and reasoning
-effort. The Codex group in the model picker uses the shared catalog in `lib/new-thread.ts`.
+on the card. Later turns use `codex exec resume --json --skip-git-repo-check <thread_id> -`, so the conversation survives the
+short-lived CLI process, including in folders outside Git. Continue includes the card's recent conversation so Codex
+can identify the unfinished work. If Codex reports the saved thread is missing before work starts, Weft starts a
+fresh Codex session once with that same conversation and request. The initial command receives the card folder,
+sandbox mode, model and reasoning effort. The Codex group in the model picker uses the shared catalog in `lib/new-thread.ts`.
 Picking an explicit model passes its id to `--model` on both fresh and resumed turns.
 The configured-model row leaves model selection to Codex. The resume command supports a model override but no sandbox or reasoning-effort flags; Codex
 keeps the original sandbox and effort for that saved session. Starting a fresh Codex session is required
 to change either. Weft maps its
 permission choices to Codex sandbox settings and uses Codex's own approval flow.
 
-Codex threads do not receive Claude plugins or Weft's per-tool guards. The prompt asks the agent not to read
-`.env` files; Codex's own sandbox and rules apply. Weft's MCP tools (browser, board, secrets, webhooks,
+Codex runs behind Weft's per-tool guards through its own hooks. Its own sandbox and rules also apply.
+Weft's MCP tools (browser, board, secrets, webhooks,
 board_view) reach Codex over HTTP: each turn `driveCodex` opens a bridge (`lib/mcp-bridge.ts`), a random token held
 in the registry and passed in the process's `WEFT_MCP_TOKEN` env var (never on the command line), and starts
 Codex with `--config mcp_servers.<name>.url=http://127.0.0.1:$PORT/api/mcp/<name>`,
@@ -52,7 +54,11 @@ Codex `mcp_tool_call` item shows in the thread as `mcp__server__tool`. Codex rea
 session's first prompt carries the folder's `CLAUDE.md` (`codexProjectInstructions`) and an index of its
 skills, and a message that is just `/name args` is sent as that skill's instructions (`skillInvocation`).
 `/weft:<skill>` text is expanded the same way from the local skill file for that turn. The shared turn
-handler still records assistant messages, command output, `BOARD STATUS`, changed files and turn completion.
+handler records assistant messages, command output, `BOARD STATUS`, changed files and turn completion. Each turn
+gets the desktop or worker pane instructions. New sessions in Accept edits or Auto get the show folder as a
+writable directory. A successful pane open or reload counts as showing the turn. The update page uses the final
+assistant reply when a turn leaves the pane untouched. Weft settles the result after the CLI drains, with a
+five-second grace period before ending a lingering process or closing its output pipes.
 
 ### The CLI process and its children
 

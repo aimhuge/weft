@@ -2,15 +2,17 @@ import crypto from "node:crypto";
 import { shellToken } from "./shell-token";
 
 // The API can start agents with shell access, so only this machine's own pages may call it.
-// The Host check blocks DNS rebinding; the custom header makes cross-site POSTs fail CORS preflight.
-// Once the desktop app has launched a token, EVERY route needs it — writes, sensitive reads and ordinary reads
-// alike. A process that only reaches the port (a browser extension, a malicious postinstall, any local app) must
-// not be able to read the board, its project paths or the names of the secrets in the vault. The desktop app
-// swaps the board window's x-weft-token for the launch token on all of its own requests
-// (electron/api-token.cjs), so the board keeps working and a thread's plain `1` still works for reads and
-// non-elevated writes. With no token on disk the API fails closed: a missing or unreadable file must not open
-// it up. Electron main writes the token before it starts the server (electron/main.cjs `boot`), so first launch
-// has one. Only tests and a server started with WEFT_NO_TOKEN=1 (`pnpm dev` in a plain browser) run without.
+// The Host check blocks DNS rebinding; the custom header makes cross-site POSTs fail CORS preflight, so no web page
+// (and no browser extension's page) can call it. What this does NOT stop: a local process (a malicious postinstall,
+// another app) that reaches the port can send `x-weft-token: 1` and the right Host itself, and with that it can read
+// the board and make ordinary writes. The "1" stays because a thread's curl needs it (lib/sprint-plan.ts,
+// lib/commit-pile.ts) and threads are kept from reading the launch token (DATA_SECRET in lib/secret-guard-files.ts).
+// The launch token is what guards the routes that grant power: elevated() below needs it, and the desktop app swaps
+// the board window's x-weft-token for it on all of its own requests (electron/api-token.cjs). A request that sends
+// neither "1" nor the token is refused, and with no token on disk the API fails closed: a missing or unreadable file
+// must not open it up. Electron main writes the token before it starts the server (electron/main.cjs `boot`), so first
+// launch has one. Only tests and a server started with WEFT_NO_TOKEN=1 (`pnpm dev` in a plain browser) run without.
+// Closing the local-process gap needs a per-thread token in place of the shared "1".
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 export function tokenOptional(env: Record<string, string | undefined> = process.env): boolean {
@@ -35,8 +37,7 @@ export function guard(req: Request, { write = true }: { write?: boolean } = {}):
   if (write && sent !== "1" && !(sent && hasToken(req, true))) {
     return Response.json({ error: "Missing x-weft-token header" }, { status: 403 });
   }
-  // Once a launch token exists, a read needs it too — the plain "1" is enough for the board and for a thread's
-  // curl, but a process that never went through the desktop app has no token to send at all.
+  // A read needs "1" or the launch token. "1" is a constant any local process can send (see the top of this file).
   if (sent !== "1" && !hasToken(req)) return Response.json({ error: "Missing token" }, { status: 403 });
   return null;
 }

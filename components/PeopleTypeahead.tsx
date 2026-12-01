@@ -1,5 +1,5 @@
 // The "@" picker's floating list (docs/architecture/sharing.md#mentions), and the Share dialog's People suggestions: one
-// row per person, avatar, @login and what picking them means (lib/share-people.ts pickHint). Driven like the "/" list
+// row per person, avatar, login (no "@") and what picking them means (lib/share-people.ts pickHint). Driven like the "/" list
 // (components/SkillTypeahead.tsx): arrow keys move the highlight, Enter or Tab or a click picks.
 import { useEffect, useRef } from "react";
 import type { MentionPerson } from "@weft/client";

@@ -69,6 +69,7 @@ export async function fileResult(session: Session, model: string, outcome: { tex
     subtype: outcome.error ? "error_execution" : "success",
     is_error: Boolean(outcome.error),
     result: summary,
+    ...(outcome.error ? { errors: [summary] } : {}),
     session_id: session.sessionId ?? session.spec.sessionId ?? "",
     total_cost_usd: 0,
     modelUsage: {

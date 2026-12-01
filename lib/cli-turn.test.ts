@@ -2,7 +2,7 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { parseJsonLine, readJsonLines, readLines, runCliTurn, unfinishedTurn, type CliTurn } from "./cli-turn";
+import { CLI_CLOSE_GRACE_MS, parseJsonLine, readJsonLines, readLines, runCliTurn, unfinishedTurn, type CliTurn } from "./cli-turn";
 import type { Session } from "./runner-state";
 
 // The spawned CLI: piped stdin/stdout, a close event and a stderr tail, as lib/cli-process.ts's spawnCli gives back.
@@ -11,6 +11,10 @@ class FakeProc extends EventEmitter {
   stdout = new PassThrough();
   tail = "";
   stderrTail = () => this.tail;
+  end = vi.fn(() => {
+    this.stdout.destroy();
+    this.emit("close", null, "SIGTERM");
+  });
 }
 
 const spawned = vi.hoisted(() => ({ procs: [] as unknown[], options: [] as unknown[], loggers: [] as unknown[] }));
@@ -103,7 +107,7 @@ describe("runCliTurn", () => {
     expect(spawned.options[0]).toEqual({ command: "/bin/tool", args: ["run"], cwd: "/tmp/card", env: { A: "1" }, signal: s.abort.signal });
     expect(spawned.loggers[0]).toBe("logger");
     expect(s.process).toBe(proc);
-    expect(read).toHaveBeenCalledWith(proc.stdout);
+    expect(read).toHaveBeenCalledWith(proc.stdout, expect.any(Function));
     expect((proc.stdin.read() as Buffer).toString()).toBe("prompt");
   });
 
@@ -142,5 +146,25 @@ describe("runCliTurn", () => {
     s.abort.abort();
     const { running } = turn(s, [], { code: null, signal: "SIGTERM" });
     await expect(running).resolves.toBeUndefined();
+  });
+
+  it("releases a finished turn when its process and output pipe stay open", async () => {
+    vi.useFakeTimers();
+    try {
+      const running = runCliTurn(session(), {
+        name: "Codex", command: "codex", args: [], env: {}, stdin: "",
+        read: (stdout, onFinished) => readLines(stdout, () => {
+          onFinished();
+          return true;
+        }),
+      });
+      const proc = spawned.procs.at(-1) as FakeProc;
+      proc.stdout.write("END\n");
+      await vi.advanceTimersByTimeAsync(CLI_CLOSE_GRACE_MS * 2);
+      await expect(running).resolves.toBeUndefined();
+      expect(proc.end).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -23,7 +23,7 @@ export function firstMessageFailed(card: Card, items: readonly (ThreadItem | nul
 export function hostRerunModel(card: Pick<Card, "backend" | "model">): string {
   const others = MODELS[card.backend].filter((m) => m.id !== card.model);
   const family = modelFamily(card.model ?? "");
-  // Only a CLI with one model (Codex's, Goose's own pick) finds none other, and then the card is on that one.
+  // Only a CLI with one model (Goose's or GitHub Copilot's own pick) finds none other, and then the card is on that one.
   return (others.find((m) => modelFamily(m.id) !== family) ?? others[0])?.id ?? String(card.model);
 }
 

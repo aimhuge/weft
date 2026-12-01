@@ -16,6 +16,7 @@ import { weftMcpServers } from "./weft-mcp";
 import { CODEX_DEFAULT_MODEL } from "./new-thread";
 import { withConnectorEnv } from "./connector-env";
 import { cliEnv } from "./env";
+import { updateCard } from "./store";
 import type { Session } from "./runner-state";
 
 // A Weft thread on `codex exec` (docs/architecture/cli-adapters.md): one process per turn, its stdout a stream of JSON
@@ -34,17 +35,20 @@ type CodexItem = {
   server?: string;
   tool?: string;
   arguments?: Record<string, unknown>;
-  result?: { content?: { type?: string; text?: string }[] } | null;
+  result?: { content?: { type?: string; text?: string }[]; isError?: boolean } | null;
   error?: { message?: string } | string | null;
 };
 
 type CodexEvent = {
   type?: string;
+  message?: string;
   thread_id?: string;
   item?: CodexItem;
   usage?: { input_tokens?: number; output_tokens?: number; cached_input_tokens?: number; cache_write_input_tokens?: number };
   error?: { message?: string };
 };
+
+type CodexTurn = { started?: boolean; terminal?: CodexEvent; reply?: string; diagnostic?: string };
 
 /** The model a thread's replies and result are filed under: the card's own, or "Codex" on the default. */
 export function codexLabel(session: Session): string {
@@ -61,7 +65,7 @@ export function toolUse(item: CodexItem) {
 export function mcpResult(item: CodexItem) {
   if (item.error) return { result: typeof item.error === "string" ? item.error : (item.error.message ?? "The tool failed."), isError: true };
   const text = (item.result?.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n").trim();
-  return { result: text, isError: item.status === "failed" };
+  return { result: text, isError: item.status === "failed" || item.result?.isError === true };
 }
 
 /** A finished item's outcome: an MCP call's result, or a command's output (its exit code when it printed nothing). */
@@ -82,7 +86,12 @@ async function toolStart(session: Session, item: CodexItem) {
 async function toolFinish(session: Session, item: CodexItem) {
   if (!item.id) return;
   await toolStart(session, item);
-  await fileToolResult(session, item.id, commandResult(item));
+  const outcome = commandResult(item);
+  if (item.server === "browser" && !outcome.isError &&
+      (item.tool === "open_url" || (item.tool === "focus" && outcome.result.startsWith("Reloaded; ")))) {
+    session.openedPane = true;
+  }
+  await fileToolResult(session, item.id, outcome);
 }
 
 /** A file_change's paths, so the card's overlap warning knows them. */
@@ -90,15 +99,17 @@ function noteFileChanges(session: Session, item: CodexItem) {
   noteTouched(session, (item.changes ?? []).map((change) => change.path ?? ""));
 }
 
-async function result(session: Session, event: CodexEvent, error?: string) {
+async function result(session: Session, event: CodexEvent, reply: string | undefined) {
   const usage = event.usage ?? {};
+  const error = event.type === "turn.failed" ? event.error?.message ?? "Codex turn failed." : undefined;
   await fileResult(session, codexLabel(session), {
     error,
+    text: reply,
     usage: { input: usage.input_tokens, output: usage.output_tokens, cacheRead: usage.cached_input_tokens, cacheWrite: usage.cache_write_input_tokens },
   });
 }
 
-async function handleItemEvent(session: Session, event: CodexEvent) {
+async function handleItemEvent(session: Session, turn: CodexTurn, event: CodexEvent) {
   const item = event.item;
   if (!item) return;
   if (item.type === "command_execution" || item.type === "mcp_tool_call") {
@@ -108,32 +119,40 @@ async function handleItemEvent(session: Session, event: CodexEvent) {
   }
   if (event.type !== "item.completed") return;
   if (item.type === "file_change") noteFileChanges(session, item);
-  else if (item.type === "agent_message" && item.text) await fileReply(session, item.text, codexLabel(session), "codex");
+  else if (item.type === "agent_message" && item.text) {
+    if (item.text.trim()) turn.reply = item.text;
+    await fileReply(session, item.text, codexLabel(session), "codex");
+  }
 }
 
 /** Applies one event to the thread. True when it ended the turn. */
-async function handleEvent(session: Session, event: CodexEvent) {
+async function handleEvent(session: Session, turn: CodexTurn, event: CodexEvent) {
+  if (turn.terminal) return false;
   if (event.type === "thread.started") {
     if (event.thread_id) keepSessionId(session, event.thread_id);
     return false;
   }
+  if (event.type === "turn.started") turn.started = true;
+  if (event.type === "error") turn.diagnostic = event.message;
   if (event.type === "item.started" || event.type === "item.updated" || event.type === "item.completed") {
-    await handleItemEvent(session, event);
+    turn.started = true;
+    await handleItemEvent(session, turn, event);
     return false;
   }
-  if (event.type === "turn.completed") {
-    await result(session, event);
-    return true;
-  }
-  if (event.type === "turn.failed") {
-    await result(session, event, event.error?.message ?? "Codex turn failed.");
+  if (event.type === "turn.completed" || event.type === "turn.failed") {
+    turn.terminal = event;
     return true;
   }
   return false;
 }
 
-/** One turn: `codex exec` behind Weft's guards and tools, the prompt on stdin, its events filed as they come. */
-async function runCodexTurn(session: Session, executable: string, message: SDKUserMessage) {
+function missingCodexSession(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : error;
+  return typeof text === "string" && /no rollout found for thread id|no saved session found with id|thread [a-f0-9-]{36} not found/i.test(text);
+}
+
+/** One invocation: guards and tools stay open until the process and its output have settled. */
+async function runCodexAttempt(session: Session, executable: string, message: SDKUserMessage, turn: CodexTurn, recovering: boolean) {
   const input = codexInput(message);
   // Weft's guards, through Codex's own hooks (lib/guards/codex.ts). Without them the turn doesn't start.
   const guards = openGuards(session, "codex");
@@ -152,14 +171,39 @@ async function runCodexTurn(session: Session, executable: string, message: SDKUs
       command: executable,
       args: argsFor(session, attachments.paths, [...codexGuardArgs(), ...mcp]),
       env,
-      stdin: promptFor(session, input.text),
-      read: (stdout) => readJsonLines(stdout, (event) => handleEvent(session, event)),
+      stdin: promptFor(session, input.text, recovering),
+      explain: (tail) => turn.diagnostic && missingCodexSession(turn.diagnostic) ? turn.diagnostic : tail || turn.diagnostic || "",
+      read: (stdout, onFinished) => readJsonLines(stdout, async (event) => {
+        const finished = await handleEvent(session, turn, event);
+        if (finished) onFinished();
+        return finished;
+      }),
     });
   } finally {
     guards.close();
     bridge?.close();
     if (attachments.directory) fs.rmSync(attachments.directory, { recursive: true, force: true });
   }
+}
+
+async function runCodexTurn(session: Session, executable: string, message: SDKUserMessage) {
+  const resumed = session.sessionId ?? session.spec.sessionId;
+  let turn: CodexTurn = {};
+  try {
+    await runCodexAttempt(session, executable, message, turn, false);
+    const startupError = turn.started ? undefined : turn.terminal?.error?.message;
+    if (resumed && missingCodexSession(startupError)) {
+      throw new Error(startupError);
+    }
+  } catch (error) {
+    if (!resumed || turn.started || session.abort.signal.aborted || !missingCodexSession(error)) throw error;
+    session.sessionId = undefined;
+    session.spec.sessionId = undefined;
+    if (session.cardId) updateCard(session.cardId, { sessionId: undefined, forkedFrom: undefined, lastLine: "Saved session unavailable, recovering from this card…" });
+    turn = {};
+    await runCodexAttempt(session, executable, message, turn, true);
+  }
+  if (turn.terminal && !session.abort.signal.aborted) await result(session, turn.terminal, turn.reply);
 }
 
 export function codexAdapter(executable: string): CliAdapter {
@@ -172,5 +216,5 @@ export function driveCodex(session: Session, executable: string) {
 
 export const CODEX_CODE = [
   driveCodex, codexAdapter, runCodexTurn, codexLabel, toolStart, toolFinish, commandResult, noteFileChanges, result, ...CODEX_PROMPT_CODE, ...CODEX_INPUT_CODE,
-  handleItemEvent, handleEvent, codexGuardArgs, ...CLI_ADAPTER_CODE, ...CLI_MESSAGES_CODE, ...CLI_TURN_CODE,
+  handleItemEvent, handleEvent, missingCodexSession, runCodexAttempt, codexGuardArgs, ...CLI_ADAPTER_CODE, ...CLI_MESSAGES_CODE, ...CLI_TURN_CODE,
 ];

@@ -50,6 +50,7 @@ describe("the composer on a worker's card", () => {
     render(<Composer variant="reply" initial="/ma" autoFocus placeholder="Reply…" sizeClass="" onSubmit={() => {}} cwd="/dev/app" cardId="c1" />);
     await waitFor(() => expect(api.skills).toHaveBeenCalledWith("/dev/app"));
     expect(await screen.findByRole("listbox", { name: "Skills" })).toHaveTextContent("mac-only");
-    expect(fetchMock).not.toHaveBeenCalled();
+    // No host call. The composer still warms the team list for @mentions (lib/people-search.ts), a GET.
+    expect(posts()).toEqual([]);
   });
 });

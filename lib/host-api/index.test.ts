@@ -8,6 +8,8 @@ import type { Card } from "@/lib/types";
 const db = vi.hoisted(() => ({ cards: new Map<string, Card>() }));
 
 vi.mock("@/lib/store", () => ({
+  // lib/antigravity-models.ts names a file under it when card.switchBackend and card.rerunModel load it.
+  DATA_DIR: "/nonexistent/weft-host-api-test",
   getCard: vi.fn((id: string) => db.cards.get(id)),
   updateCard: vi.fn((id: string, patch: Partial<Card>) => Object.assign(db.cards.get(id)!, patch)),
   reorderCard: vi.fn(),

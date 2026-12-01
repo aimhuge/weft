@@ -57,7 +57,7 @@ describe("SharePeople", () => {
     render(<SharePeople cardId="c1" url="https://weft.zip/s/s1" />);
     fireEvent.focus(field());
     expect(grantApi.people).toHaveBeenCalledWith("", "c1");
-    fireEvent.click(await screen.findByRole("option", { name: /@octo/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /octo/ }));
     await waitFor(() => expect(grantApi.grant).toHaveBeenCalledWith("c1", { logins: ["octo"], via: "share" }));
     expect(await screen.findByText(/no email on file/)).toBeTruthy();
   });
@@ -73,7 +73,7 @@ describe("SharePeople", () => {
     });
     vi.useRealTimers();
     expect(grantApi.people).toHaveBeenCalledWith("torv");
-    expect(await screen.findByRole("option", { name: /@torvalds/ })).toBeTruthy();
+    expect(await screen.findByRole("option", { name: /torvalds/ })).toBeTruthy();
     fireEvent.keyDown(field(), { key: "ArrowDown" });
     fireEvent.keyDown(field(), { key: "ArrowUp" });
     fireEvent.keyDown(field(), { key: "Enter" });

@@ -438,6 +438,10 @@ rather than "Auto-resumed", which is a window resetting on its own. The check ri
 
 Pick **Codex** in the New thread dialog to run the OpenAI Codex CLI. Install `codex` on your PATH and sign in with `codex login` first; Weft can open Codex's device login in Terminal from Settings → Accounts. Codex uses its own tools and saved sessions. Weft's browser, board, secrets and webhook MCP tools reach Codex over HTTP, and a folder's `CLAUDE.md` and `.claude/skills` are passed along (Codex reads neither); and every tool call goes through Weft's guards first, the same ones Claude Code threads run behind ([thread guards](docs/architecture/thread-guards.md)). Codex's sandbox mode and reasoning effort are fixed when a session starts.
 
+**Continue** gives Codex the card's recent conversation so it can pick up unfinished work. If the saved Codex
+session is gone, Weft can start a fresh session with that history. Codex gets pane instructions each turn, and
+Weft uses its final reply to write an update when the pane needs one.
+
 Pick **GitHub Copilot’s configured model** for a local desktop thread with GitHub Copilot. Sign in with a
 GitHub device code from **Settings → Accounts**. Copilot resumes its conversation and can list or read files in
 the card's project. Edits to existing files ask for approval on the card. See [GitHub Copilot threads](docs/architecture/github-copilot.md).

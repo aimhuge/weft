@@ -9,6 +9,8 @@ import type { Session } from "./runner-state";
 
 export type CliExit = { code: number | null; signal: NodeJS.Signals | null };
 
+export const CLI_CLOSE_GRACE_MS = 5_000;
+
 export interface CliTurn {
   /** The CLI's name, for the error a turn that never finished shows. */
   name: string;
@@ -18,7 +20,7 @@ export interface CliTurn {
   /** What the CLI reads on stdin; stdin is closed after it. */
   stdin: string;
   /** Reads the CLI's stdout; true when the turn finished. */
-  read(stdout: NodeJS.ReadableStream): Promise<boolean>;
+  read(stdout: NodeJS.ReadableStream, onFinished: () => void): Promise<boolean>;
   /** The words a turn that never finished fails with, from the CLI's stderr tail; the tail itself by default. */
   explain?(stderrTail: string): Promise<string> | string;
 }
@@ -33,12 +35,18 @@ interface ClosingProcess {
 export async function readLines(stream: NodeJS.ReadableStream, onLine: (line: string) => Promise<boolean> | boolean): Promise<boolean> {
   let finished = false;
   const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
-  for await (const line of lines) {
-    if (!line.trim()) continue;
-    if (await onLine(line)) finished = true;
+  const closeLines = () => lines.close();
+  stream.once("close", closeLines);
+  try {
+    for await (const line of lines) {
+      if (!line.trim()) continue;
+      if (await onLine(line)) finished = true;
+    }
+    return finished;
+  } finally {
+    stream.removeListener("close", closeLines);
+    lines.close();
   }
-  lines.close();
-  return finished;
 }
 
 /** A JSON-lines event: the line's object, or undefined for noise (not JSON, or JSON that isn't an object). */
@@ -75,8 +83,23 @@ export async function runCliTurn(session: Session, turn: CliTurn): Promise<void>
   events.once("error", (error) => {
     spawnError = error;
   });
-  const exited = new Promise<CliExit>((resolve) => events.once("close", (code, signal) => resolve({ code, signal })));
-  const finished = await turn.read(proc.stdout);
+  let shutdown: ReturnType<typeof setTimeout> | undefined;
+  let closed = false;
+  // Give the CLI time to flush its session after the result. A stuck shutdown or an inherited pipe
+  // must release the turn even if no more output arrives.
+  const closeSoon = () => {
+    if (!closed) shutdown ??= setTimeout(() => proc.end(), CLI_CLOSE_GRACE_MS).unref();
+  };
+  proc.once("exit", closeSoon);
+  const exited = new Promise<CliExit>((resolve) => events.once("close", (code, signal) => {
+    closed = true;
+    clearTimeout(shutdown);
+    resolve({ code, signal });
+  }));
+  const finished = await turn.read(proc.stdout, closeSoon).catch((error: unknown) => {
+    proc.end();
+    throw error;
+  });
   const exit = await exited;
   if (spawnError) throw spawnError;
   if (finished || session.abort.signal.aborted) return;

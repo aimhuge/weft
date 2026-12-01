@@ -96,8 +96,9 @@ afterEach(() => {
 describe("DictationPill", () => {
   it("makes the page background transparent", async () => {
     await mount();
-    expect(document.documentElement.style.background).toBe("transparent");
-    expect(document.body.style.background).toBe("transparent");
+    // Read the color, not the shorthand: jsdom 31 serializes `background: transparent` back as "none".
+    expect(document.documentElement.style.backgroundColor).toBe("transparent");
+    expect(document.body.style.backgroundColor).toBe("transparent");
   });
 
   it("renders nothing at idle and leaves a fresh page alone", async () => {

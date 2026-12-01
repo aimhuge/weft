@@ -150,6 +150,28 @@ describe("Codex events become thread items", () => {
     expect(blocks()).toHaveLength(1);
     expect(blocks()[0]).toMatchObject({ name: "mcp__browser__open_url", input: { url: "http://x" } });
     expect(threadItem("t1")).toMatchObject({ result: "opened", isError: false });
+    expect(rig().session.openedPane).toBe(true);
+  });
+
+  it("keeps the pane fallback available after an MCP-level open error", async () => {
+    await rig().run([
+      event({ type: "item.completed", item: {
+        id: "pane", type: "mcp_tool_call", server: "browser", tool: "open_url", status: "completed",
+        result: { isError: true, content: [{ type: "text", text: "Could not open the page" }] },
+      } }),
+    ]);
+    expect(threadItem("pane")).toMatchObject({ result: "Could not open the page", isError: true });
+    expect(rig().session.openedPane).toBeUndefined();
+  });
+
+  it("counts a successful pane reload as showing the turn", async () => {
+    await rig().run([
+      event({ type: "item.completed", item: {
+        id: "pane", type: "mcp_tool_call", server: "browser", tool: "focus",
+        result: { content: [{ type: "text", text: "Reloaded; focused #changes" }] },
+      } }),
+    ]);
+    expect(rig().session.openedPane).toBe(true);
   });
 
   it("notes a file_change's paths on the card as absolute touched files", async () => {
