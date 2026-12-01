@@ -1,4 +1,10 @@
 {
+  "0.9.4": {
+    "lines": [
+      "Codex keeps the pane current. Continue can use the card’s history if the saved session is gone.",
+      "Queued messages can run after a finished Codex turn, even if its process hangs on exit."
+    ]
+  },
   "0.9.3": {
     "lines": [
       "Weft now lists your Codex models, so a Codex thread runs the model you pick, not the one already set.",
