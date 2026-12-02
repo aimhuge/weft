@@ -137,7 +137,7 @@ describe("vaultRoutes", () => {
     const { routes, folder, vault } = make();
     const ask = (body: Record<string, unknown>) => routes["POST /secrets/ask-add"]({ folder, ...body });
     expect(await ask({ name: "NEW" })).toEqual({ added: true });
-    expect((await vault.names(folder)).secrets).toContainEqual({ name: "NEW", environment: "development", missing: true });
+    expect(((await vault.names(folder)) as { secrets: unknown[] }).secrets).toContainEqual({ name: "NEW", environment: "development", missing: true });
     await vault.setValue(folder, "PRICE", "production", "price_live");
     expect(await ask({ name: "PRICE", environment: "production" })).toEqual({ filled: true, label: "Owner/Repo" });
     expect((await vault.valuesFor(folder, ["PRICE"], "production")).values).toEqual({ PRICE: "price_live" });

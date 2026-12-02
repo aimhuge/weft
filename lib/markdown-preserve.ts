@@ -51,7 +51,7 @@ export function preserveFormatting(
   for (const region of regions) {
     if (region.ok) {
       for (const line of region.ok) out.push(line);
-    } else if (region.conflict) {
+    } else {
       // Conflicting change: take the editor's version (a) because the user is looking at it.
       for (const line of region.conflict.a) out.push(line);
     }
