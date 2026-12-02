@@ -1,7 +1,7 @@
 // The text and CLI args a Codex turn is started with: the prompt that goes on stdin and the argv
 // the `codex exec` process runs with. lib/codex-runner.ts feeds them into driveCodex.
 
-import { permissionArgs } from "./codex-permissions";
+import { networkArgs, permissionArgs, resumePermissionArgs } from "./codex-permissions";
 import { codexProjectInstructions } from "./puku-context";
 import { subagentModelFor, subagentPrompt } from "./subagents";
 import { CODEX_DEFAULT_MODEL } from "./new-thread";
@@ -59,23 +59,23 @@ function imageArgs(images: string[]) {
 export function argsFor(session: Session, images: string[], mcp: string[] = []) {
   const card = session.cardId ? getCard(session.cardId) : undefined;
   const model = card?.model ?? session.spec.model;
+  const mode = card?.permissionMode ?? session.spec.permissionMode;
+  const network = networkArgs(mode, onWorker());
   const sessionId = session.sessionId ?? session.spec.sessionId;
   if (sessionId) {
-    // `exec resume` keeps the saved sandbox and reasoning effort; it only accepts a model override.
-    return ["exec", "resume", "--json", "--skip-git-repo-check", ...mcp, ...modelArgs(model), ...imageArgs(images), sessionId, "-"];
+    return ["exec", "resume", "--json", "--skip-git-repo-check", ...mcp, ...network, ...resumePermissionArgs(mode), ...modelArgs(model), ...imageArgs(images), sessionId, "-"];
   }
 
   const args = ["exec", "--json", "--cd", session.spec.cwd, "--skip-git-repo-check", ...mcp, ...modelArgs(model), ...imageArgs(images)];
   const effort = card?.effort ?? session.spec.effort;
   if (effort) args.push("--config", `model_reasoning_effort=${JSON.stringify(effort)}`);
-  const mode = card?.permissionMode ?? session.spec.permissionMode;
   if (mode === "acceptEdits" || mode === "auto") {
     sessionDirs(undefined);
     args.push("--add-dir", SHOW_DIR);
   }
-  return [...args, ...permissionArgs(mode), "-"];
+  return [...args, ...network, ...permissionArgs(mode), "-"];
 }
 
 // The code in this module, fed into the runner's BUILD fingerprint (lib/runner-session.ts) so a
 // change to the prompt or argv invalidates idle sessions.
-export const CODEX_PROMPT_CODE = [skillPrompt, continuationContext, promptFor, argsFor, modelArgs, imageArgs, permissionArgs];
+export const CODEX_PROMPT_CODE = [skillPrompt, continuationContext, promptFor, argsFor, modelArgs, imageArgs, networkArgs, permissionArgs, resumePermissionArgs];

@@ -6,6 +6,7 @@ import { COLUMNS, type Column } from "./card";
 
 // The part of a card the grouping reads; the app's Card is one.
 export interface BoardCard {
+  id?: string;
   title: string;
   prompt: string;
   cwd: string;
@@ -139,6 +140,13 @@ function queryShape(raw: string): { tagNeedle: string | null; haystack: string |
   return { tagNeedle: null, haystack: trimmed.toLowerCase() };
 }
 
+// A card id (or the short id the thread view and links show, like 7f6b6420) finds its card. Prefix only,
+// and from 4 characters, so a short word doesn't hit every hex id on the board.
+function idMatches(id: string | undefined, needle: string): boolean {
+  if (!id || needle.length < 4 || /\s/.test(needle)) return false;
+  return id.toLowerCase().startsWith(needle);
+}
+
 // A card the filter dropped into the dropdown, plus the tag that matched (if any), so the row
 // can show *why* it's in the result.
 export interface FilterMatch<C extends BoardCard = BoardCard> {
@@ -152,6 +160,7 @@ export function groupByColumn<C extends BoardCard>(cards: C[], view: BoardView, 
     const tags = card.tags ?? [];
     if (tagNeedle) return tags.some((t) => t.toLowerCase() === tagNeedle);
     if (!haystack) return true;
+    if (idMatches(card.id, haystack)) return true;
     return [card.title, card.prompt, card.lastLine, card.stage, card.remaining, ...tags]
       .join(" ")
       .toLowerCase()

@@ -34,6 +34,7 @@ describe("argsFor", () => {
       "--model", "gpt-6.2-sol", "--image", "a.png", "--image", "b.png",
       "--config", 'model_reasoning_effort="high"',
       "--add-dir", SHOW_DIR,
+      "--config", "sandbox_workspace_write.network_access=true",
       "--sandbox", "workspace-write", "--config", 'approval_policy="never"', "-",
     ]);
   });
@@ -53,10 +54,26 @@ describe("argsFor", () => {
     expect(args).toContain("--approve-for-me");
   });
 
-  it("resumes a saved session by id, keeping only the model and images", () => {
+  it("resumes a saved session by id with the model and images", () => {
     const fromSession = argsFor(session({ sessionId: "s1" }, { model: "gpt-6.2-astra" }), ["i.png"], ["--config", "x"]);
-    expect(fromSession).toEqual(["exec", "resume", "--json", "--skip-git-repo-check", "--config", "x", "--model", "gpt-6.2-astra", "--image", "i.png", "s1", "-"]);
-    expect(argsFor(session({}, { sessionId: "s2" }), [])).toEqual(["exec", "resume", "--json", "--skip-git-repo-check", "s2", "-"]);
+    expect(fromSession).toEqual(["exec", "resume", "--json", "--skip-git-repo-check", "--config", "x", "--config", 'approval_policy="never"', "--model", "gpt-6.2-astra", "--image", "i.png", "s1", "-"]);
+    expect(argsFor(session({}, { sessionId: "s2" }), [])).toEqual(["exec", "resume", "--json", "--skip-git-repo-check", "--config", 'approval_policy="never"', "s2", "-"]);
+  });
+
+  it("retains network access and automatic review when resuming a local Auto card", () => {
+    const args = argsFor(session({ sessionId: "s1" }, { permissionMode: "auto" }), []);
+    expect(args).toContain("sandbox_workspace_write.network_access=true");
+    expect(args).toContain('approval_policy="on-request"');
+    expect(args).toContain('approvals_reviewer="auto_review"');
+    expect(args).not.toContain("--approve-for-me");
+    expect(args).not.toContain("--dangerously-bypass-approvals-and-sandbox");
+  });
+
+  it("uses the resume bypass flag only for YOLO cards", () => {
+    const args = argsFor(session({ sessionId: "s1" }, { permissionMode: "bypassPermissions" }), []);
+    expect(args).toContain("--dangerously-bypass-approvals-and-sandbox");
+    expect(args).not.toContain("--sandbox");
+    expect(argsFor(session({ sessionId: "s1" }), [])).not.toContain("--dangerously-bypass-approvals-and-sandbox");
   });
 });
 

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { permissionArgs } from "./codex-permissions";
+import { networkArgs, permissionArgs } from "./codex-permissions";
 import "./runner"; // codex-runner and runner-session import each other; entering through runner.ts is the order they expect
 import { mcpResult, promptFor, toolUse } from "./codex-runner";
 import type { Session } from "./runner-state";
@@ -17,6 +17,13 @@ vi.mock("./settings", async (importOriginal) => ({
 describe("Codex permission arguments", () => {
   it("lets approve-for-me select its own workspace-write sandbox", () => {
     expect(permissionArgs("auto")).toEqual(["--approve-for-me"]);
+  });
+
+  it("grants network access only to local workspace-write cards", () => {
+    expect(networkArgs("auto", true)).toEqual([]);
+    expect(networkArgs("acceptEdits", true)).toEqual([]);
+    expect(networkArgs("default", false)).toEqual([]);
+    expect(networkArgs("acceptEdits", false)).toEqual(["--config", "sandbox_workspace_write.network_access=true"]);
   });
 });
 

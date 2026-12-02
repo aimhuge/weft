@@ -36,10 +36,12 @@ can identify the unfinished work. If Codex reports the saved thread is missing b
 fresh Codex session once with that same conversation and request. The initial command receives the card folder,
 sandbox mode, model and reasoning effort. The Codex group in the model picker uses the shared catalog in `lib/new-thread.ts`.
 Picking an explicit model passes its id to `--model` on both fresh and resumed turns.
-The configured-model row leaves model selection to Codex. The resume command supports a model override but no sandbox or reasoning-effort flags; Codex
-keeps the original sandbox and effort for that saved session. Starting a fresh Codex session is required
-to change either. Weft maps its
-permission choices to Codex sandbox settings and uses Codex's own approval flow.
+The configured-model row leaves model selection to Codex. The card's permission mode and reasoning effort
+are fixed when the session starts. Weft sends the mode's approval settings again when resuming, including
+automatic review for Auto and the explicit bypass flag for YOLO.
+Local Auto and Accept edits turns enable outbound network access inside Codex's workspace-write sandbox,
+including after resume. Codex still protects Git metadata in that sandbox. An operation that needs to write
+`.git` can run from Terminal or a local Codex card explicitly started in YOLO. Weft's tool guards apply in every mode.
 
 Codex runs behind Weft's per-tool guards through its own hooks. Its own sandbox and rules also apply.
 Weft's MCP tools (browser, board, secrets, webhooks,

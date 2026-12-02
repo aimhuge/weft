@@ -441,6 +441,8 @@ Pick **Codex** in the New thread dialog to run the OpenAI Codex CLI. Install `co
 **Continue** gives Codex the card's recent conversation so it can pick up unfinished work. If the saved Codex
 session is gone, Weft can start a fresh session with that history. Codex gets pane instructions each turn, and
 Weft uses its final reply to write an update when the pane needs one.
+Local **Auto** and **Accept edits** Codex cards allow outbound network requests. Commands that write Git metadata,
+such as `git commit`, still need Terminal or a local card explicitly started in **YOLO**.
 
 Pick **GitHub Copilot’s configured model** for a local desktop thread with GitHub Copilot. Sign in with a
 GitHub device code from **Settings → Accounts**. Copilot resumes its conversation and can list or read files in
