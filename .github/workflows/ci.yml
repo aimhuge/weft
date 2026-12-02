@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Lint split three ways by path hash (scripts/lint-shard.mjs), through eslint directly: the lock in
+  # Lint split six ways by path hash (scripts/lint-shard.mjs), through eslint directly: the lock in
   # one-at-a-time.mjs only matters when several cards share one Mac. --cache (content strategy, since a
   # checkout resets mtimes) is restored between runs. lint-shard --check fails if a file falls through.
   lint:
@@ -20,8 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
-    name: lint (${{ matrix.shard }}/3)
+        shard: [1, 2, 3, 4, 5, 6]
+    name: lint (${{ matrix.shard }}/6)
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -30,14 +30,17 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/lint-shard.mjs --check 3
+      - run: node scripts/lint-shard.mjs --check 6
       - uses: actions/cache@v6
         with:
           path: .eslintcache-${{ matrix.shard }}
           key: eslint-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.mjs') }}-${{ github.sha }}
           restore-keys: |
             eslint-${{ runner.os }}-${{ matrix.shard }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.mjs') }}-
-      - run: node scripts/lint-shard.mjs ${{ matrix.shard }}/3 --cache --cache-strategy content --cache-location .eslintcache-${{ matrix.shard }}
+      # A third of the repo per shard outgrew Node's default heap (FATAL ERROR: Reached heap limit): six shards, plus headroom.
+      - env:
+          NODE_OPTIONS: --max-old-space-size=5120
+        run: node scripts/lint-shard.mjs ${{ matrix.shard }}/6 --cache --cache-strategy content --cache-location .eslintcache-${{ matrix.shard }}
 
   typecheck:
     runs-on: ubuntu-latest
