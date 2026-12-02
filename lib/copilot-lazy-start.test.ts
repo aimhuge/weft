@@ -10,6 +10,10 @@ const db = vi.hoisted(() => ({ cards: new Map<string, Card>(), projects: [] as A
 
 // Prewarm starts this Mac's projects publish; its imports reach the settings store, which the store mock below has no data folder for.
 vi.mock("./mac-projects", () => ({ startMacProjectsPublish: vi.fn() }));
+// prewarm()'s other lazy starts: left real, they ran on after the test and logged while the worker was closing
+// (EnvironmentTeardownError: Closing rpc while "onUserConsoleLog" was pending).
+vi.mock("./mac-crons", () => ({ startMacCronsPublish: vi.fn() }));
+vi.mock("./dev-idle-loop", () => ({ startDevIdle: vi.fn() }));
 vi.mock("./store", () => ({
   getCard: vi.fn((id: string) => db.cards.get(id)),
   listCards: vi.fn(() => [...db.cards.values()]),
