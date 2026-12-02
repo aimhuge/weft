@@ -18,6 +18,12 @@ const browser = (desktop: boolean) => ({ desktop, state: { url: "" } as never, o
 afterEach(cleanup);
 
 describe("TeamCardPicture", () => {
+  it("gives the thumbnail a fixed-size box inside the teammate avatar wrapper", () => {
+    const { container } = render(<TeamCardPicture card={{ ...makeCard({ thumb: "/large-capture.webp" }), team }} />);
+    const picture = container.querySelector('img[src="/large-capture.webp"]');
+    expect(picture?.parentElement).toHaveClass("block", "size-[52px]");
+  });
+
   it("pins a teammate's avatar to the card's picture, and leaves your own card's alone", () => {
     const { container, rerender } = render(<TeamCardPicture card={{ ...makeCard({ emoji: "🚀" }), team: { ...team, avatar: "https://a/z.png" } }} />);
     expect(screen.getByText("🚀")).toBeInTheDocument();

@@ -27,7 +27,7 @@ export default function CardPicture({ card }: { card: Card }) {
   const count = card.pictures ?? 0;
   return (
     <span
-      className="relative mt-0.5 size-[52px] shrink-0 cursor-zoom-in @max-[180px]:hidden"
+      className="relative mt-0.5 block size-[52px] shrink-0 cursor-zoom-in @max-[180px]:hidden"
       onMouseEnter={(e) => setHover(e.currentTarget.getBoundingClientRect())}
       onMouseLeave={() => setHover(null)}
     >
