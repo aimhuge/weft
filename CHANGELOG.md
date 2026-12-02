@@ -8,12 +8,17 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
-## [0.9.4] - 2026-12-01
+## [0.9.4] - 2026-12-02
+
+### Added
+
+- **Filter cards by id.** Type a card's short id (like `7f6b6420`) or paste its full id into Filter cards and that card comes up, on the board and in the quick-open list. It matches the start of the id from 4 characters on, so ordinary words don't hit every card. (`packages/weft-client/src/board-group.ts`)
 
 ### Fixed
 
 - **Codex keeps the pane current and picks up paused work.** Continue includes recent card history and recovers a missing Codex session. Pane updates use the final reply when needed, and a completed CLI turn can no longer hold the next message behind a lingering process.
-- **Pulling uncommitted work preserves recent edits.** Weft checks for same-size edits made just after Git updates its index before it replaces a working tree with a snapshot.
+- **Local Codex cards can reach the network.** Auto and Accept edits enable outbound requests inside Codex’s workspace sandbox. Resuming a card carries its approval settings into the new CLI process.
+- **Pulling uncommitted work preserves recent local edits.** Weft detects same-size edits made immediately after Git updates its index, so pulling work from another Mac or Worker cannot mistake the local tree for clean and overwrite them.
 
 ## [0.9.3] - 2026-11-30
 
