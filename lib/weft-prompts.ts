@@ -11,6 +11,7 @@ import { groupWorks, workerToolsPrompt } from "./worker-tools";
 import { ASK_BUTTONS_PROMPT, decisionsPrompt, MIGRATIONS_PROMPT } from "./decisions-prompt";
 import { DEVSERVERS_PROMPT } from "./devserver-tools";
 import { GOG_PROMPT } from "./gog";
+import { GITHUB_PROMPT } from "./github-tools";
 import { RESTART_PROMPT } from "./env";
 import { REVIEW_PROMPT } from "./review";
 import { ENV_PROMPT } from "./env-block";
@@ -40,6 +41,7 @@ export const WEFT_PINNED_PROMPTS = {
   WEBHOOKS_PROMPT,
   DEVSERVERS_PROMPT,
   GOG_PROMPT,
+  GITHUB_PROMPT,
   SIMULATOR_PROMPT,
   MIGRATIONS_PROMPT,
   ASK_BUTTONS_PROMPT,
@@ -86,8 +88,8 @@ const built = new Map<string, string>();
 // The tool groups' own prompts. On a Weft Worker a group whose tools don't work there is left out, and the worker's
 // table (lib/worker-tools.ts) says what doesn't work and why.
 export function toolPrompts(worker = onWorker()): string[] {
-  if (!worker) return [BROWSER_PROMPT, SECRETS_PROMPT, BLASTCP_PROMPT, WEBHOOKS_PROMPT, DEVSERVERS_PROMPT, GOG_PROMPT];
-  const groups: [string, string][] = [["secrets", SECRETS_PROMPT], ["webhooks", WEBHOOKS_PROMPT], ["devservers", DEVSERVERS_PROMPT], ["gog", GOG_PROMPT]];
+  if (!worker) return [BROWSER_PROMPT, SECRETS_PROMPT, BLASTCP_PROMPT, WEBHOOKS_PROMPT, DEVSERVERS_PROMPT, GOG_PROMPT, GITHUB_PROMPT];
+  const groups: [string, string][] = [["secrets", SECRETS_PROMPT], ["webhooks", WEBHOOKS_PROMPT], ["devservers", DEVSERVERS_PROMPT], ["gog", GOG_PROMPT], ["github", GITHUB_PROMPT]];
   return [WORKER_BROWSER_PROMPT, ...groups.filter(([group]) => groupWorks(group)).map(([, prompt]) => prompt), workerToolsPrompt()];
 }
 

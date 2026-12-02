@@ -35,6 +35,10 @@ export const WORKER_TOOLS: Record<string, ServerCaps> = {
   simulator: { "*": true },
   // Not an MCP server: the gog CLI (GOG_PROMPT) isn't installed on a worker, and signing it in needs a browser.
   gog: { "*": "the gog CLI isn't installed on workers yet, and signing it in to Google needs the user's browser" },
+  // The GitHub tools run Weft's own gh (lib/github-tools.ts), which reads the keychain on the user's Mac. A
+  // worker's GitHub access goes through the connector wrapper instead (docs/architecture/connectors.md), which
+  // signs a card in with the daemon's own token.
+  github: { "*": "a worker's GitHub access goes through the connector (its own gh on the card's PATH), not through Weft's gh. Use `gh` in Bash here, or ask the user for the worker's connector to be set up." },
 };
 
 // Why a tool doesn't work on a worker, or null when it does (or isn't one of Weft's).

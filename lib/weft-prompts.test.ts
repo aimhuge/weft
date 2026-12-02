@@ -131,6 +131,7 @@ describe("promptsBuild", () => {
     ["./board-tools", "COPILOT_PROMPT"],
     ["./secret-tools", "SECRETS_PROMPT"],
     ["./blastcp-tools", "BLASTCP_PROMPT"],
+    ["./github-tools", "GITHUB_PROMPT"],
     ["./webhook-tools", "WEBHOOKS_PROMPT"],
     ["./decisions-prompt", "MIGRATIONS_PROMPT"],
     ["./decisions-prompt", "ASK_BUTTONS_PROMPT"],
@@ -172,10 +173,11 @@ describe("promptsBuild", () => {
 
 describe("toolPrompts", () => {
   it("is every tool group's prompt on a Mac", () => {
-    const { BROWSER_PROMPT, SECRETS_PROMPT, BLASTCP_PROMPT } = prompts.WEFT_PINNED_PROMPTS;
+    const { BROWSER_PROMPT, SECRETS_PROMPT, BLASTCP_PROMPT, GITHUB_PROMPT } = prompts.WEFT_PINNED_PROMPTS;
     const parts = prompts.toolPrompts(false);
-    expect(parts).toHaveLength(6);
+    expect(parts).toHaveLength(7);
     expect(parts.slice(0, 3)).toEqual([BROWSER_PROMPT, SECRETS_PROMPT, BLASTCP_PROMPT]);
+    expect(parts).toContain(GITHUB_PROMPT);
   });
 
   it("on a worker drops the groups that don't work there and says what doesn't, from lib/worker-tools.ts", () => {

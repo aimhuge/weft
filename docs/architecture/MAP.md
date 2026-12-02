@@ -60,6 +60,7 @@ matching doc below. When a feature lands, add or update its entry here and in it
 - `github-copilot.md` — GitHub Copilot desktop threads, the bundled SDK runtime, device-code login and guarded project file tools.
 - `email-forwarding.md` — `weft.zip` mail → Resend → Svix-signed `email.received` → one inbox.
 - `github-issues.md` — a project's open GitHub issues become Backlog cards, one direction, polled every 5 min, instant sync via the deployed relay.
+- `github-tools.md` — a thread's GitHub work through `mcp__github__*` (pr, issue, release, api, repo): Weft runs the `gh` CLI itself, so it works in a sandbox with no network and no keychain, and no sign-in token ever enters the thread.
 - `project-seed.md` — a new project's starter Backlog: up to 6 parked cards (agent docs, Supabase migrations, your issues, failing checks, a TODO cluster), once per project, Re-seed from the project menu; the shared project-open hook.
 - `mini-apps.md` — pages saved from the browser pane as tiles on the left rail below Services: `~/.weft/apps.json`, `/api/apps`, the pane's Save as app button, right-click menu, My mini apps on the profile, Share… at `weft.zip/a/<id>`, and public links' previews (title, description, branded card).
 - `mini-app-hosting.md` — design, not built: React folder apps bundled by Weft and served from weft.zip with declared reads and cloud secrets ($0), and full Next.js apps on Weft-hosted Workers for apps that need server code.
@@ -509,6 +510,11 @@ When a new doc lands in this folder, add it here on the same change.
   turns git's redrawn progress lines into one weighted percent per repo in memory, and the row or form polls `GET /api/repos/clone?fullName=` every 400 ms for a bar.
 - `lib/github-issues.ts` + `app/api/github/issues`: a project's open GitHub issues become cards through the `gh` CLI, labels as tags,
   one direction; opt-in folders in settings `issueFolders`, polled from `prewarm()` every 5 min (docs/architecture/github-issues.md).
+- `lib/github-cli.ts` + `lib/github-cli-views.ts` + `lib/github-tools.ts`: a thread's GitHub work as the `github` MCP server (`pr`, `issue`,
+  `release`, `api`, `repo`) — Weft runs the `gh` CLI in its own process, where the keychain is readable, so a thread needs no network, no
+  local `gh` and no token; the credential-printing subcommands stay refused before the process starts, and a worker is pointed at its
+  connector instead (`lib/weft-mcp.ts` wires the server into every backend; `GITHUB_PROMPT` in `lib/weft-prompts.ts`; `WORKER_TOOLS.github`
+  in `lib/worker-tools.ts`; docs/architecture/github-tools.md).
   `lib/issue-record.ts` holds which issues already have a card; `lib/issue-worker.ts` syncs a worker project's issues as `run`
   commands to the worker, through this Mac's checkout of its repo (`lib/worker-twin.ts`; github-issues.md#on-a-worker).
   `lib/issue-landing.ts` + `lib/issue-run.ts` + `components/IssueWorkflowPicker.tsx` + `lib/agent-thread.ts` + `lib/agent-brief-page.ts` + `app/api/agents/design`:
