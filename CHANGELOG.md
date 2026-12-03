@@ -8,9 +8,15 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-03
+
 ### Added
 
 - **Threads do GitHub work through Weft.** A thread can now open, comment on, merge and close pull requests and issues, make releases, and call any GitHub API, through five new tools — `mcp__github__pr`, `mcp__github__issue`, `mcp__github__release`, `mcp__github__api` and `mcp__github__repo`. Weft runs the GitHub CLI itself, so the tools work in a sandbox with no network and no keychain (which is why a Codex thread could not use `gh` at all), and no sign-in token ever enters the thread: the credential-printing subcommands stay refused, exactly as they are in Bash. Every backend gets the tools, and a thread on a Weft Worker is pointed at its own connector instead. Files: `lib/github-tools.ts`, `lib/github-cli.ts`, `lib/github-cli-views.ts`, `lib/weft-mcp.ts`, `lib/weft-prompts.ts`.
+
+### Changed
+
+- **Codex cards keep their conversation open between turns.** Stop interrupts the current turn, Restart replays the last request, and messages can steer ongoing work. Auto review and Workspace write enable network access on desktop and workers, and the worker daemon serves the card’s MCP tools and guard hooks.
 
 ## [0.9.4] - 2026-12-02
 
