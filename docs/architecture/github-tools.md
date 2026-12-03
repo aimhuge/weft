@@ -25,9 +25,9 @@ holds a token, never runs `gh` itself, and never needs the network.
 
 A thread can't run `gh` reliably, and the reason isn't the CLI:
 
-- **A sandbox has no network.** Codex runs under a macOS Seatbelt sandbox whose outbound network is off unless
-  the project opts in (`sandbox_workspace_write.network_access`), which is never on a worker and never on in
-  `read-only` mode. `gh` can't reach api.github.com.
+- **Network access follows the card mode.** Codex workspace-write turns can reach Git remotes on both
+  desktop and workers. Explicit Read only turns run with shell networking disabled. GitHub MCP on the desktop
+  uses Weft's own connection and sign-in.
 - **A sandbox has no keychain.** `gh` keeps its token in the macOS keychain; `~/.config/gh/hosts.yml` only
   points at it. Inside the sandbox there's no `securityd`, so `gh auth status` answers *"The token in default is
   invalid"* even though the same command works in a normal shell on the same Mac.

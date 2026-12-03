@@ -1474,11 +1474,10 @@ imagined.
 4. **Guards.** The centralised claim and folder-grant authority, above. The biggest piece of work.
 5. **Cross-card claims.** `lib/claims.ts` coordinates symbol ownership between cards. Claims become rows in
    Supabase, so a Mac and a worker respect each other.
-6. **Weft's own MCP tools.** The CLI calls back into the board's local server for `mcp__browser__*`,
-   `mcp__board__*`, the secrets and the dev servers (`lib/runner-session.ts:218`); the Codex path already bridges
-   them over `http://127.0.0.1:${PORT}` (`lib/codex-runner.ts:239-243`). A worker needs its own MCP endpoint, plus a
-   tunnel for anything board-local. The webhooks relay (`mcp__webhooks__relay`) is the existing NAT-traversal
-   precedent in the repo.
+6. **Weft's own MCP tools.** The worker daemon opens an ephemeral loopback listener before starting its
+   card engine. Codex receives the address for its MCP servers and guard hooks. The listener serves only MCP
+   POST requests and Codex pre- and post-tool hooks. Each request uses the card's active bearer registration.
+   Worker GitHub access uses the card's Git credential helper and `gh` connector.
 7. **Pending permissions.** An ask resolves an in-process `Promise` (`lib/runner-ask.ts`). It has to become state:
    the worker publishes the pending, the board answers with the existing `answer` command, the worker resolves.
 8. **Leases.** A crashed worker leaves rows `claimed` forever (`lib/cloud-inbox.ts:151`) — that is true of the Mac

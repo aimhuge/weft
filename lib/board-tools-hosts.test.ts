@@ -174,7 +174,7 @@ describe("createWorkerCard", () => {
   it("starts it on the worker in default mode, with only what was given", async () => {
     const text = await createWorkerCard({ folder: APP, prompt: "Fix it", title: "T", tags: ["bug"], cli: "codex" }, reach);
     expect(reach.start).toHaveBeenCalledWith({ cwd: APP, prompt: "Fix it", title: "T", tags: ["bug"], backend: "codex", permissionMode: "default", start: true });
-    expect(text).toMatch(/^Created and started w-\d+ on m1mini \(.+\), in default mode: it asks before edits and commands\. It runs as Builder \(builder\), that project's default agent\.$/);
+    expect(text).toMatch(/^Created and started w-\d+ on m1mini \(.+\), in Read only mode\. It runs as Builder \(builder\), that project's default agent\.$/);
   });
 
   it("leaves it in the worker's Backlog when asked", async () => {

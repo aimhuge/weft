@@ -3,6 +3,7 @@ import { subagentModelFor, subagentPrompt } from "./subagents";
 import { threadPrompt } from "./settings";
 import { ENV_PROMPT } from "./env-block";
 import { BROWSER_PROMPT, WORKER_BROWSER_PROMPT } from "./browser-tools";
+import { GITHUB_PROMPT, ON_WORKER as WORKER_GITHUB_PROMPT } from "./github-tools";
 import { onWorker } from "./worker-pane";
 import { SHOW_DIR } from "./show-dir";
 import { skillIndex, skillInvocation } from "./skills";
@@ -39,7 +40,7 @@ export function promptFor(session: Session, text: string, recovering = false) {
   const pane = worker ? WORKER_BROWSER_PROMPT : `${BROWSER_PROMPT}\nIf the sandbox prevents writing to ${SHOW_DIR}, use a writable temporary folder and open that page in the Weft pane. In a read-only session, open a relevant existing page if available. Weft can write an update page from your final reply.`;
   const continuing = /(?:^|\n)continue[.!]?\s*$/i.test(text.trim());
   const context = recovering || continuing ? continuationContext(session, recovering) : "";
-  return [`${reminder}${weftInstructions}`, pane, context, skillPrompt(text, session.spec.cwd)].filter(Boolean).join("\n\n");
+  return [`${reminder}${weftInstructions}`, pane, worker ? WORKER_GITHUB_PROMPT : GITHUB_PROMPT, context, skillPrompt(text, session.spec.cwd)].filter(Boolean).join("\n\n");
 }
 
 export const CODEX_PROMPT_CODE = [skillPrompt, continuationContext, promptFor];

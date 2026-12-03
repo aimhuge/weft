@@ -35,7 +35,7 @@ Idle eviction, a folder move or a backend switch also closes it. The next Codex 
 A missing saved session is recovered once from recent card history, before the new turn starts.
 
 Each turn gets the card's selected sandbox, approval policy, model and effort. Auto review uses Codex's
-reviewer. Workspace-write turns on the desktop enable network access and include the pane folder and explicitly
+reviewer. Workspace-write turns on both desktop and workers enable network access and include the pane folder and explicitly
 added project folders. Read-only turns retain their network restriction. Project instructions and the skills
 index go in the first prompt. Continue carries recent conversation history, and each turn gets the pane instructions.
 

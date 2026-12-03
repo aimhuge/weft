@@ -118,6 +118,7 @@ async function loadEngine() {
     () => import("../lib/worker-browser-screen"),
     // Loaded again in start, for the LAN path; here so `check` proves multicast-dns is installed.
     () => import("../lib/worker-lan-start"),
+    () => import("../lib/worker-cli-http"),
   ] as const);
   return { store, parts };
 }
@@ -294,6 +295,7 @@ async function startCommand() {
       return Promise.resolve();
     },
   });
+  const cliHttp = await (await import("../lib/worker-cli-http")).startWorkerCliHttp();
   const stop = daemon.start();
   // mcp__board__restart_weft_when_idle here: once every turn has ended, update to the newest main and exit into it
   // (lib/restart-when-idle.ts). A box that doesn't update itself says so, and the held work goes on. The drain has already
@@ -323,6 +325,7 @@ async function startCommand() {
     clearInterval(sweepTimer);
     connectors?.close();
     services.stop();
+    cliHttp.close();
     void Promise.all([stop(), stopReach(), stopLan()]).finally(() => process.exit(0));
   };
   restart = quit;

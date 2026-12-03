@@ -145,7 +145,8 @@ export async function createWorkerCard(input: WorkerCardInput, reach: WorkerReac
     permissionMode: "default",
     start: input.start !== false,
   });
-  const where = `on ${worker} (${input.folder}), in default mode: it asks before edits and commands`;
+  const mode = input.cli === "codex" ? "in Read only mode" : "in default mode: it asks before edits and commands";
+  const where = `on ${worker} (${input.folder}), ${mode}`;
   const made = input.start === false ? `Created ${cardId} in Backlog ${where}.` : `Created and started ${cardId} ${where}.`;
   return made + defaultAgentNote(input.folder);
 }

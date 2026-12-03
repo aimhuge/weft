@@ -28,8 +28,8 @@ export function permissionOptions(backend: Backend) {
   if (backend !== "codex") return MODE_OPTIONS.filter((m) => backend === "claude" || backend === "antigravity" || m.id !== "bypassPermissions");
   return [
     { id: "bypassPermissions", label: "Full access", hint: "Runs commands and writes outside the project without approval" },
-    { id: "auto", label: "Auto review", hint: "Codex reviews command approvals inside the project" },
-    { id: "acceptEdits", label: "Workspace write", hint: "Can edit this project; Codex commands stay sandboxed" },
+    { id: "auto", label: "Auto review", hint: "Can edit the project and use the network with automatic approval review" },
+    { id: "acceptEdits", label: "Workspace write", hint: "Can edit this project and use the network" },
     { id: "default", label: "Read only", hint: "Can inspect files without changing them" },
   ] satisfies { id: PermissionMode; label: string; hint: string }[];
 }

@@ -87,9 +87,10 @@ describe("createCardFromBody", () => {
     expect(vi.mocked(store.createCard).mock.calls[0]?.[0]).toMatchObject({ backend: "claude" });
   });
 
-  it("keeps a known CLI", () => {
-    createCardFromBody({ prompt: "x", backend: "codex" });
-    expect(vi.mocked(store.createCard).mock.calls[0]?.[0]).toMatchObject({ backend: "codex" });
+  it("starts a Codex card in Auto unless a different mode was selected", () => {
+    const common = { prompt: "x", backend: "codex" };
+    expect(createCardFromBody(common)).toMatchObject({ backend: "codex", permissionMode: "auto" });
+    expect(createCardFromBody({ ...common, permissionMode: "default" })).toMatchObject({ backend: "codex", permissionMode: "default" });
   });
 
   // A CLI the server didn't know was silently replaced by Claude: the card ran on Claude Code

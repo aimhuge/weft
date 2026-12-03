@@ -8,7 +8,6 @@ import { projectFolders } from "./project-folders";
 import type { Session } from "./runner-state";
 import { SHOW_DIR, sessionDirs } from "./show-dir";
 import { getCard } from "./store";
-import { onWorker } from "./worker-pane";
 
 export function appServerArgs(mcpArgs: string[]) {
   return ["app-server", "--listen", "stdio://", ...codexGuardArgs(), ...mcpArgs];
@@ -72,7 +71,7 @@ export async function guardedThreadOptions(client: Client, session: Session) {
     config: {
       "hooks.state": Object.fromEntries(hooks.map((h) => [h.key, { trusted_hash: h.currentHash }])),
       ...(sandbox === "workspace-write" && {
-        "sandbox_workspace_write.network_access": !onWorker(),
+        "sandbox_workspace_write.network_access": true,
         "sandbox_workspace_write.writable_roots": writableRoots(session),
       }),
     },
@@ -84,7 +83,7 @@ export function turnOptions(session: Session) {
   const sandbox = sandboxFor(mode);
   let sandboxPolicy;
   if (sandbox === "workspace-write") {
-    sandboxPolicy = { type: "workspaceWrite", networkAccess: !onWorker(), writableRoots: writableRoots(session), excludeTmpdirEnvVar: false, excludeSlashTmp: false };
+    sandboxPolicy = { type: "workspaceWrite", networkAccess: true, writableRoots: writableRoots(session), excludeTmpdirEnvVar: false, excludeSlashTmp: false };
   } else {
     sandboxPolicy = sandbox === "read-only" ? { type: "readOnly", networkAccess: false } : { type: "dangerFullAccess" };
   }

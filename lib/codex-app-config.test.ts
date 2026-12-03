@@ -9,7 +9,6 @@ import { CODEX_DEFAULT_MODEL } from "./new-thread";
 vi.mock("./store", async (original) => ({ ...await original<typeof import("./store")>(), getCard: vi.fn() }));
 vi.mock("./show-dir", () => ({ SHOW_DIR: "/show", sessionDirs: vi.fn() }));
 vi.mock("./project-folders", () => ({ projectFolders: (path: string) => [path + "/extra"] }));
-vi.mock("./worker-pane", () => ({ onWorker: () => process.env.WEFT_WORKER === "1" }));
 
 function session(permissionMode: PermissionMode = "auto") {
   return { spec: { cwd: "/work", project: "/project", permissionMode, model: CODEX_DEFAULT_MODEL, effort: "high", readScope: ["/read"] } } as Session;
@@ -83,13 +82,13 @@ describe("Codex app-server configuration", () => {
     });
   });
 
-  it("keeps the worker network restricted and honors the card's real-time settings", async () => {
+  it("enables the worker workspace network and honors the card's real-time settings", async () => {
     vi.stubEnv("WEFT_WORKER", "1");
     const s = session();
     s.cardId = "card";
     vi.mocked(getCard).mockReturnValue({ permissionMode: "acceptEdits", model: "test-model", effort: "low" } as ReturnType<typeof getCard>);
-    expect((await guardedThreadOptions(client(), s)).config).toHaveProperty(["sandbox_workspace_write.network_access"], false);
-    expect(turnOptions(s)).toMatchObject({ model: "test-model", effort: "low", sandboxPolicy: { networkAccess: false } });
+    expect((await guardedThreadOptions(client(), s)).config).toHaveProperty(["sandbox_workspace_write.network_access"], true);
+    expect(turnOptions(s)).toMatchObject({ model: "test-model", effort: "low", sandboxPolicy: { type: "workspaceWrite", networkAccess: true } });
     vi.mocked(getCard).mockReturnValue({ permissionMode: "default" } as ReturnType<typeof getCard>);
     expect(turnOptions(s)).toMatchObject({ sandboxPolicy: { type: "readOnly", networkAccess: false }, model: undefined });
   });

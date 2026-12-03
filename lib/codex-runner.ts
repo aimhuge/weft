@@ -9,6 +9,7 @@ import { CodexAppTurn } from "./codex-app-turn";
 import { codexInput, CODEX_INPUT_CODE } from "./codex-input";
 import { CODEX_PROMPT_CODE, promptFor } from "./codex-runner-prompt";
 import { withConnectorEnv } from "./connector-env";
+import { codexBridgePort } from "./codex-bridge-port";
 import { cliEnv } from "./env";
 import { openGuards } from "./guards/turn";
 import { BRIDGE_TOKEN_ENV, codexMcpArgs, openBridge } from "./mcp-bridge";
@@ -22,14 +23,14 @@ type State = { connection?: Connection; threadId?: string; turn?: CodexAppTurn; 
 function connect(session: Session, executable: string, state: State) {
   const signal = session.abort.signal;
   const enabled = () => state.active && !signal.aborted;
-  const guards = openGuards(session, "codex", process.env.PORT, enabled);
+  const port = codexBridgePort();
+  const guards = openGuards(session, "codex", port, enabled);
   let bridge: ReturnType<typeof openBridge> | undefined;
   try {
     const cardId = () => enabled() ? session.cardId ?? undefined : undefined;
     const servers = () => weftMcpServers(session.spec, cardId);
     const env = withConnectorEnv(cliEnv(), cardId) as NodeJS.ProcessEnv;
     delete env.CLAUDE_CODE_ENTRYPOINT;
-    const port = process.env.PORT;
     const mcp = port ? codexMcpArgs(`http://127.0.0.1:${port}`, Object.keys(servers())) : [];
     if (port) {
       bridge = openBridge(() => enabled() ? servers() : {});
