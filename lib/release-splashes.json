@@ -1,4 +1,11 @@
 {
+  "0.9.5": {
+    "lines": [
+      "Codex keeps the conversation open. Steer it while it works, stop the turn, or restart the last request.",
+      "Codex workspace turns can reach Git remotes, and worker cards can call Weft tools.",
+      "Open pull requests, manage issues and publish GitHub releases from your board."
+    ]
+  },
   "0.9.4": {
     "lines": [
       "Codex keeps the pane current. Continue can use the card’s history if the saved session is gone.",
