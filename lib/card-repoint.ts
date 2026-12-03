@@ -1,5 +1,5 @@
 // Re-pointing a card that is already running: the one rule for changing a thread's identity
-// (its CLI, its agent, later its model or its folder) under it.
+// (its CLI, its agent or its folder) under it.
 //
 // The rule is the same every time — refuse while a turn is running, end the CLI's session, then
 // patch the card — and the order matters: ending the session settles the turn, and the card's

@@ -97,7 +97,7 @@ export const ThreadMessage = memo(function ThreadMessage({ item, cardId }: { ite
         <div className="group relative ml-10 rounded-lg bg-accent-soft px-3 py-2">
           <RepeatFromHere cardId={cardId} id={item.id} text={item.text} />
           <Markdown text={item.text} />
-          {item.midTurn && <p className="mt-1 text-[11px] text-muted">Sent mid-turn · read after the next tool call</p>}
+          {item.midTurn && <p className="mt-1 text-[11px] text-muted">Sent mid-turn</p>}
         </div>
       );
     case "assistant":

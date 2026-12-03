@@ -4,7 +4,7 @@ import { globalSingleton } from "./global-singleton";
 
 // Codex can't take Weft's MCP servers in-process the way Claude Code and puku-cli do, so it reaches them over
 // HTTP: app/api/mcp/[server] serves the same tools to a Codex turn that holds that turn's token. The token
-// stands for one turn of one card and is dropped when the process ends; it travels in the process's
+// belongs to one card, is gated while idle and is dropped when the process ends; it travels in the process's
 // environment (WEFT_MCP_TOKEN, which Codex's shell policy hides from commands), never on its command line.
 export type WeftServers = Record<string, McpSdkServerConfigWithInstance>;
 
@@ -30,8 +30,8 @@ export function bridgeToken(authorization: string | null) {
   return /^Bearer (\S+)$/.exec(authorization ?? "")?.[1];
 }
 
-// The `codex exec --config` pairs that make each of the turn's servers one of Codex's MCP servers.
-// Approval is "approve" because `codex exec` has nobody to ask; the tools that need the user (a vault fill) ask
+// The `--config` pairs that make each of the turn's servers one of Codex's MCP servers.
+// Approval is "approve" for Weft-owned MCP tools; the tools that need the user (a vault fill) ask
 // through Weft themselves.
 export function codexMcpArgs(origin: string, names: string[]): string[] {
   return names.flatMap((name) => {

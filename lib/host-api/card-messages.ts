@@ -26,7 +26,7 @@ export async function editMessageVerb({ id, text }: MessageArgs): Promise<CardRe
   return { card: getCard(id) };
 }
 
-// A stopped card's Restart button: your last message again in a fresh CLI.
+// A stopped card's Restart button: your last message again.
 export async function restartVerb({ id }: { id: string }): Promise<CardReply> {
   await restartTurn(id);
   return { card: getCard(id) };

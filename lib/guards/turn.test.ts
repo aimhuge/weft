@@ -97,6 +97,18 @@ describe("guardTurn", () => {
     expect(guardTurn("", "codex")).toBeUndefined();
   });
 
+  it("accepts a persistent server's guard token only during its active turns", () => {
+    let active = true;
+    const guards = openGuards(session, "codex", PORT, () => active);
+    expect(guardTurn(guards.token, "codex")?.session).toBe(session);
+    active = false;
+    expect(guardTurn(guards.token, "codex")).toBeUndefined();
+    active = true;
+    expect(guardTurn(guards.token, "codex")?.session).toBe(session);
+    guards.close();
+    expect(guardTurn(guards.token, "codex")).toBeUndefined();
+  });
+
   it("finds nothing once the turn is closed", () => {
     const guards = openGuards(session, "codex", PORT);
     guards.close();

@@ -21,7 +21,7 @@ Each CLI reaches the set through its own enforcement point:
 | CLI | How the guards see a call | Adapter |
 | --- | --- | --- |
 | Claude Code, puku-cli | Agent SDK in-process hooks (`Options.hooks`) | `lib/env.ts` `guardedCli()` |
-| Codex 0.162 | its own `PreToolUse`/`PostToolUse` hooks, given per turn on the command line | `lib/guards/codex.ts` |
+| Codex 0.173 | its own `PreToolUse`/`PostToolUse` hooks, verified on the loaded app-server thread | `lib/guards/codex.ts` |
 | Goose 1.56 | an open-plugin's `hooks/hooks.json` in the card's Goose state root | `lib/guards/goose.ts` |
 | Antigravity 1.5.16 | its own `PreToolUse` hook: Weft's inert `weft-guards` entry in `~/.gemini/config/hooks.json` | `lib/guards/antigravity.ts` |
 | GitHub Copilot | Weft-owned SDK tool handlers run the same guards before accessing files | `lib/github-copilot-tools.ts` |
@@ -34,10 +34,10 @@ Codex and Goose hooks are commands, so their calls come to Weft over HTTP: the h
 answer in the CLI's words (`lib/guards/answer.ts`). Codex reads Claude Code's own hook output; Goose reads
 `{"decision":"allow"|"block","reason"}`.
 
-- **Codex**: `--enable hooks` (on even if your `config.toml` turned it off), `--dangerously-bypass-hook-trust` (Codex
-  asks you to trust a new hook in its TUI; `codex exec` has none, and Weft wrote the hook), `hooks.PreToolUse` and
-  `hooks.PostToolUse` with `matcher="*"` and `timeout=3600`, and `shell_environment_policy.exclude` so the guard and
-  MCP tokens stay out of the model's shell (hooks still get them). Nothing is written to `~/.codex`.
+- **Codex** enables hooks on its private stdio app-server. Weft identifies its exact synchronous wildcard hooks
+  in `hooks/list`, supplies their hashes in the thread configuration, and verifies their loaded trust status
+  before the first turn. The hook timeout is one hour. The shell policy excludes guard and MCP credentials.
+  The process keeps its credentials between turns. Weft gates their routes during idle time and revokes them on close.
 - **Goose**: `<GOOSE_PATH_ROOT>/.agents/plugins/weft-guards/` (`.plugin/plugin.json`, `hooks/hooks.json` mode 0600,
   matcher `.*` on `PreToolUse`, `PostToolUse` and `PostToolUseFailure`, `timeout` 3600), written before the turn and
   its hooks removed after. The token is written into the file, not Goose's env, which its shell would show.
@@ -225,7 +225,7 @@ it's the server asking, not a tool call.
   was stopped before anyone answered.
 - A database server's elicitation names no SQL ("Run it on project X?"). `lib/db-calls.ts` puts the SQL of the call
   that triggered it on the prompt, with a second model's review: docs/architecture/sql-review.md.
-- Codex (`codex exec`, no interactive approvals) and Goose have no channel for an MCP server's prompt mid-call, so this
+- Codex (Weft declines native MCP elicitation) and Goose have no channel for an MCP server's prompt mid-call, so this
   is Claude Code and puku-cli only. (Weft's own guards do ask on them: the guard route holds the hook, above.)
 
 ## Folder gate

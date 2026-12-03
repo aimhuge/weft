@@ -1,7 +1,7 @@
 # CLI adapters
 
 Claude Code and puku-cli run through the Agent SDK's `query()` (lib/runner-session.ts). Every other CLI Weft runs a
-thread on is an **adapter**: Codex, Goose, GitHub Copilot and Antigravity. They speak different streams (Codex's `exec --json` items,
+thread on is an **adapter**: Codex, Goose, GitHub Copilot and Antigravity. They speak different streams (Codex's app-server notifications,
 Goose's `stream-json` notifications, Antigravity's Agent Client Protocol), but each turn comes down to the same few
 things, and those are shared. GitHub Copilot speaks its own SDK (`@github/copilot-sdk`), and is an adapter all the same.
 
@@ -25,12 +25,12 @@ Three kinds fit it:
 
 | Kind | CLIs | Implements |
 | --- | --- | --- |
-| One process per turn | Codex, Goose | `runTurn` (spawns, reads, waits for the exit) |
+| One process per turn | Goose | `runTurn` (spawns, reads, waits for the exit) |
 | One SDK runtime per turn | GitHub Copilot | `start` (its refusals), `runTurn`, `cancel` (the SDK's `session.abort()`) |
-| Warm between turns | Antigravity (ACP) | `start`, `runTurn`, `cancel`, `close` |
+| Warm between turns | Codex (JSON-RPC), Antigravity (ACP) | `start`, `runTurn`, `cancel`, `close` |
 
 `lib/runner-session.ts` `driveExternal()` hands a session to its adapter; nothing else in the runner knows which CLI it
-is.
+is. Codex exposes active-turn controls on the session so a steer addresses the expected turn and Stop can await its result.
 
 ## What's shared
 

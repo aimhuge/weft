@@ -6,7 +6,7 @@
 // cards only (never the copilot), pasted files brought over first, an answer's folder grant through the engine, and an
 // Allow only signed by the pairing Mac or a passkey it endorsed (lib/worker-approve.ts). mode,
 // input and qa are the worker's own kinds: mode is card.update's permissionMode within CARD_MODES (never
-// bypassPermissions), and leaves a Codex session in its sandbox mode.
+// bypassPermissions). The host checks whether the card can change mode now.
 import type { CloudCommandRow } from "./cloud-commands";
 import { applyGooseSettings } from "./host-goose-settings";
 import { cardKinds, type CardRules } from "./host/dispatch";
@@ -77,7 +77,6 @@ export function createCardCommands(engine: Engine, options: WorkerRuleOptions = 
       const body = modeBody(command);
       if (!body) throw new Error("That mode can't be set on a worker.");
       const card = ownCard(engine, body.cardId);
-      if (card.backend === "codex" && card.sessionId) throw new Error("Codex keeps its sandbox mode for this session.");
       await engine.host("card.update", { id: card.id, body: { permissionMode: body.mode } });
       return card.id;
     },

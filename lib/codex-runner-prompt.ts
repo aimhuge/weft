@@ -1,17 +1,12 @@
-// The text and CLI args a Codex turn is started with: the prompt that goes on stdin and the argv
-// the `codex exec` process runs with. lib/codex-runner.ts feeds them into driveCodex.
-
-import { networkArgs, permissionArgs, resumePermissionArgs } from "./codex-permissions";
 import { codexProjectInstructions } from "./puku-context";
 import { subagentModelFor, subagentPrompt } from "./subagents";
-import { CODEX_DEFAULT_MODEL } from "./new-thread";
 import { threadPrompt } from "./settings";
 import { ENV_PROMPT } from "./env-block";
 import { BROWSER_PROMPT, WORKER_BROWSER_PROMPT } from "./browser-tools";
 import { onWorker } from "./worker-pane";
-import { SHOW_DIR, sessionDirs } from "./show-dir";
+import { SHOW_DIR } from "./show-dir";
 import { skillIndex, skillInvocation } from "./skills";
-import { getCard, getThread } from "./store";
+import { getThread } from "./store";
 import type { Session } from "./runner-state";
 
 // Codex has no slash commands for skills, so `/name args` becomes the skill's own instructions.
@@ -47,35 +42,4 @@ export function promptFor(session: Session, text: string, recovering = false) {
   return [`${reminder}${weftInstructions}`, pane, context, skillPrompt(text, session.spec.cwd)].filter(Boolean).join("\n\n");
 }
 
-function modelArgs(model: string | undefined) {
-  return model && model !== CODEX_DEFAULT_MODEL ? ["--model", model] : [];
-}
-
-function imageArgs(images: string[]) {
-  return images.flatMap((image) => ["--image", image]);
-}
-
-// `mcp` is the `--config` pairs that point Codex at Weft's tools for this turn (lib/mcp-bridge.ts).
-export function argsFor(session: Session, images: string[], mcp: string[] = []) {
-  const card = session.cardId ? getCard(session.cardId) : undefined;
-  const model = card?.model ?? session.spec.model;
-  const mode = card?.permissionMode ?? session.spec.permissionMode;
-  const network = networkArgs(mode, onWorker());
-  const sessionId = session.sessionId ?? session.spec.sessionId;
-  if (sessionId) {
-    return ["exec", "resume", "--json", "--skip-git-repo-check", ...mcp, ...network, ...resumePermissionArgs(mode), ...modelArgs(model), ...imageArgs(images), sessionId, "-"];
-  }
-
-  const args = ["exec", "--json", "--cd", session.spec.cwd, "--skip-git-repo-check", ...mcp, ...modelArgs(model), ...imageArgs(images)];
-  const effort = card?.effort ?? session.spec.effort;
-  if (effort) args.push("--config", `model_reasoning_effort=${JSON.stringify(effort)}`);
-  if (mode === "acceptEdits" || mode === "auto") {
-    sessionDirs(undefined);
-    args.push("--add-dir", SHOW_DIR);
-  }
-  return [...args, ...network, ...permissionArgs(mode), "-"];
-}
-
-// The code in this module, fed into the runner's BUILD fingerprint (lib/runner-session.ts) so a
-// change to the prompt or argv invalidates idle sessions.
-export const CODEX_PROMPT_CODE = [skillPrompt, continuationContext, promptFor, argsFor, modelArgs, imageArgs, networkArgs, permissionArgs, resumePermissionArgs];
+export const CODEX_PROMPT_CODE = [skillPrompt, continuationContext, promptFor];

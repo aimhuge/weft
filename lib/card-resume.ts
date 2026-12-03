@@ -16,7 +16,7 @@ export function canContinue(card: Card) {
   return !(card.column === "needs_you" && card.lastLine?.startsWith("Log in to "));
 }
 
-// Restart on a card whose turn was stopped or failed: its last message again, in a fresh CLI.
+// Restart on a card whose turn was stopped or failed: its last message again.
 export function canRestart(card: Card) {
   if (card.role === "copilot" || card.archived || card.pending) return false;
   if (card.column === "running" || card.column === "needs_you" || card.column === "done") return false;

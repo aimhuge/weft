@@ -58,11 +58,11 @@ describe("the daemon", () => {
     expect(d.setMode).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves a Codex session in its sandbox mode", async () => {
+  it("sends a saved Codex session's mode change to its host", async () => {
     const eng = fakeEngine({ "card-1": card({ backend: "codex", sessionId: "s" }) });
     const d = makeDeps({ engine: eng.engine });
     await d.daemon.runOne(command({ kind: "mode", payload: { cardId: "card-1", mode: "auto" } as never }));
-    expect(eng.setMode).not.toHaveBeenCalled();
+    expect(eng.setMode).toHaveBeenCalledWith("card-1", "auto");
   });
 
   it("drives the device for a card it runs, and not for one it doesn't", async () => {

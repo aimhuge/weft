@@ -51,9 +51,17 @@ describe("the web reply box", () => {
     expect(within(dialog).getByText(/Waiting for your Mac/)).toBeInTheDocument();
   });
 
-  // A Claude Code or puku turn takes a reply mid-turn (components/ReplyBox.tsx midTurn), so a Codex card is the one that queues.
-  it("holds a reply while a Codex card runs, as the desktop does, and Send now stops the turn first", async () => {
+  it("steers a running Codex card without issuing a stop", async () => {
     const dialog = await board({ column: "running", card: { backend: "codex" } });
+    const box = await within(dialog).findByRole("textbox", { name: "Message" });
+    fireEvent.change(box, { target: { value: "also run lint" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(mockState.inserts).toHaveLength(1));
+    expect(mockState.inserts[0]?.row).toMatchObject({ kind: "reply", payload: { cardId: "c1", text: "also run lint" } });
+  });
+
+  it("holds a reply while a Goose card runs, as the desktop does, and Send now stops the turn first", async () => {
+    const dialog = await board({ column: "running", card: { backend: "goose" } });
     const box = await within(dialog).findByRole("textbox", { name: "Message" });
     fireEvent.change(box, { target: { value: "and lint" } });
     fireEvent.keyDown(box, { key: "Enter" });

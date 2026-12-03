@@ -69,7 +69,7 @@ export default function ReplyBox({
   cardId: string;
   cwd: string;
   live: boolean;
-  // A live turn here takes a message in after its next tool call, so Enter sends instead of queueing.
+  // The running turn can take a steering message.
   midTurn?: boolean;
   placeholder: string;
   suggestion?: string;
@@ -199,7 +199,7 @@ export default function ReplyBox({
     else setError("Write a message first.");
   }
 
-  // midTurn: Send on a live Claude Code or puku turn, which takes it in after its next tool call (lib/runner-steer.ts).
+  // A steering message joins the live turn (lib/runner-steer.ts).
   async function submit(now = false, midTurn = false) {
     if (busy) return;
     if (shell && !editing) return runShell();

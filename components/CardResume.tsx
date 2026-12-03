@@ -24,7 +24,7 @@ export function ContinueButton({ card, onResume }: { card: Card; onResume?: (how
   );
 }
 
-// Restart on a card whose turn was stopped or failed: its last message again, in a fresh CLI.
+// Restart on a card whose turn was stopped or failed: its last message again.
 export function RestartButton({ card, onResume }: { card: Card; onResume?: (how: ResumeHow) => void }) {
   if (!onResume || !canRestart(card)) return null;
   return (
@@ -34,7 +34,7 @@ export function RestartButton({ card, onResume }: { card: Card; onResume?: (how:
         onResume("restart");
       }}
       aria-label="Restart"
-      title="Run your last message again in a fresh CLI"
+      title="Run your last message again"
       className="mt-2 flex items-center gap-1 rounded-md border border-line-strong px-2.5 py-1 text-[12px] text-ink hover:bg-sunken"
     >
       <Icon name="reload" size={11} />

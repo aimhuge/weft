@@ -37,6 +37,13 @@ describe("cardMenu", () => {
     expect(ids(cardMenu(card({ backend: "puku" })))).not.toContain("mode:bypassPermissions");
   });
 
+  it("enables sandbox choices for a saved Codex session between turns", () => {
+    const idle = card({ backend: "codex", sessionId: "saved" });
+    expect(item(cardMenu(idle), "mode:auto")?.enabled).toBe(true);
+    expect(item(cardMenu({ ...idle, column: "running" }), "mode:auto")?.enabled).toBe(false);
+    expect(item(cardMenu(card({ column: "running" })), "mode:auto")?.enabled).toBe(true);
+  });
+
   it("offers Start Now in Backlog", () => {
     expect(ids(cardMenu(card({ column: "backlog" })))).toContain("start");
   });

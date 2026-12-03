@@ -1,5 +1,5 @@
 import { agentLabel, agentOf, BUILT_IN_AGENTS, isBuiltIn, type AgentInfo, type ThreadAgent } from "./agents";
-import { isLive } from "./format";
+import { codexTurnRunning, isLive } from "./format";
 import { permissionOptions, type Backend, type Card, type Column, type DevServerStatus, type PermissionMode } from "./types";
 import { BACKENDS } from "./new-thread";
 
@@ -167,9 +167,9 @@ export function cardMenu(card: Card, dev?: DevServerStatus | null, access?: bool
   }
   items.push(...vaultItems(access), SEPARATOR);
 
-  // Applies mid-turn too; Codex maps these choices to its sandbox modes.
+  // Codex reads its sandbox mode when its turn starts.
   for (const m of permissionOptions(card.backend)) {
-    items.push({ id: `mode:${m.id}`, label: `Permissions: ${m.label}`, checked: card.permissionMode === m.id });
+    items.push({ id: `mode:${m.id}`, label: `Permissions: ${m.label}`, checked: card.permissionMode === m.id, enabled: !codexTurnRunning(card) });
   }
   items.push(SEPARATOR);
   items.push(...switchItems(card, live), ...agentItems(card, live, agents));

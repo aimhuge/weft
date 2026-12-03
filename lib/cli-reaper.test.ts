@@ -50,6 +50,10 @@ describe("isThreadCli", () => {
     expect(isThreadCli("agy", SDK)).toBe(false);
     expect(isThreadCli("agy -p hello", SDK)).toBe(false);
   });
+  it("recognizes a card app-server by its private stdio transport and Weft guards", () => {
+    expect(isThreadCli("/bin/codex app-server --listen stdio:// --config shell_environment_policy.exclude=[WEFT_GUARD_TOKEN]", SDK)).toBe(true);
+    expect(isThreadCli("/bin/codex app-server --listen stdio:// --config model=example", SDK)).toBe(false);
+  });
   it("does NOT match the codex app-server daemon or interactive codex", () => {
     expect(
       isThreadCli(

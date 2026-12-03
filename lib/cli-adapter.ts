@@ -5,9 +5,8 @@ import type { Session } from "./runner-state";
 // go through the SDK's query(); every other CLI is an adapter, and driveAdapter() is the turn loop they share: it takes
 // the session's messages one at a time, hands each to the adapter, and closes the adapter when the inbox ends.
 //
-// Two kinds fit it. A CLI that runs one process per turn (Codex, Goose) only implements runTurn. A CLI that stays warm
-// between turns (Antigravity, over ACP) also implements start, to open its process once, cancel, to stop a turn while
-// keeping the process, and close.
+// A CLI that runs one process per turn (Goose) only implements runTurn. A persistent CLI opens state for
+// the session, runs each turn against it, and releases it in close.
 export interface CliAdapter<State = void> {
   /** The CLI's name, for errors the user reads. */
   name: string;

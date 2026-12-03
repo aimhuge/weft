@@ -322,7 +322,7 @@ The new-thread dialog (⌘N) and every card's reply box use the same editor:
 - **One button that says what Enter does.** The reply box is in one mode at a time, named on a chip inside it
   and on its button: **Send**; while a Claude Code or puku turn runs, **Send** goes in after the agent's next tool
   call, the way the CLI's own queue does (the ▾ beside it has **Queue · after this turn**, and **Send now**, which
-  stops the turn first); **Queue** while a Codex or Goose turn runs, **Answer** while a question waits, **Run** for a `!` command (green, with the folder named),
+  stops the turn first); **Send** to steer an active Codex turn, **Queue** while a Goose turn runs, **Answer** while a question waits, **Run** for a `!` command (green, with the folder named),
   **Replace** after ↑ (amber, with how many file edits stay). ■ Stop keeps its own spot while a turn runs. The
   button also picks the cheaper default: **New card** when the prompt cache has gone cold (a summary, the touched
   files and what you typed start a fresh card; **Send here** is in the ▾), **Send at 10:39pm** when the 5-hour
@@ -436,7 +436,7 @@ that model restarts on its own. The card says why — its chip reads "Resumed ·
 rather than "Auto-resumed", which is a window resetting on its own. The check rides the same
 15-minute poll that watches the plan's windows, and runs again whenever a thread starts.
 
-Pick **Codex** in the New thread dialog to run the OpenAI Codex CLI. Install `codex` on your PATH and sign in with `codex login` first; Weft can open Codex's device login in Terminal from Settings → Accounts. Codex uses its own tools and saved sessions. Weft's browser, board, secrets and webhook MCP tools reach Codex over HTTP, and a folder's `CLAUDE.md` and `.claude/skills` are passed along (Codex reads neither); and every tool call goes through Weft's guards first, the same ones Claude Code threads run behind ([thread guards](docs/architecture/thread-guards.md)). Codex's sandbox mode and reasoning effort are fixed when a session starts.
+Pick **Codex** in the New thread dialog to run the OpenAI Codex CLI. Install `codex` on your PATH and sign in with `codex login` first; Weft can open Codex's device login in Terminal from Settings → Accounts. Codex uses its own tools and saved sessions. Weft's browser, board, secrets and webhook MCP tools reach Codex over HTTP, and a folder's `CLAUDE.md` and `.claude/skills` are passed along (Codex reads neither); and every tool call goes through Weft's guards first, the same ones Claude Code threads run behind ([thread guards](docs/architecture/thread-guards.md)). Weft keeps one Codex app-server open for the card. **Stop** interrupts its active turn, **Restart** repeats the last request, and a message sent while Codex is working can steer that turn. You can change the sandbox mode between turns. This integration requires a Codex CLI with app-server hook inspection and trust support (verified with 0.173.0).
 
 **Continue** gives Codex the card's recent conversation so it can pick up unfinished work. If the saved Codex
 session is gone, Weft can start a fresh session with that history. Codex gets pane instructions each turn, and

@@ -3,6 +3,7 @@ import type { ThreadItem } from "./types";
 
 const h = vi.hoisted(() => ({ busy: false, thread: [] as ThreadItem[], retry: vi.fn(() => Promise.resolve()) }));
 vi.mock("./runner", () => ({ isBusy: () => h.busy, retry: h.retry }));
+vi.mock("./runner-state", () => ({ sessions: new Map() }));
 vi.mock("./store", () => ({ getThread: () => h.thread }));
 const { restartTurn } = await import("./restart");
 

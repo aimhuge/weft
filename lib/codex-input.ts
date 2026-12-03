@@ -1,6 +1,3 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 export type CodexPrompt = { text: string; images: { mediaType: string; data: string }[] };
@@ -38,17 +35,4 @@ export function codexInput(message: SDKMessage): CodexPrompt {
   return { text: texts.join("\n"), images };
 }
 
-export function writeImages(images: CodexPrompt["images"]) {
-  if (!images.length) return { directory: undefined, paths: [] as string[] };
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "weft-codex-"));
-  const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
-  const paths = images.map((image, index) => {
-    const extension = extensions[image.mediaType] ?? "png";
-    const file = path.join(directory, `image-${index}.${extension}`);
-    fs.writeFileSync(file, Buffer.from(image.data, "base64"), { mode: 0o600 });
-    return file;
-  });
-  return { directory, paths };
-}
-
-export const CODEX_INPUT_CODE = [codexInput, writeImages, textFromPart, imageFromPart];
+export const CODEX_INPUT_CODE = [codexInput, textFromPart, imageFromPart];

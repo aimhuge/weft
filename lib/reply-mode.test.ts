@@ -27,7 +27,7 @@ describe("replyMode", () => {
 
   it("sends mid-turn where the CLI takes it in after its next tool call, with Queue, Send now and Send later in the menu", () => {
     const view = at({ live: true, midTurn: true });
-    expect(view).toMatchObject({ mode: "steer", chip: "After the next tool call", tone: "neutral", primary: { action: "steer", label: "Send" } });
+    expect(view).toMatchObject({ mode: "steer", chip: "Send during this turn", tone: "neutral", primary: { action: "steer", label: "Send" } });
     expect(view.menu.map((m) => m.action)).toEqual(["queue", "sendNow", "later"]);
     expect(at({ live: true, midTurn: true, canSchedule: false }).menu.map((m) => m.action)).toEqual(["queue", "sendNow"]);
   });

@@ -20,7 +20,7 @@ function visibleModes(backend: Backend, yolo: boolean, value: PermissionMode) {
 }
 
 function titleFor(disabled: boolean, hint: string) {
-  return disabled ? "Codex keeps its sandbox mode for this session. Start a new Codex session to change it." : `Permissions: ${hint}`;
+  return disabled ? "Stop the Codex turn before changing its sandbox mode." : `Permissions: ${hint}`;
 }
 
 function buttonClass(small: boolean, loose: boolean) {
@@ -99,7 +99,7 @@ function ModeMenu({
 }
 
 // The permission mode picker: in the new-thread dialog, Settings → Security, and small in a thread's
-// header, where a change applies to the running CLI right away. YOLO shows in the warning colour.
+// header. Codex takes its mode when each turn starts. YOLO shows in the warning colour.
 // A menu rather than a native select, because a native menu on macOS never shows an option's
 // tooltip: here every mode says what it does under its name.
 export default function ModePicker({

@@ -140,7 +140,7 @@ describe("the CLI a codex or goose thread drives", () => {
 });
 
 describe("a spare CLI", () => {
-  it("is not kept for codex or goose, which start a process for every turn", async () => {
+  it("keeps no anonymous spares for Codex or Goose", async () => {
     session.ensureSpare(cwd, "codex");
     session.ensureSpare(cwd, "goose");
     const state = await import("./runner-state");
@@ -149,7 +149,7 @@ describe("a spare CLI", () => {
 
   it("has no conversation of its own to hand to the card that takes it", async () => {
     const state = await import("./runner-state");
-    // A Codex CLI keeps no conversation of its own: it resumes a saved session of its own instead.
+    // A Codex process gets its thread id from the app-server.
     const spare = session.open({ cwd, backend: "codex", permissionMode: "default", copilot: false }, null);
     state.spares.set(`codex|${cwd}`, spare);
     addCard({ id: "c1", backend: "codex" });

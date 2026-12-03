@@ -192,7 +192,7 @@ describe("stopping a thread", () => {
     expect(q.options.abortController.signal.aborted).toBe(false);
   });
 
-  it("ends a Codex thread's process at once", async () => {
+  it("ends a starting Codex process before there is a turn to interrupt", async () => {
     addCard({ id: "c1", backend: "codex" });
     runner.sendMessage("c1", "go");
     await flush();

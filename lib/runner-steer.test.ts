@@ -1,8 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Session } from "./runner-state";
+import { AcpError } from "./acp-client";
+import { hooks, type Session } from "./runner-state";
+import type { Card } from "./types";
+
+vi.mock("./runner-state", () => ({ hooks: {}, errorText: (value: Error) => value.message }));
 
 const appendThread = vi.fn<(id: string, item: unknown) => void>();
-vi.mock("./store", () => ({ appendThread: (id: string, item: unknown) => appendThread(id, item), getCard: () => undefined }));
+const getCard = vi.fn<() => Card | undefined>();
+const updateCard = vi.fn();
+vi.mock("./store", () => ({
+  appendThread: (id: string, item: unknown) => appendThread(id, item),
+  getCard: () => getCard(),
+  updateCard: (id: string, patch: unknown) => updateCard(id, patch) as Card,
+}));
 const { stripEnvBlock } = await import("./env-block");
 const push = vi.fn<(text: string, uuid?: string) => void>();
 
@@ -17,7 +27,7 @@ describe("canSteer", () => {
     expect(canSteer(session({}, { backend: "puku" }))).toBe(true);
   });
 
-  it("not when idle, stopping, the copilot, Codex or Goose", () => {
+  it("not when idle, stopping, the copilot, a starting Codex turn or Goose", () => {
     expect(canSteer(undefined)).toBe(false);
     expect(canSteer(session({ busy: false }))).toBe(false);
     expect(canSteer(session({ stopping: true }))).toBe(false);
@@ -38,6 +48,51 @@ describe("steer", () => {
     steer("c1", s, "and this");
     expect(stripEnvBlock(push.mock.calls[1]?.[0] ?? "")).toBe("and this");
     expect(s.steered?.size).toBe(2);
+  });
+});
+
+describe("steering an active Codex turn", () => {
+  const send = vi.fn<(text: string) => Promise<void>>();
+  const turn = { steer: send, interrupt: vi.fn() };
+  const active = () => session({ codexTurn: turn }, { backend: "codex" });
+
+  it("shows the message once app-server accepts it", async () => {
+    getCard.mockReturnValue({ id: "c1" } as Card);
+    send.mockResolvedValue(undefined);
+    expect(canSteer(active())).toBe(true);
+    steer("c1", active(), "adjust that", "context and adjust that");
+    await Promise.resolve();
+    expect(stripEnvBlock(send.mock.lastCall![0])).toBe("context and adjust that");
+    expect(appendThread).toHaveBeenLastCalledWith("c1", expect.objectContaining({ text: "adjust that", midTurn: true }));
+  });
+
+  it("holds a rejected message for the next turn when the addressed turn just ended", async () => {
+    getCard.mockReturnValue({ id: "c1" } as Card);
+    hooks.sendHeld = vi.fn();
+    send.mockRejectedValue(new AcpError("no active turn to steer", -32600));
+    steer("c1", active(), "too late");
+    await Promise.resolve();
+    expect(updateCard).toHaveBeenLastCalledWith("c1", { scheduled: [expect.objectContaining({ afterTurn: true, text: "too late" })] });
+    expect(hooks.sendHeld).toHaveBeenCalledWith("c1");
+  });
+
+  it("records an unconfirmed message on a broken connection without replaying it", async () => {
+    getCard.mockReturnValue({ id: "c1" } as Card);
+    send.mockRejectedValue(new Error("transport closed"));
+    steer("c1", active(), "check status");
+    await Promise.resolve();
+    expect(appendThread.mock.calls.at(-2)).toEqual(["c1", expect.objectContaining({ text: "check status" })]);
+    expect(appendThread.mock.lastCall).toEqual(["c1", expect.objectContaining({ isError: true, text: "Codex did not confirm the mid-turn message: transport closed" })]);
+  });
+
+  it.each([true, false])("ignores the reply if the card was deleted (accepted %s)", async (accepted) => {
+    getCard.mockReturnValue(undefined);
+    appendThread.mockClear();
+    if (accepted) send.mockResolvedValue(undefined);
+    else send.mockRejectedValue(new AcpError("no active turn to steer", -32600));
+    steer("gone", active(), "last message");
+    await Promise.resolve();
+    expect(appendThread).not.toHaveBeenCalled();
   });
 });
 

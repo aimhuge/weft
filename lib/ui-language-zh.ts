@@ -187,7 +187,7 @@ const simplifiedChineseBase: Readonly<Record<string, string>> = {
   "Can edit this project; Codex commands stay sandboxed": "可以编辑此项目，Codex 命令仍在沙盒内运行",
   "Read only": "只读",
   "Can inspect files without changing them": "可以查看文件，无法修改",
-  "Codex keeps its sandbox mode for this session. Start a new Codex session to change it.": "当前 Codex 会话使用原有的沙盒模式。新建 Codex 会话即可更改。",
+  "Stop the Codex turn before changing its sandbox mode.": "请先停止当前 Codex 回合，再更改沙盒模式。",
   "Choose folder": "选择文件夹",
   "Tags, comma separated": "标签，用逗号分隔",
   "Adding…": "正在添加…",

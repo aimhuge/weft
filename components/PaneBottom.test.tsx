@@ -73,7 +73,7 @@ describe("PaneBottom", () => {
   it("answers a permission once", () => {
     const card = makeCard({ column: "needs_you", backend: "codex", pending: { id: "p1", toolName: "Bash", title: "Run it?", input: {} } });
     const { onAnswer, box } = setup(card);
-    expect(box).toMatchObject({ midTurn: false, noPriorContext: true });
+    expect(box).toMatchObject({ midTurn: true, noPriorContext: true });
     const latest = () => permission.mock.lastCall![0] as { answer: (allow: boolean) => void };
     act(() => latest().answer(true));
     expect(onAnswer).toHaveBeenCalledWith(true, undefined, undefined, undefined);

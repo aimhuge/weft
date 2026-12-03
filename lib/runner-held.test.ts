@@ -1,6 +1,4 @@
-// Messages that reach a thread mid-turn (a page's link, a failed commit's note): a /command (or one for Codex or
-// Goose) is held on the card as "after this turn" and sent as the turn ends, instead of "This thread is already
-// running". Plain text goes into a Claude Code CLI at once, which takes it in after its next tool call.
+// Messages sent to a busy thread either steer its active turn or wait in the after-turn queue.
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assistant, flush, makeCard, nth, resetHarness, success, toolUse } from "./runner.harness";

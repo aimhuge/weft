@@ -133,16 +133,17 @@ describe("the marks on a card", () => {
 });
 
 describe("the permission mode of a card", () => {
-  it("keeps a Codex session's sandbox for the life of the session", async () => {
-    const card = addCard({ backend: "codex", sessionId: "s1", permissionMode: "default" });
+  it("keeps the sandbox of a running Codex turn, including before it receives a session ID", async () => {
+    const card = addCard({ backend: "codex", permissionMode: "default" });
+    vi.mocked(runner.isBusy).mockReturnValueOnce(true);
     const res = await patch(card.id, { permissionMode: "acceptEdits" });
     expect(res.status).toBe(400);
-    expect((await body(res)).error).toMatch(/Codex keeps its sandbox mode/);
+    expect((await body(res)).error).toMatch(/Stop the Codex turn/);
     expect(runner.setPermissionMode).not.toHaveBeenCalled();
   });
 
-  it("lets a fresh Codex thread pick its sandbox", async () => {
-    const card = addCard({ backend: "codex", permissionMode: "default" });
+  it.each([undefined, "saved-id"])("sets an idle Codex card's mode for the next turn (session %s)", async (sessionId) => {
+    const card = addCard({ backend: "codex", sessionId, permissionMode: "default" });
     expect((await patch(card.id, { permissionMode: "acceptEdits" })).status).toBe(200);
     expect(runner.setPermissionMode).toHaveBeenCalledWith(card.id, "acceptEdits");
   });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { folderName, isLive } from "@/lib/format";
+import { codexTurnRunning, folderName, isLive } from "@/lib/format";
 import type { PlanResets } from "@/lib/schedule";
 import { useThreadTransport, type ThreadTransport } from "@/lib/thread-transport";
 import { cardCan, hostOf } from "@/lib/project-host";
@@ -78,7 +78,7 @@ export default function ThreadPanel({
   // Left out while the browser shows beside the thread: the window's X sits in the browser's corner.
   onClose?: () => void;
   onRename?: (title: string) => void;
-  // Applies to the open CLI right away, mid-turn included.
+  // Applies to Codex on its next turn. Claude and puku can also change mode mid-turn.
   onMode?: (mode: PermissionMode) => void;
   // The copilot's New chat, in place of the board card's skills, star, archive and delete.
   onNewChat?: () => void;
@@ -264,7 +264,7 @@ function HeaderMeta({ card, pilot, desktop, own, skills, onMode, onTags, signsSk
     <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-muted">
       {own ? <BackendPicker card={card} /> : <BackendBadge backend={card.backend} card={card} />}
       {onMode && (
-        <CrashGuard inline what="mode picker"><ModePicker small backend={card.backend} value={card.permissionMode} onChange={onMode} yolo={(desktop || signsSkip) && card.backend !== "puku" && !pilot} disabled={card.backend === "codex" && Boolean(card.sessionId)} /></CrashGuard>
+        <CrashGuard inline what="mode picker"><ModePicker small backend={card.backend} value={card.permissionMode} onChange={onMode} yolo={(desktop || signsSkip) && card.backend !== "puku" && !pilot} disabled={codexTurnRunning(card)} /></CrashGuard>
       )}
       {skills && !pilot && <CrashGuard inline what="skills"><SkillsChip card={card} /></CrashGuard>}
       <span className="min-w-[3rem] truncate" title={card.cwd}>{pilot ? "✨ whole board" : folderName(card.cwd)}</span>

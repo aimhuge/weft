@@ -4,7 +4,7 @@
 // The capability is bound to the CLI's pid once it's spawned (lib/cli-process.ts) and dropped when that process exits,
 // and the socket answers it only for a peer process descended from that pid (lib/connector-peer.ts): a capability read
 // out of another process's environment (`ps eww`, /proc/<pid>/environ) is worth nothing outside its own session.
-// Codex starts a CLI per turn, so its capabilities are per turn; Claude Code's last as long as its process.
+// The Codex app-server keeps its capability across turns. Its card lookup is active only while a turn runs.
 // Git gets Weft's credential helper first for https://github.com (the box's own helpers after it, so a pasted
 // `github_login` token still works when GitHub isn't turned on), and gh is the wrapper in scripts/worker-bin. No token is
 // ever in this env: only the socket's path and the capability.

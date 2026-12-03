@@ -6,7 +6,7 @@ import { BUTTON_SECONDARY_SMALL as SECONDARY } from "./button-styles";
 // "Auto on this card", beside Allow on a Bash prompt the card's own mode raised: the card goes to Auto, where Claude
 // Code's classifier lets safe commands through and stops risky ones (which still come to Needs you, with Allow once and
 // retry: lib/classifier-denial.ts), and this command is allowed. Claude Code and puku only: Codex keeps its mode for the
-// session. Prompts from Weft's own guards (an outside folder, a claim) aren't the mode's, so they don't offer it.
+// turn. Prompts from Weft's own guards (an outside folder, a claim) aren't the mode's, so they don't offer it.
 export function autoForCard(card: Card, answered: boolean, setMode: ((cardId: string, mode: "auto") => Promise<void>) | undefined, allow: () => void) {
   const pending = card.pending;
   const offered =

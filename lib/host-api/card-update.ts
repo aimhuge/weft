@@ -18,8 +18,8 @@ import { requireCard } from "./types";
 
 function validatePermissionMode(card: Card, value: unknown) {
   if (!MODES.includes(value as PermissionMode)) throw new Error("Unknown permission mode.");
-  if (card.backend === "codex" && card.sessionId && value !== card.permissionMode) {
-    throw new Error("Codex keeps its sandbox mode for the life of a session. Start a new Codex thread to change it.");
+  if (card.backend === "codex" && value !== card.permissionMode && isBusy(card.id)) {
+    throw new Error("Stop the Codex turn before changing its sandbox mode.");
   }
   if (value === "bypassPermissions" && (card.role === "copilot" || card.backend === "puku")) {
     throw new Error("This thread can't skip permission prompts.");
@@ -57,7 +57,7 @@ function setMarks(id: string, body: CardPatch) {
 // in-flight turn can use it right away, and the next session starts with it as additionalDirectories.
 // No /add-dir follow-up: the SDK CLI refuses it ("isn't available in this environment"), and the
 // empty turn it started let the after-turn update page replace the page the thread had shown.
-// Then the mode: Claude and puku can switch modes mid-turn; Codex fixes its sandbox for the saved session.
+// Then the mode: Claude and puku can switch modes mid-turn; Codex reads the mode when it starts each turn.
 function grantReadAndMode(card: Card, body: CardPatch) {
   if (body.readScope !== undefined) {
     if (typeof body.readScope !== "string" || !body.readScope) throw new Error("readScope must be a non-empty path.");
@@ -93,10 +93,15 @@ async function setSkill(card: Card, value: unknown) {
 }
 
 // Re-points a thread whose folder moved or was renamed.
-function setFolder(id: string, cwd: string | undefined) {
-  if (cwd === undefined) return;
-  if (isBusy(id)) throw new Error("Stop the thread before moving its folder.");
-  updateCard(id, { cwd: resolveFolder(cwd), error: undefined });
+async function setFolder(card: Card, cwd: string) {
+  const refused = "Stop the thread before moving its folder.";
+  if (isBusy(card.id)) throw new Error(refused);
+  const folder = resolveFolder(cwd);
+  if (folder === card.cwd) {
+    updateCard(card.id, { error: undefined });
+    return;
+  }
+  await repointCard(card, { cwd: folder, error: undefined }, refused, { isBusy, endSession });
 }
 
 // Reorder inside a column. We accept before only on its own (no other body fields
@@ -125,7 +130,7 @@ export async function updateCardVerb({ id, body }: CardUpdateArgs): Promise<{ ca
   setSafeSql(card, body.safeSql);
   if (body.agent !== undefined) await setAgent(card, body.agent);
   if (body.skill !== undefined) await setSkill(card, body.skill);
-  setFolder(id, body.cwd);
+  if (body.cwd !== undefined) await setFolder(card, body.cwd);
   if (body.column && body.column !== card.column) moveCard(card, body.column);
   reorder(id, body);
   return { card: getCard(id) };

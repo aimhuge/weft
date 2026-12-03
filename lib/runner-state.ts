@@ -117,6 +117,10 @@ export interface Session {
   query?: Query;
   // The CLI process, in a process group of its own (lib/cli-process.ts).
   process?: CliProcess;
+  // Present only while an app-server turn has an id. Both commands address that exact turn.
+  codexTurn?: { steer(text: string): Promise<void>; interrupt(): Promise<void> };
+  // Stop and an immediate Restart wait for the same interruption to settle.
+  interrupting?: Promise<void>;
   inbox: Inbox;
   abort: AbortController;
   // True from a sent message until that turn's result.

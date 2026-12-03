@@ -132,6 +132,18 @@ describe("a worker card's mode picker", () => {
       </ThreadTransportContext.Provider>,
     );
 
+  it("lets a stopped Codex card choose its next turn's mode", async () => {
+    const { onMode } = renderWorkerPanel({ ...card, backend: "codex", sessionId: "saved", column: "review", lastLine: "Stopped" });
+    await userEvent.click(screen.getByRole("button", { name: /^Permissions:/ }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: /Workspace write/ }));
+    expect(onMode).toHaveBeenCalledWith("acceptEdits");
+  });
+
+  it("keeps the Codex picker closed from the start of a turn", () => {
+    renderWorkerPanel({ ...card, backend: "codex", column: "running" });
+    expect(screen.getByRole("button", { name: /^Permissions:/ })).toBeDisabled();
+  });
+
   it("offers YOLO where the board signs the change with Touch ID", async () => {
     renderWith(true);
     await userEvent.click(screen.getByRole("button", { name: /^Permissions:/ }));

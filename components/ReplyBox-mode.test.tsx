@@ -92,7 +92,7 @@ describe("mid-turn", () => {
   it("Enter sends at once on a turn that takes it in, without stopping it; Queue waits for the turn", async () => {
     const onStop = vi.fn<Props["onStop"]>(() => Promise.resolve());
     const { onSend, box } = setup({ live: true, midTurn: true, onStop });
-    expect(screen.getByText("After the next tool call")).toBeInTheDocument();
+    expect(screen.getByText("Send during this turn")).toBeInTheDocument();
     await userEvent.type(box, "skip the e2e tests{Enter}");
     expect(onSend).toHaveBeenCalledWith("skip the e2e tests");
     expect(onStop).not.toHaveBeenCalled();

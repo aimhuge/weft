@@ -1,9 +1,17 @@
-import { retry, isBusy } from "./runner";
+import { sessions } from "./runner-state";
+import { retry, isBusy, sendMessage } from "./runner";
 import { getThread } from "./store";
 
-// The Restart button on a stopped or failed card: its last message again, in a fresh CLI (runner.retry).
+// Restart replays the last message. A live Codex connection can run it in the same conversation.
 export async function restartTurn(cardId: string) {
+  const session = sessions.get(cardId);
+  if (session?.interrupting) await session.interrupting;
   if (isBusy(cardId)) throw new Error("This thread is already running.");
-  if (!getThread(cardId).some((item) => item.kind === "user")) throw new Error("This thread has no message to run again.");
+  const last = getThread(cardId).findLast((item) => item.kind === "user");
+  if (!last) throw new Error("This thread has no message to run again.");
+  if (session?.spec.backend === "codex" && sessions.get(cardId) === session) {
+    sendMessage(cardId, last.text, { echo: false });
+    return;
+  }
   await retry(cardId);
 }

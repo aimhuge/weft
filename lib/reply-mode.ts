@@ -34,7 +34,7 @@ export interface ReplyModeView {
 
 export interface ReplyModeInput {
   live: boolean;
-  // A live turn takes a message in after its next tool call (Claude Code and puku; lib/runner-steer.ts).
+  // The running backend accepts steering messages (lib/runner-steer.ts).
   midTurn?: boolean;
   question: boolean;
   shell: boolean;
@@ -193,9 +193,9 @@ export function replyMode(input: ReplyModeInput): ReplyModeView {
   if (input.live && input.midTurn) {
     return {
       mode: "steer",
-      chip: "After the next tool call",
+      chip: "Send during this turn",
       tone: "neutral",
-      primary: { action: "steer", label: "Send", tip: "The agent reads it as its next tool call returns, without stopping the turn (Enter)" },
+      primary: { action: "steer", label: "Send", tip: "Send to the running turn (Enter)" },
       menu: [{ action: "queue", label: "Queue · after this turn" }, { action: "sendNow", label: "Send now (stops the turn)" }, ...(input.canSchedule ? [LATER] : [])],
     };
   }

@@ -27,7 +27,7 @@ vi.mock("@/lib/automations", () => ({
 }));
 
 vi.mock("@/lib/agent-store", () => ({ listAgents: vi.fn(() => [{ id: "builder" }, { id: "copywriter" }]) }));
-vi.mock("@/lib/card-repoint", () => ({ repointCard: vi.fn(() => Promise.resolve()) }));
+vi.mock("@/lib/card-repoint", { spy: true });
 vi.mock("@/lib/folders", () => ({ resolveFolder: vi.fn((raw: string) => `/resolved${raw}`) }));
 vi.mock("@/lib/tag-store", () => ({ rememberTags: vi.fn() }));
 vi.mock("@/lib/skill-set-actions", () => ({
@@ -140,7 +140,10 @@ describe("card.update", () => {
     expect(runner.setPermissionMode).toHaveBeenCalledWith("c1", "auto");
     await expect(update({ permissionMode: "yolo" })).rejects.toThrow("Unknown permission mode.");
     addCard({ backend: "codex", sessionId: "s", permissionMode: "default" });
-    await expect(update({ permissionMode: "auto" })).rejects.toThrow("Codex keeps its sandbox mode");
+    await update({ permissionMode: "acceptEdits" });
+    expect(runner.setPermissionMode).toHaveBeenLastCalledWith("c1", "acceptEdits");
+    vi.mocked(runner.isBusy).mockReturnValue(true);
+    await expect(update({ permissionMode: "auto" })).rejects.toThrow("Stop the Codex turn");
     await update({ permissionMode: "default" });
     addCard({ backend: "puku" });
     await expect(update({ permissionMode: "bypassPermissions" })).rejects.toThrow("This thread can't skip permission prompts.");
@@ -168,8 +171,15 @@ describe("card.update", () => {
     addCard({ error: "gone" });
     await update({ cwd: "/moved" });
     expect(db.cards.get("c1")).toMatchObject({ cwd: "/resolved/moved", error: undefined });
+    expect(runner.endSession).toHaveBeenCalledExactlyOnceWith("c1");
+    addCard({ cwd: "/resolved/moved", error: "gone" });
+    await update({ cwd: "/moved" });
+    expect(db.cards.get("c1")!.error).toBeUndefined();
+    expect(runner.endSession).toHaveBeenCalledTimes(1);
     vi.mocked(runner.isBusy).mockReturnValue(true);
     await expect(update({ cwd: "/x" })).rejects.toThrow("Stop the thread before moving its folder.");
+    await expect(update({ cwd: "/moved" })).rejects.toThrow("Stop the thread before moving its folder.");
+    expect(runner.endSession).toHaveBeenCalledTimes(1);
   });
 
   it("reorders before a sibling or to the end, and refuses anything else", async () => {

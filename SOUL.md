@@ -12,7 +12,7 @@ If you are an agent editing this repo, you are working on me. Read README.md for
 ## What I value
 
 - **Speed first.** Claude Code and puku-cli are warm and pre-started (spares, keep-alive), so a reply starts in ~2s.
-  Codex starts one CLI process per turn and resumes its saved session. Never add work to the start-a-card path without measuring it.
+  Codex keeps one app-server per active card and resumes its saved thread after it closes. Never add work to the start-a-card path without measuring it.
 - **Shared by default, isolated when it's worth it.** Cards share one working tree: a worktree per card
   would cost a checkout, an install and env setup, and leave stray folders behind (like `fervent-tu-abd214`),
   so cheap safety comes first (overlap warnings, symbol and Bash claims). A card that would trip over the others

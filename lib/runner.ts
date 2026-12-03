@@ -1,3 +1,4 @@
+import { interruptCodex } from "./runner-interrupt";
 import { cancelTurn } from "./cli-adapter";
 import fs from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -187,9 +188,8 @@ export function sendUserMessage(cardId: string, text: string, { cli = text } = {
   queueMessages(cardId, skills.map((skill) => `/${skill}`));
 }
 
-// A message for a thread that's mid-turn goes into a Claude Code or puku CLI at once, which takes it in after
-// its next tool call (lib/runner-steer.ts). A /command, or one for Codex or Goose, waits on the card as "after
-// this turn" (the reply box's queue shows it, and you can pull it back) instead. The copilot has no such queue.
+// Plain messages steer a running turn when the CLI is ready to take them. Other messages wait in the card’s
+// after-turn queue, where the user can pull them back. The copilot has no such queue.
 function holdForTurn(card: Card, text: string) {
   if (!isBusy(card.id) || card.role === "copilot") return false;
   const session = sessions.get(card.id);
@@ -298,11 +298,7 @@ export async function stop(cardId: string) {
   while (session.pending.length) settle(cardId, false);
   if (!session.busy) return;
   session.stopping = true;
-  if (session.spec.backend === "codex") {
-    session.abort.abort();
-    await session.done;
-    return;
-  }
+  if (session.spec.backend === "codex") return (session.interrupting ??= interruptCodex(session, STOP_GRACE_MS * 4));
   // A CLI that can end a turn on its own (Antigravity over ACP, GitHub Copilot through its SDK) stops it and keeps the thread; one that
   // doesn't end the turn in time is ended like any other.
   if (cancelTurn(session)) {

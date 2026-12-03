@@ -9,6 +9,16 @@ export function isLive(card: Card) {
   return card.column === "running" || Boolean(card.pending);
 }
 
+// The reply box offers Send during a turn on backends that can take a steering message.
+export function supportsMidTurn(backend: Card["backend"]) {
+  return backend === "claude" || backend === "puku" || backend === "codex";
+}
+
+// Codex starts a sandbox for each turn, so the board can change its mode between turns.
+export function codexTurnRunning(card: Card) {
+  return card.backend === "codex" && isLive(card);
+}
+
 // The display helpers with no app types behind them are @weft/client's, so the phone words things the same.
 export { clip, shortToolName, timeAgo };
 

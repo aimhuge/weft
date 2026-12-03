@@ -17,7 +17,8 @@ import { isLostSessionError, resumeLostSession } from "./lost-session";
 import { hitRateLimit } from "./rate-limit";
 import { askUser } from "./runner-ask";
 import { settle } from "./runner-pending";
-import { close, hooks, Inbox, queued, safeUpdate, scheduleIdle, sessions, spares, specFor, type Session, type Spec } from "./runner-state";
+import { archiveAfter, close, hooks, Inbox, queued, safeUpdate, scheduleIdle, sessions, spares, specFor, type Session, type Spec } from "./runner-state";
+import { restoreDoneOverride } from "./done-override";
 import { TURN_CODE, handle } from "./runner-turn";
 import { defaultPermissionMode } from "./settings";
 import { pukuContext } from "./puku-context";
@@ -120,8 +121,7 @@ export function warmUp(cardId: string) {
 
 // Keeps a spare CLI open in a project folder for the next new card there.
 export function ensureSpare(cwd: string, backend: Backend = "claude") {
-  // Codex and Goose start a fresh process for every turn, so there is no spare process to keep warm. Antigravity's
-  // guards are tied to its card (lib/guards/antigravity.ts), so it warms up per card (warmUp) instead.
+  // Codex and Antigravity bind their guards to a card. Only the SDK backends use anonymous spares.
   if (backend === "codex" || backend === "goose" || backend === "github-copilot" || backend === "antigravity") return;
   const key = spareKey(backend, cwd);
   const existing = spares.get(key);
@@ -319,8 +319,13 @@ function wrapUp(session: Session) {
   const live = latest.column === "running" || Boolean(latest.pending);
   // The CLI ended mid-turn, so whatever was queued after that turn doesn't run.
   if (live) queued.delete(cardId);
+  if (live && session.stopping) {
+    archiveAfter.delete(cardId);
+    restoreDoneOverride(cardId);
+  }
   updateCard(cardId, {
     warm: false,
     ...(live ? { column: "review" as const, pending: null, lastLine: "Stopped" } : {}),
+    ...(live && session.stopping ? { wrappingUp: false } : {}),
   });
 }

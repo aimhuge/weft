@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 import { codexGuardArgs } from "./codex";
 import { GUARD_TOKEN_ENV, GUARD_URL_ENV } from "./turn";
 
-// The `codex exec` args that put a turn's tool calls through Weft's guards: hooks on, the hook trusted, one
+// The app-server args that put a turn's tool calls through Weft's guards: hooks on, one
 // hook config per event, and the turn's tokens kept out of the model's shell.
 
 describe("codexGuardArgs", () => {
   const args = codexGuardArgs();
 
-  it("turns hooks on and trusts the one Weft wrote", () => {
+  it("turns hooks on and limits trust to the hooks selected at thread startup", () => {
     expect(args).toContain("--enable");
     expect(args[args.indexOf("--enable") + 1]).toBe("hooks");
-    expect(args).toContain("--dangerously-bypass-hook-trust");
+    expect(args).not.toContain("--dangerously-bypass-hook-trust");
   });
 
   it("gives Codex a hook for every event Weft guards", () => {

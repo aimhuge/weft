@@ -1,8 +1,7 @@
 # Threads and sessions
 
 The runner is the heart of Weft. Each active card has a persistent CLI conversation. Claude Code and
-puku-cli keep a process open through the Agent SDK's streaming `Inbox`; Codex starts one `codex exec`
-process per turn and resumes its saved session id. The runner is split into small modules:
+puku-cli keep a process open through the Agent SDK's streaming `Inbox`. Codex keeps an app-server open for the card and saves its thread ID. The runner is split into small modules:
 
 - `lib/runner.ts`: the public API the board and routes call (send, queue, ↑ edit, stop, retry, login, permission mode)
 - `lib/runner-state.ts`: the `Session` and `Inbox` types, the shared maps on `globalThis`, the idle timer, and `hooks`
@@ -28,39 +27,27 @@ between turns and each user message is a new `SDKUserMessage` on the same iterat
 
 ### Codex CLI sessions
 
-Codex is driven separately by `lib/codex-runner.ts`. A turn starts with `codex exec --json`; Weft reads
-JSONL events for assistant text, command output, file changes and completion, and saves the `thread_id`
-on the card. Later turns use `codex exec resume --json --skip-git-repo-check <thread_id> -`, so the conversation survives the
-short-lived CLI process, including in folders outside Git. Continue includes the card's recent conversation so Codex
-can identify the unfinished work. If Codex reports the saved thread is missing before work starts, Weft starts a
-fresh Codex session once with that same conversation and request. The initial command receives the card folder,
-sandbox mode, model and reasoning effort. The Codex group in the model picker uses the shared catalog in `lib/new-thread.ts`.
-Picking an explicit model passes its id to `--model` on both fresh and resumed turns.
-The configured-model row leaves model selection to Codex. The card's permission mode and reasoning effort
-are fixed when the session starts. Weft sends the mode's approval settings again when resuming, including
-automatic review for Auto and the explicit bypass flag for YOLO.
-Local Auto and Accept edits turns enable outbound network access inside Codex's workspace-write sandbox,
-including after resume. Codex still protects Git metadata in that sandbox. An operation that needs to write
-`.git` can run from Terminal or a local Codex card explicitly started in YOLO. Weft's tool guards apply in every mode.
+The first message launches one `codex app-server --listen stdio://` for the card. Weft initializes the
+connection, starts or resumes a thread, and saves its ID. Later messages use `turn/start` on that connection.
+A plain message during an active turn uses `turn/steer` with the expected turn ID. Stop sends
+`turn/interrupt` and waits for completion. If startup or interruption stalls, Weft closes the process.
+Idle eviction, a folder move or a backend switch also closes it. The next Codex connection resumes by ID.
+A missing saved session is recovered once from recent card history, before the new turn starts.
 
-Codex runs behind Weft's per-tool guards through its own hooks. Its own sandbox and rules also apply.
-Weft's MCP tools (browser, board, secrets, webhooks,
-board_view) reach Codex over HTTP: each turn `driveCodex` opens a bridge (`lib/mcp-bridge.ts`), a random token held
-in the registry and passed in the process's `WEFT_MCP_TOKEN` env var (never on the command line), and starts
-Codex with `--config mcp_servers.<name>.url=http://127.0.0.1:$PORT/api/mcp/<name>`,
-`bearer_token_env_var` and `default_tools_approval_mode="approve"` (`codex exec` has nobody to ask; tools
-that need the user, like a vault fill, ask through Weft). `app/api/mcp/[server]` answers each request
-statelessly with a fresh server from the same `weftMcpServers()` factory Claude and puku take in-process, and a
-Codex `mcp_tool_call` item shows in the thread as `mcp__server__tool`. Codex reads `AGENTS.md` but not
-`CLAUDE.md`, and neither it nor puku reads `.claude/skills` (puku: `.puku-cli/skills`, Codex: `.agents/skills`), so a new
-session's first prompt carries the folder's `CLAUDE.md` (`codexProjectInstructions`) and an index of its
-skills, and a message that is just `/name args` is sent as that skill's instructions (`skillInvocation`).
-`/weft:<skill>` text is expanded the same way from the local skill file for that turn. The shared turn
-handler records assistant messages, command output, `BOARD STATUS`, changed files and turn completion. Each turn
-gets the desktop or worker pane instructions. New sessions in Accept edits or Auto get the show folder as a
-writable directory. A successful pane open or reload counts as showing the turn. The update page uses the final
-assistant reply when a turn leaves the pane untouched. Weft settles the result after the CLI drains, with a
-five-second grace period before ending a lingering process or closing its output pipes.
+Each turn gets the card's selected sandbox, approval policy, model and effort. Auto review uses Codex's
+reviewer. Workspace-write turns on the desktop enable network access and include the pane folder and explicitly
+added project folders. Read-only turns retain their network restriction. Project instructions and the skills
+index go in the first prompt. Continue carries recent conversation history, and each turn gets the pane instructions.
+
+The runner verifies Weft's pre- and post-tool hooks on the loaded thread before submitting work.
+The MCP bridge serves the same per-card tools as the other runners. Guard and bridge credentials travel
+in the guarded process environment, are hidden from its shell, and answer requests only while a turn is active.
+Closing the connection removes the registrations.
+
+`lib/codex-app-turn.ts` buffers notifications racing the start acknowledgement. It delivers them in order
+to `lib/codex-app-events.ts`, which checks both thread and turn IDs and files replies, commands, MCP outcomes,
+usage and changed files. The terminal notification settles the turn and releases queued messages. A successful
+pane open or reload counts as showing the turn, and the final reply supplies the fallback update.
 
 ### The CLI process and its children
 
@@ -380,8 +367,8 @@ what stops the thread, so it goes first and becomes the Alt+Enter default. Puku 
 ones with no known reset, get "In 1 hour" first; "Tomorrow morning" (9am) and a date-time picker are always there. The copilot
 can't schedule. The card shows the next time as a clock badge in its footer.
 
-A message that reaches a busy Codex or Goose thread, or a `/command` for any thread, is held the same way
-instead of refused ("This thread is already running"; plain text for Claude Code and puku goes in mid-turn, below):
+A message that reaches a busy Goose thread, or a `/command` for any thread, is held the same way
+instead of refused ("This thread is already running"; plain text for Claude Code, puku and an active Codex turn goes in mid-turn, below):
 `sendUserMessage()` calls `holdForTurn()` (`lib/runner.ts`), which adds it to
 `card.scheduled` with `afterTurn: true` (the page links' Tell me what to change, a failed commit's
 note, the scheduler). `finishResult()` (`lib/runner-turn.ts`) calls `sendHeld()` through `hooks` once
@@ -414,9 +401,8 @@ The Claude Code CLI folds a message you send during a turn into that turn: it wa
 and goes to the model as the next tool call returns, so you can steer a long turn without stopping it. Weft does
 the same for Claude Code and puku threads. `holdForTurn()` hands plain text for a busy session to `steer()`
 (`lib/runner-steer.ts`), which pushes it into the session's live `Inbox` with a uuid of its own (kept in
-`session.steered`) and puts it in the thread at once, marked `midTurn` ("Sent mid-turn · read after the next tool
-call"). It gets no prompt id, so ↑ sends an edit of it as a copy: there's no turn of its own to rewind. The reply
-box's primary while such a turn runs is **Send** with the chip "After the next tool call" (`lib/reply-mode.ts`
+`session.steered`) and puts it in the thread at once, marked `midTurn`. It gets no prompt id, so ↑ sends an edit of it as a copy: there's no turn of its own to rewind. The reply
+box's primary while such a turn runs is **Send** with the chip "Send during this turn" (`lib/reply-mode.ts`
 mode `steer`); **Queue · after this turn** and **Send now** are in its ▾.
 
 A turn can end without another tool call to fold the message in after. The CLI then runs it as a turn of its
@@ -429,8 +415,7 @@ by `handleAssistant()` as its first reply arrives, as a background task's is. `q
 result is no help here: it read 0 with a steered message waiting.
 
 A Stop doesn't drop a steered message the CLI still holds: the interrupt leaves its queue alone, so the message
-runs as the next turn. Codex and Goose run one CLI process per turn, and the copilot has no queue, so they keep
-the hold above.
+runs as the next turn. For Codex, the app-server acknowledges each steer. If the target turn has already ended, Weft holds the message for the next turn. A disconnect with unknown delivery is reported on the card.
 
 ### Archiving after Done
 

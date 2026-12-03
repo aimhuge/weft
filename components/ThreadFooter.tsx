@@ -8,6 +8,7 @@ import type { TrackSend } from "@/lib/use-pending-sends";
 import { useContext, type ReactNode } from "react";
 import { ReplyElsewhereContext, ReplyLookContext } from "@/lib/reply-elsewhere";
 import type { PlanResets } from "@/lib/schedule";
+import { supportsMidTurn } from "@/lib/format";
 import { turnCutOff } from "@/lib/reply-mode";
 import { modelOn } from "@/lib/new-thread";
 import type { GrantScope } from "@/lib/cloud-commands";
@@ -153,7 +154,7 @@ export function ThreadReply({ card, show, live, placeholder, question, schedulin
     <>
     {bar}
     <ReplyBox key={card.id} question={question} cardId={card.id} cwd={card.cwd} live={live} placeholder={placeholder} suggestion={card.suggestion} look={look}
-      midTurn={!pilot && (card.backend === "claude" || card.backend === "puku")}
+      midTurn={!pilot && supportsMidTurn(card.backend)}
       sendLater={scheduling && { backend: card.backend, resets: scheduling.resets, scheduled: card.scheduled ?? [] }}
       status={status}
       modelPicker={modelPicker}

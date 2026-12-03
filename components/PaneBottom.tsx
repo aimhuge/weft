@@ -1,7 +1,7 @@
 "use client";
 
 import type { GrantScope } from "@/lib/cloud-commands";
-import { isLive } from "@/lib/format";
+import { isLive, supportsMidTurn } from "@/lib/format";
 import { modelOn } from "@/lib/new-thread";
 import { paneLiveLine } from "@/lib/pane-live-line";
 import { toggleThread } from "@/lib/pane-rail-open";
@@ -76,7 +76,7 @@ export default function PaneBottom({ card, items, thread = false, onSend, onAnsw
         cardId={card.id}
         cwd={card.cwd}
         live={live}
-        midTurn={card.backend === "claude" || card.backend === "puku"}
+        midTurn={supportsMidTurn(card.backend)}
         placeholder="Reply…"
         suggestion={card.suggestion}
         question={questionFor(card, onAnswer, transport)}

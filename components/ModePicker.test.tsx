@@ -50,10 +50,10 @@ describe("ModePicker", () => {
     expect(screen.getByRole("menuitemradio", { name: /Full access/ })).toBeInTheDocument();
   });
 
-  it("can't open while a Codex session holds its sandbox mode", () => {
+  it("can't open during a Codex turn", () => {
     render(<ModePicker backend="codex" value="default" disabled onChange={() => {}} />);
     const button = screen.getByRole("button", { name: "Permissions: Read only" });
     expect(button).toBeDisabled();
-    expect(button).toHaveAttribute("title", expect.stringMatching(/keeps its sandbox mode/));
+    expect(button).toHaveAttribute("title", expect.stringMatching(/Stop the Codex turn/));
   });
 });

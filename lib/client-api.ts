@@ -241,7 +241,7 @@ export const api = {
   setReadScope: (id: string, path: string) => call<{ card: Card }>("PATCH", `/api/cards/${id}`, { readScope: path }),
   remove: (id: string) => call("DELETE", `/api/cards/${id}`),
   send: (id: string, text: string) => call<{ card: Card }>("POST", `/api/cards/${id}/messages`, { text }),
-  // A stopped or failed card's Restart: its last message again, in a fresh CLI.
+  // A stopped or failed card's Restart: its last message again.
   restart: (id: string) => call<{ card: Card }>("POST", `/api/cards/${id}/messages`, { restart: true }),
   // Replaces your last message and the turn it started, stopping that turn if it's running.
   editLast: (id: string, text: string) => call<{ card: Card }>("POST", `/api/cards/${id}/messages`, { text, edit: true }),

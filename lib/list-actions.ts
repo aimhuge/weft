@@ -22,7 +22,7 @@ export function statusActions(card: Card, column: Column): StatusItem[] {
   if (live) items.push({ id: "stop", label: "Stop", hint: "End the turn now", danger: true });
   if (column === "backlog" && !live) items.push({ id: "run", label: "Run now", hint: "Start its first message" });
   if (canContinue(card)) items.push({ id: "continue", label: "Continue", hint: "Send “continue” to its session" });
-  if (canRestart(card)) items.push({ id: "restart", label: "Restart", hint: "Its last message, in a fresh CLI" });
+  if (canRestart(card)) items.push({ id: "restart", label: "Restart", hint: "Run its last message again" });
   if (!live) {
     if (column !== "backlog") items.push({ id: "move:backlog", label: "Move to Backlog" });
     if (column !== "review") items.push({ id: "move:review", label: "Move to Review" });
