@@ -34,6 +34,13 @@ function renderPanel(over: Parameters<typeof makeCard>[0] = {}, props: { editorO
 afterEach(cleanup);
 
 describe("ThreadPanel", () => {
+  it.each(["running", "review"] as const)("opens the permission menu on a %s Codex conversation", async (column) => {
+    const { onMode } = renderPanel({ backend: "codex", sessionId: "saved", permissionMode: "auto", column });
+    await userEvent.click(screen.getByRole("button", { name: "Permissions: Auto review" }));
+    await userEvent.click(within(screen.getByRole("menu", { name: "Permissions" })).getByRole("menuitemradio", { name: /Read only/ }));
+    expect(onMode).toHaveBeenCalledWith("default");
+  });
+
   it("gives a board card its folder, tags, star, archive and delete", () => {
     renderPanel();
     // The fixture's folder is /Users/me/dev/app; folderName() shows "app" in the breadcrumb.

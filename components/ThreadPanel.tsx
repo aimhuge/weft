@@ -264,7 +264,7 @@ function HeaderMeta({ card, pilot, desktop, own, skills, onMode, onTags, signsSk
     <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-muted">
       {own ? <BackendPicker card={card} /> : <BackendBadge backend={card.backend} card={card} />}
       {onMode && (
-        <CrashGuard inline what="mode picker"><ModePicker small backend={card.backend} value={card.permissionMode} onChange={onMode} yolo={(desktop || signsSkip) && card.backend !== "puku" && !pilot} disabled={codexTurnRunning(card)} /></CrashGuard>
+        <CrashGuard inline what="mode picker"><ModePicker small backend={card.backend} value={card.permissionMode} onChange={onMode} yolo={(desktop || signsSkip) && card.backend !== "puku" && !pilot} turnMayBeRunning={codexTurnRunning(card)} /></CrashGuard>
       )}
       {skills && !pilot && <CrashGuard inline what="skills"><SkillsChip card={card} /></CrashGuard>}
       <span className="min-w-[3rem] truncate" title={card.cwd}>{pilot ? "✨ whole board" : folderName(card.cwd)}</span>

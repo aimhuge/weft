@@ -139,9 +139,10 @@ describe("a worker card's mode picker", () => {
     expect(onMode).toHaveBeenCalledWith("acceptEdits");
   });
 
-  it("keeps the Codex picker closed from the start of a turn", () => {
+  it("opens the Codex picker from the start of a worker turn", async () => {
     renderWorkerPanel({ ...card, backend: "codex", column: "running" });
-    expect(screen.getByRole("button", { name: /^Permissions:/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /^Permissions:/ }));
+    expect(screen.getByRole("menu", { name: "Permissions" })).toBeVisible();
   });
 
   it("offers YOLO where the board signs the change with Touch ID", async () => {
