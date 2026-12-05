@@ -8,6 +8,13 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+## [0.9.7] - 2026-12-05
+
+### Added
+
+- Team invitations include a checkbox for every shared project vault. Teammates can accept the selected vaults on their Mac once they have project access and a holder delivers the keys.
+- Confirm a new Mac by email in Settings → Devices to receive your own shared vaults. Project intake pulls the team’s encrypted values before suggesting provider setup.
+
 ## [0.9.6] - 2026-12-05
 
 ### Fixed
