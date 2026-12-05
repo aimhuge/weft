@@ -24,6 +24,7 @@ const RESERVED: ReadonlySet<string> = new Set<string>([
   "faq",
   "home",
   "invite",
+  "confirm-mac",
   "login",
   "pair",
   "privacy",
