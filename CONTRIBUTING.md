@@ -22,7 +22,7 @@ Weft is [FSL-1.1-ALv2 with Weft Additional Terms](LICENSE). In short:
 
 - Issues labeled [`good first issue`](https://github.com/aimhuge/weft/labels/good%20first%20issue)
   or [`help wanted`](https://github.com/aimhuge/weft/labels/help%20wanted).
-- The **Known gaps** in [README.md](README.md#known-gaps) and [SOUL.md](SOUL.md).
+- The **Known gaps** in [README.md](GUIDE.md#known-gaps) and [SOUL.md](SOUL.md).
 - Tests for `components/` and `electron/`, which are mostly untested.
 - Use Weft on Weft: open this folder as a project and let a card do the work. It's how most of Weft
   gets built.
