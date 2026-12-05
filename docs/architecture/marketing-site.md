@@ -15,17 +15,25 @@ The home's content is split four ways, and the split is the rule worth keeping:
 - **`lib/home-story.ts`** holds what the story sections say — `HERO`, `DEMO`, `WHY`, `BOARD`, `LEVELS`, `xpRules()`,
   `GAME`, `OPEN` — read by `lib/home-story.test.ts`, which also refuses the word "loom" in page copy.
 - **`lib/home-release.ts`** reads the latest release's `update.json` for the download button, falling back to GitHub's releases API when that download path is down.
-- **`components/home/*`** draws it, as server components with no client JS.
+- **`components/home/*`** renders the page. `WorkspaceDemo.tsx` is the interactive client component in the hero.
 
 ```
-lib/home-story.ts ─▶ hero + CardDemo / Why / MiniBoard / Game / OpenSource      (demo.css, story.css)
+lib/home-story.ts ─▶ CardDemo / Why / MiniBoard / OpenSource      (demo.css, story.css)
 lib/home.ts ───────▶ HomeNav / Downloads / Tour / Plans + CloudWorkers / FaqTeaser / closing Downloads / HomeFooter
 home-release.ts ───▶ the release the download buttons name                         (home.css)
 ```
 
+## The interactive homepage
+
+`WorkspaceDemo.tsx` opens on a draft editor and offers research and build examples. The card keeps its edits,
+comparison, and checklist in component state while visitors switch examples. The research pane displays local
+Hubble and Webb photographs with links to the original sources. The preview works without a model account.
+The board follows the example, with checkout, vault approval and a coding walkthrough farther down. The tour then leads into the source, plans and FAQ.
+The FAQ links Windows installers for both architectures and invites contributors to the Linux desktop effort.
+
 ## The AI desktop (2026-11-21)
 
-The page now leads with Weft as a whole desktop for your AI, not only a board of coding threads:
+The previous version led with Weft as a whole desktop for your AI, not only a board of coding threads:
 
 - **`DesktopScene.tsx`** (the hero): Weft's window drawn in CSS. It has the rail, a board of four cards, the open thread
   building Stripe checkout and the pane showing it, with a Touch ID ask and an iPhone floating over the pane. One 14 s
@@ -37,7 +45,7 @@ The page now leads with Weft as a whole desktop for your AI, not only a board of
 - **`Anywhere.tsx`**: Mac and Windows, iPhone, weft.zip and Weft Workers.
 - `TAGLINE` is now "The ultimate AI desktop", so the title and the share card say it too.
 
-Order: hero → Apps → the open card → MiniBoard → Why → Anywhere → Game → OpenSource → Tour → Plans → FAQ → closing.
+Previous order: hero → Apps → the open card → MiniBoard → Why → Anywhere → Game → OpenSource → Tour → Plans → FAQ → closing.
 
 ## Why it is shaped this way
 
@@ -71,9 +79,8 @@ routes can reach the home page (docs/bug-fixes/051).
 
 ## Key files
 
-- `components/home/Home.tsx`: the page, in order — nav, the hero (`HERO`, `<Downloads />`, `<CardDemo />`), `<Why />`,
-  `<MiniBoard />`, `<Game />`, `<OpenSource />`, `<Tour />` (the narrated welcome tour), **`<Plans />`**, `<FaqTeaser />`,
-  the downloads once more, footer.
+- `components/home/Home.tsx`: nav, hero with downloads and WorkspaceDemo, MiniBoard, vault and optional coding
+  walkthrough, Apps, Why, Anywhere, Tour, OpenSource, Plans, FAQ and closing downloads.
 - `components/home/Plans.tsx` + `components/home/Plans.test.tsx`: the pricing section (below).
 - `components/home/Tour.tsx`: `public/brand/weft-tour.mp4` (the welcome tour, ending on Download for Mac instead of the shortcuts: docs/architecture/welcome-tour.md#rendering-scriptsrender-welcome-loopmjs) with `preload="none"` and its 3 s title card as the poster
   (`public/brand/weft-tour-poster.webp`); retake the poster when `pnpm welcome:render` changes the opening.
@@ -96,10 +103,7 @@ catalog**, not typed:
 
 - `priceFor(id)` calls `catalog.priceCents(id, "monthly")` and formats cents as dollars. Free renders as the word
   **"Free"**, not `$0`. The cadence follows `plan.perSeat`: `"/month"` for Pro, `"per seat / month"` for Team.
-- `cardFor(id, features, featured)` reads the name and blurb from `catalog.get(id)`.
-- `pukuAllowanceLabel()` renders `PRO_PUKU_TOKENS` in millions ("300M Puku tokens a month"), because
-  "300,000,000" is not a number anyone reads.
-- Free's Puku bullet quotes the free tier cap through `freeTierCapLabel()` ("1M tokens a day", `FREE_TIER`).
+- The cards show plan-specific descriptions and the catalog’s shared mini-app storage limits.
 - The four coming-soon plans (Startups, Open source, Education, Regional pricing) were a dashed row under the cards
   (`AccessPlans.tsx`) until 2026-11-12. They came off the page because none can be bought yet; their numbers are still in
   the catalog ([billing.md](billing.md#startups-open-source-education-and-regional-pricing)).

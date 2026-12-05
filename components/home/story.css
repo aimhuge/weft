@@ -24,16 +24,27 @@
 }
 
 .wz-heroInner {
-  padding-top: 124px;
-  padding-bottom: 44px;
+  padding-top: 94px;
+  padding-bottom: 28px;
 }
 
 .wz-top .wz-h1 {
-  font-size: clamp(44px, 6.2vw, 84px);
+  font-size: clamp(42px, 5.5vw, 74px);
 }
 
 .wz-top .wz-lede {
   max-width: 36em;
+}
+
+.wz-buildWalkthrough {
+  margin-top: 18px;
+  border-top: 1px solid rgb(236 229 216 / 0.15);
+}
+.wz-buildWalkthrough summary {
+  width: fit-content;
+  padding: 14px 0;
+  cursor: pointer;
+  color: var(--thread-2);
 }
 
 /* ─── Section heads: the h2 with one plain sentence under it. ─── */

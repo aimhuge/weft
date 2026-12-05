@@ -9,21 +9,17 @@ import CardDemo from "./CardDemo";
 import DesktopScene from "./DesktopScene";
 import Downloads from "./Downloads";
 import FaqTeaser from "./FaqTeaser";
-import Game from "./Game";
 import { HomeFooter, HomeNav } from "./HomeChrome";
 import MiniBoard from "./MiniBoard";
 import OpenSource from "./OpenSource";
 import Plans from "./Plans";
 import Tour from "./Tour";
 import Why from "./Why";
+import WorkspaceDemo from "./WorkspaceDemo";
 import "./home.css";
 import "./story.css";
 
-// The weft.zip home page (lib/home.ts, lib/home-desktop.ts and lib/home-story.ts hold what it says and links to). It
-// leads with Weft as the ultimate AI desktop, drawn whole (DesktopScene), then what's on it (Apps), what one card does
-// every turn (CardDemo), a dozen at once (MiniBoard), why this board (Why), where it runs (Anywhere), the game and
-// public profiles (Game), the source (OpenSource), the narrated tour, the plans, a short FAQ and the downloads once
-// more. Everything on it is drawn in CSS, so no screenshot goes stale. A server component with no client JS.
+// The homepage loads as a server component. Only the hands-on example needs client state.
 export default async function Home() {
   const release = await latestRelease();
   const download = downloadLink(release, "plans");
@@ -41,36 +37,38 @@ export default async function Home() {
           </h1>
           <p className="wz-lede wz-rise wz-d1">{DESKTOP_HERO.lede}</p>
           <Downloads links={platformLinks(release, testflight, "hero")} />
-          <p className="wz-note wz-rise wz-d2">{release ? HERO.note : download.note}</p>
+          <p className="wz-note wz-rise wz-d2">{HERO.note}</p>
         </div>
         <div className="wz-wrap wz-rise wz-d3">
-          <DesktopScene />
+          <WorkspaceDemo />
         </div>
       </header>
 
-      <Apps />
+      <MiniBoard />
 
       <section className="wz-wrap wz-turns" aria-labelledby="wz-turnsTitle">
         <div className="wz-secHead">
           <h2 id="wz-turnsTitle" className="wz-h2">
-            {HERO.title} <em>{HERO.titleEm}</em>
+            How a card uses <em>your tools.</em>
           </h2>
-          <p className="wz-secLede">{HERO.lede}</p>
+          <p className="wz-secLede">To test a checkout, the agent requests a key by name. You approve the fill, Weft supplies the value, and the agent can try the payment on a simulator.</p>
         </div>
-        <CardDemo />
+        <DesktopScene />
+        <details className="wz-buildWalkthrough">
+          <summary>See how a coding card goes from plan to review</summary>
+          <CardDemo />
+        </details>
       </section>
 
-      <MiniBoard />
+      <Apps />
 
       <Why />
 
       <Anywhere />
 
-      <Game />
+      <Tour />
 
       <OpenSource />
-
-      <Tour />
 
       <Plans download={{ label: download.label, href: download.href }} />
 

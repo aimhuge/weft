@@ -12,9 +12,9 @@ export const HERO = {
   title: "Every card builds it,",
   titleEm: "then shows you.",
   lede:
-    "Each card is a Claude Code, Codex or Puku thread working in your repo. Open one and the pane beside it shows what " +
+    "Each card is a Claude Code or Codex thread working in your repo. Open one and the pane beside it shows what " +
     "it's making, every turn: the running app, a plan, a diff, a review to walk through. No terminal to scroll.",
-  note: "Free, with its source on GitHub. Bring the Claude Code, Codex or Puku login you already have.",
+  note: "Use your Claude account with Claude Code or your ChatGPT account with Codex.",
 };
 
 // The hero's open card: one prompt, then three turns. Each turn is what the thread says and what the pane shows for it.
@@ -71,17 +71,17 @@ export const WHY: WhyRow[] = [
 export const BOARD = {
   // Each column, the state a card in it shows, and the cards that sit still in it.
   columns: [
-    { name: "Backlog", state: "Queued", cards: ["Dark mode", "Invite emails"] },
-    { name: "Running", state: "Building", cards: ["Stripe webhook"] },
-    { name: "Review", state: "Tour ready", cards: ["Onboarding flow"] },
-    { name: "Done", state: "Shipped", cards: ["Fix login redirect", "Search"] },
+    { name: "Backlog", state: "Queued", cards: ["Interview guide", "Launch checklist"] },
+    { name: "Running", state: "In progress", cards: ["Compare sources"] },
+    { name: "Review", state: "Ready to try", cards: ["Shot list"] },
+    { name: "Done", state: "Shipped", cards: ["Source notes", "First outline"] },
   ],
   // The card that travels across them, wearing each column's state in turn.
-  traveler: "Pricing page",
+  traveler: "Launch post",
   points: [
-    { title: "Cards move themselves", body: "Running while a thread works, Review when there's something to see, Done when it's committed, pushed and deployed." },
+    { title: "Cards move themselves", body: "See which threads are working, which need your input, and which have something ready to review." },
     { title: "A copilot runs the board", body: "It plans the backlog into cards that won't collide, starts the next one, and turns quality findings into cards." },
-    { title: "Your stack on the rail", body: "GitHub, Vercel, Supabase and Cloudflare a click away: issues become cards, migrations and deploys land from the board." },
+    { title: "Hand off a card", body: "A teammate can review your preview and request a handoff. Accept it to pass along the branch, the conversation, and a brief on what’s left." },
     { title: "Follow it from anywhere", body: "The same board on weft.zip and on your iPhone, for you and your team." },
   ],
 };

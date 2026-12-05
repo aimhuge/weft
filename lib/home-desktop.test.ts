@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ANYWHERE, APPS, CLOSING, DESKTOP_HERO, SCENE } from "./home-desktop";
-
-// lib/home-desktop.ts: the weft.zip home page as the ultimate AI desktop.
+import { TAGLINE } from "./home";
 
 describe("the desktop home page's words", () => {
-  it("leads with the ultimate AI desktop and names the three CLIs", () => {
-    expect(`${DESKTOP_HERO.title} ${DESKTOP_HERO.titleEm}`).toBe("The ultimate AI desktop.");
-    for (const cli of ["Claude Code", "Codex", "Puku"]) expect(DESKTOP_HERO.lede).toContain(cli);
+  it("uses the same headline on the page and in shared links", () => {
+    expect(`${DESKTOP_HERO.title} ${DESKTOP_HERO.titleEm}`).toBe(`${TAGLINE}.`);
   });
 
   it("puts a dozen distinct apps on the desktop, each with an icon and one line", () => {

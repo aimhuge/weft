@@ -1,4 +1,4 @@
-import { catalog, freeTierCapLabel, PRO_PUKU_TOKENS, TEAM_SEAT_CENTS, type BlastcpTier, type PlanId } from "@/lib/billing/plans";
+import { appShareLabel, catalog, type BlastcpTier, type PlanId } from "@/lib/billing/plans";
 import { planLink } from "@/lib/billing/plan-link";
 import CloudWorkers from "./CloudWorkers";
 import SendsHome from "./SendsHome";
@@ -28,12 +28,6 @@ interface PlanCard {
   cta: PlanCta | null;
 }
 
-// "300,000,000" is not a price anyone reads. The allowance in millions, which is how the billing page and
-// the docs talk about it.
-function pukuAllowanceLabel(): string {
-  return `${(PRO_PUKU_TOKENS / 1_000_000).toLocaleString("en-US")}M Puku tokens a month`;
-}
-
 // Who on a plan gets its BlastCP tier, as blastcpBundle (lib/billing/blastcp-bundle.ts) decides it.
 const BLASTCP_WHO: Partial<Record<PlanId, string>> = { pro: " for the owner", team: " for every seat" };
 
@@ -59,13 +53,13 @@ function priceFor(id: PlanId): { price: string; cadence: string } {
   return { price, cadence: plan.perSeat ? "per seat / month" : "/month" };
 }
 
-function cardFor(id: PlanId, features: string[], featured: boolean, cta: PlanCta | null): PlanCard {
+function cardFor(id: PlanId, blurb: string, features: string[], featured: boolean, cta: PlanCta | null): PlanCard {
   const plan = catalog.get(id);
   const { price, cadence } = priceFor(id);
   // The BlastCP bullets go after the plan's own, before its closing "Everything in …".
   const last = features.at(-1)?.startsWith("Everything in") ? features.length - 1 : features.length;
   const all = [...features.slice(0, last), ...blastcpLines(id, plan.blastcp), ...features.slice(last)];
-  return { id: plan.id, name: plan.name, blurb: plan.blurb, price, cadence, features: all, featured, cta };
+  return { id: plan.id, name: plan.name, blurb, price, cadence, features: all, featured, cta };
 }
 
 // The three cards; Free's button is the page's download, which the home page passes in (null leaves it off).
@@ -73,19 +67,20 @@ function cards(download: PlanCta | null): PlanCard[] {
   return [
     cardFor(
       "free",
+      "A personal workspace for your projects.",
       [
-        "The whole app on your Mac",
-        `Puku threads on the free tier: ${freeTierCapLabel()}`,
-        "A workspace of one, all to yourself",
+        "The desktop app for Mac and Windows",
+        appShareLabel("free"),
       ],
       false,
       download,
     ),
     cardFor(
       "pro",
+      "A shared workspace at a flat price.",
       [
-        `${pukuAllowanceLabel()}, refreshed every billing period`,
-        "$20 a month, or $200 a year",
+        `$${catalog.priceCents("pro", "yearly") / 100} when billed yearly`,
+        appShareLabel("pro"),
         "Invite your team into the workspace",
         "Everything in Free",
       ],
@@ -94,9 +89,9 @@ function cards(download: PlanCta | null): PlanCard[] {
     ),
     cardFor(
       "team",
+      "A shared workspace billed by the seat.",
       [
-        `$${(TEAM_SEAT_CENTS / 100).toLocaleString("en-US")} per seat a month, billed on your seats`,
-        "Pro's allowance, shared across the workspace",
+        appShareLabel("team"),
         "Roles, invites and a shared board",
         "Everything in Pro",
       ],

@@ -242,3 +242,6 @@
     flex-direction: column;
   }
 }
+
+.wz-faqLinks { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 0 0 12px; list-style: none; }
+.wz-faqLinks a { display: inline-block; padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; }

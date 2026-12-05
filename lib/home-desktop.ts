@@ -4,11 +4,11 @@
 
 export const DESKTOP_HERO = {
   eyebrow: "Weft, for Mac and Windows",
-  title: "The ultimate",
-  titleEm: "AI desktop.",
+  title: "Research, write, and build",
+  titleEm: "with AI agents.",
   lede:
-    "One window where your AI plans, builds, browses, tests and ships, a dozen threads at a time. Claude Code, Codex " +
-    "and Puku on a board, each with its own browser, your keys behind Touch ID, and your whole stack a click away.",
+    "Start a card with a question or an idea. Open a draft editor, compare sources, or try a working prototype " +
+    "right beside the conversation.",
 };
 
 // The hero's drawn desktop: the rail, a board, an open thread and the pane beside it, with a phone and a Touch ID
@@ -37,7 +37,7 @@ export interface DesktopApp {
 }
 
 export const APPS: DesktopApp[] = [
-  { icon: "🧵", name: "Threads", body: "Claude Code, Codex and Puku, warm and ready: a reply starts in about two seconds." },
+  { icon: "🧵", name: "Threads", body: "Start a Claude Code or Codex conversation in a card and return to it from the board." },
   { icon: "🌐", name: "A browser each", body: "Every thread opens your app, clicks through it and leaves the page on screen." },
   { icon: "🔐", name: "Touch ID vault", body: "Threads fill fields and run commands with your keys, and only learn their names." },
   { icon: "📱", name: "Simulators", body: "iPhone and Android, driven by the thread and live in the pane." },

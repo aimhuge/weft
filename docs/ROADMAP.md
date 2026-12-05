@@ -286,6 +286,7 @@ Tags: `Now` is being built this session; `P1` is next and high value; `P2` is cl
 ## Speed and reliability
 
 - `Done` **A question no one answers can't hold a restart** — a card stopped on a question held a restart-when-idle drain, and on a worker every reply to every card with it, silently. Now it holds a restart or a worker's update for 10 minutes at most, then the card resumes after it and asks again (`lib/ask-grace.ts`); held messages show in the review tour, the worker's "waiting for a card" line shows under its open card, a repeated held `/weft:done` is kept once, and a held slash command goes out on its own.
+- `Done` **Interactive homepage examples** let visitors edit a draft, compare telescope images, and use a shot list before downloading Weft.
 - `Done` **Faster home-page builds** — bundle the board and home page's fonts locally, including the social preview's TrueType
   face, and cap the GitHub release-feed lookup at three seconds.
 - `Done` **Dialogs that open** — every dialog sits in a portal (`components/Modal.tsx`), and React 19's StrictMode

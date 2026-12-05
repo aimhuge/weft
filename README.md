@@ -24,6 +24,8 @@ On a shared project, a teammate can open your card, read the thread, and try the
 
 ## Try it
 
+[Try the editor, telescope comparison, and shot list in your browser](https://weft.zip/#workspace-demo).
+
 [Download for Mac](https://weft.zip/download) · [Download for Windows](https://weft.zip/download/windows)
 
 1. Open a project folder and add a card for your task.

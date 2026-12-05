@@ -4,6 +4,11 @@
    overflow-hidden for the board). Plain global CSS with a wz- prefix, not a CSS module: next.config.ts routes
    every .css file through the Tailwind loader, which drops module exports. */
 
+/* Marketing pages have their own canvas. The board's private scene is behind it. */
+:root[data-scene] body:has(.wz-root) {
+  background: #151a29;
+}
+
 .wz-root {
   --cloth: #151a29;
   --thread: #ece5d8;

@@ -61,8 +61,8 @@ export default async function Image() {
           <img src={emblem} alt="" width={84} height={84} />
           <div style={{ fontSize: 56, letterSpacing: -1.5 }}>Weft</div>
         </div>
-        <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 22, maxWidth: 820 }}>
-          <div style={{ fontSize: 104, lineHeight: 1, letterSpacing: -4 }}>{`${TAGLINE}.`}</div>
+        <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 22, maxWidth: 1010 }}>
+          <div style={{ fontSize: 86, lineHeight: 1, letterSpacing: -3 }}>{`${TAGLINE}.`}</div>
           <div style={{ fontSize: 28, lineHeight: 1.35, color: "#d8d0c2", fontFamily: "sans-serif" }}>{`${DESCRIPTION.split(". ")[0]}.`}</div>
         </div>
         <div style={{ position: "relative", display: "flex", justifyContent: "space-between", fontSize: 24, color: "#f0995f", fontFamily: "sans-serif" }}>

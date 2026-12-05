@@ -14,6 +14,8 @@ describe("FaqTeaser", () => {
     for (const h of FAQ_HIGHLIGHTS) {
       expect(screen.getByText(h.question)).toBeTruthy();
     }
+    expect(screen.getByText("Windows ARM64").getAttribute("href")).toBe("/download/windows?arch=arm64");
+    expect(screen.getByText("Help bring Weft to Linux").getAttribute("href")).toMatch(/CONTRIBUTING.md$/);
     const first = FAQ_HIGHLIGHTS[0]!;
     expect(screen.getAllByText("More")[0]?.getAttribute("href")).toBe(`/faq#${headingId(first.question)}`);
     expect(screen.getByText("Read the full FAQ →").getAttribute("href")).toBe("/faq");

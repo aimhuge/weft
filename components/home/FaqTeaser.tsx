@@ -17,6 +17,11 @@ export default function FaqTeaser() {
             <p>
               {h.answer} <Link href={`/faq#${headingId(h.question)}`}>More</Link>
             </p>
+            {h.links && (
+              <ul className="wz-faqLinks">
+                {h.links.map(({ label, href }) => <li key={href}><a href={href}>{label}</a></li>)}
+              </ul>
+            )}
           </details>
         ))}
       </div>

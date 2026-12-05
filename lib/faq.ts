@@ -97,13 +97,14 @@ export function questionCount(md: string): number {
 export interface FaqHighlight {
   question: string;
   answer: string;
+  links?: { label: string; href: string }[];
 }
 
 export const FAQ_HIGHLIGHTS: FaqHighlight[] = [
   {
     question: "What is Weft?",
     answer:
-      "A desktop kanban board for AI coding agents. Every card is a live Claude Code or puku-cli thread working in one of your projects, with a browser pane you and the threads share and a copilot that runs the board.",
+      "A desktop board for researching, writing, and building with AI agents. Each card keeps a conversation beside the editor, research page, or prototype it produces.",
   },
   {
     question: "How is it different from just opening several terminals?",
@@ -113,20 +114,25 @@ export const FAQ_HIGHLIGHTS: FaqHighlight[] = [
   {
     question: "Do I need a Claude subscription?",
     answer:
-      "For Claude Code threads, yes: they run on your own Claude login, as in a terminal. puku-cli threads can run on the Puku trial with no Puku account.",
+      "Claude Code uses your Claude account. You can also use Codex with your ChatGPT account. Your provider plan determines which models and limits apply.",
   },
   {
     question: "Can a thread see my secrets?",
     answer:
-      "No. Keys live in an encrypted vault on your Mac. Threads only get names, and use the values behind Touch ID to fill a field, run a command or push to Vercel.",
+      "The project vault stores keys encrypted on your device. An agent requests a key by name. When you approve a command, Weft passes the value to the process and masks it in the returned output.",
   },
   {
     question: "Does it work on Windows or Linux?",
-    answer: "Not yet. Weft is a Mac app, and the release build is for Apple silicon.",
+    answer: "Weft runs on Windows (x64 and ARM64) and Apple silicon Macs. We’re looking for contributors to help bring the desktop app to Linux.",
+    links: [
+      { label: "Windows x64", href: "/download/windows" },
+      { label: "Windows ARM64", href: "/download/windows?arch=arm64" },
+      { label: "Help bring Weft to Linux", href: `${REPO}/blob/main/CONTRIBUTING.md` },
+    ],
   },
   {
     question: "How much does Weft cost?",
     answer:
-      "The app is free. Pro, $20 a month per workspace, raises the Puku allowance and lets you share the workspace; Team is $9 per seat a month. Claude Code and Codex threads always run on your own plans.",
+      "The desktop app is free to download. Pro is $20 a month per workspace and Team is $9 per seat a month. Claude Code and Codex use your own provider plans.",
   },
 ];

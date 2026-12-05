@@ -2,7 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import "../test-utils";
-import { catalog, freeTierCapLabel, TEAM_SEAT_CENTS } from "@/lib/billing/plans";
+import { appShareLabel, catalog, TEAM_SEAT_CENTS } from "@/lib/billing/plans";
 import { SENDS_HOME } from "@/lib/home-sends-home";
 import Plans from "./Plans";
 
@@ -91,9 +91,12 @@ describe("Plans", () => {
     expect(container.querySelectorAll(".wz-planCta")).toHaveLength(2);
   });
 
-  it("quotes the free tier cap on Free, from the catalog", () => {
-    render(<Plans />);
-    expect(screen.getByText(`Puku threads on the free tier: ${freeTierCapLabel()}`)).toBeTruthy();
+  it("shows each plan’s sharing capacity without promoting provider allowances", () => {
+    const { container } = render(<Plans />);
+    for (const plan of ["free", "pro", "team"]) {
+      expect(screen.getByText(appShareLabel(plan))).toBeTruthy();
+    }
+    expect(container.querySelector(".wz-planGrid")?.textContent).not.toMatch(/puku|tokens|allowance/i);
   });
 
   it("asks for Cloud Workers requests under the plans, with no coming-soon plans", () => {

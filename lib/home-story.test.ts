@@ -6,9 +6,11 @@ import { BOARD, DEMO, GAME, HERO, LEVELS, OPEN, WHY, xpRules } from "./home-stor
 // lib/home-story.ts: what the weft.zip home page's story sections say.
 
 describe("the home page's story", () => {
-  it("leads with what a card does and names the three CLIs", () => {
+  it("leads with what a card does and names the supported account options", () => {
     expect(`${HERO.title} ${HERO.titleEm}`).toBe("Every card builds it, then shows you.");
-    for (const cli of ["Claude Code", "Codex", "Puku"]) expect(HERO.lede).toContain(cli);
+    for (const cli of ["Claude Code", "Codex"]) expect(HERO.lede).toContain(cli);
+    expect(HERO.note).toContain("Claude account with Claude Code");
+    expect(HERO.note).toContain("ChatGPT account with Codex");
   });
 
   it("plays the demo as three turns, each with a line and a page", () => {

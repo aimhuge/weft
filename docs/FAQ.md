@@ -137,9 +137,11 @@ a woven cloth of your last 26 weeks.
 
 ### Does it work on Windows or Linux?
 
-Not yet. Weft is macOS only, and the release build is Apple Silicon (arm64) only. Windows and Linux builds are on the
-roadmap. `pnpm dev` runs the board in a normal browser on any OS that runs the CLIs, but without the browser pane,
-terminal drawer, vault or other desktop parts.
+Weft runs on Windows and on Apple silicon Macs. Choose the installer for your PC:
+[Windows x64](https://weft.zip/download/windows) or [Windows ARM64](https://weft.zip/download/windows?arch=arm64).
+
+We’re looking for contributors to bring the desktop app to Linux. If you can help build or test on your distribution,
+[start with the contribution guide](../CONTRIBUTING.md).
 
 ---
 
@@ -147,8 +149,7 @@ terminal drawer, vault or other desktop parts.
 
 ### How do I get Weft?
 
-Download the dmg from the button on [weft.zip](https://weft.zip) (it points at the latest GitHub release), or build
-from source:
+Download the macOS disk image or Windows installer from [weft.zip](https://weft.zip), or build from source:
 
 ```bash
 git clone https://github.com/aimhuge/weft.git && cd weft

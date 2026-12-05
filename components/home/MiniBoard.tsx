@@ -9,11 +9,11 @@ export default function MiniBoard() {
     <section className="wz-wrap wz-boardSec" aria-labelledby="wz-boardTitle">
       <div className="wz-secHead">
         <h2 id="wz-boardTitle" className="wz-h2">
-          Then run <em>a dozen at once.</em>
+          See which cards <em>need you.</em>
         </h2>
         <p className="wz-secLede">One card is a thread. The board is all of them, sorted by what they need from you.</p>
       </div>
-      <figure className="wz-mb" aria-label="A Weft board with four columns. The Pricing page card moves from Backlog to Running, Review and Done by itself.">
+      <figure className="wz-mb" aria-label={`A Weft board with four columns. The ${BOARD.traveler} card moves from Backlog to Running, Review and Done.`}>
         <div className="wz-mbCols">
           {BOARD.columns.map((col, i) => (
             <div key={col.name} className="wz-mbCol">

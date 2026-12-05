@@ -48,12 +48,12 @@ describe("isWebEnabled", () => {
 describe("homeMetadata", () => {
   it("names the site, the description and the version", () => {
     const meta = homeMetadata("0.3.0");
-    expect(meta.title).toBe("Weft: The ultimate AI desktop");
+    expect(meta.title).toBe("Weft: Research, write, and build with AI agents");
     expect(meta.description).toBe(DESCRIPTION);
     expect(String(meta.metadataBase)).toBe(`${SITE}/`);
     expect(meta.alternates).toEqual({ canonical: "/" });
-    expect(meta.openGraph).toMatchObject({ url: SITE, siteName: "Weft", type: "website" });
-    expect(meta.twitter).toMatchObject({ card: "summary_large_image" });
+    expect(meta.openGraph).toMatchObject({ title: meta.title, description: meta.description, url: SITE, siteName: "Weft", type: "website" });
+    expect(meta.twitter).toMatchObject({ title: meta.title, description: meta.description, card: "summary_large_image" });
     expect(meta.other).toEqual({ "weft:version": "0.3.0" });
   });
 });
