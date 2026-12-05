@@ -1,4 +1,9 @@
 {
+  "0.9.6": {
+    "lines": [
+      "Open the permissions menu on a running Codex card. Finish or stop the turn to change permissions for the next reply."
+    ]
+  },
   "0.9.5": {
     "lines": [
       "Codex keeps the conversation open. Steer it while it works, stop the turn, or restart the last request.",
