@@ -8,6 +8,12 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-05
+
+### Fixed
+
+- The permissions menu opens on existing Codex cards, including cards marked Running. Finish or stop an active turn to change the sandbox for the next reply.
+
 ## [0.9.5] - 2026-12-03
 
 ### Added
