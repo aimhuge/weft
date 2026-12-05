@@ -46,7 +46,15 @@ async function teamContext({ mac, accountClient, publicKey }) {
 async function linkAndUpkeep({ accountClient, vaults, orgs, team, upkeep, folder }) {
   if (!orgs.length) return;
   const linked = await linkedOf({ accountClient, vaults, orgs });
-  upkeep.run(team, linked, folder);
+  // "Mac mini can get it": the Macs each held vault could go to, from the upkeep's last check. A vault this Mac isn't in
+  // gets where its email confirmation stands ("Confirmed · waiting for m5air").
+  const confirm = upkeep.account?.()?.confirm;
+  for (const v of vaults) {
+    if (confirm && confirm.state !== "none" && v.join?.state === "none") v.join = { ...v.join, confirm };
+    const sendable = upkeep.sendable?.(v.shared?.vaultId) ?? [];
+    if (sendable.length) v.sendable = sendable;
+  }
+  upkeep.run(team, linked, folder, vaults);
 }
 
 module.exports = { vaultRow, showNotice, teamContext, linkAndUpkeep };

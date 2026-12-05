@@ -81,3 +81,4 @@ build/
 # scratch files threads leave in the repo root
 /.probe-*
 /.weft-*.html
+native/keychain/build/

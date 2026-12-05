@@ -98,6 +98,22 @@ describe("ShareOffer", () => {
     expect(share).not.toHaveBeenCalled();
   });
 
+  it("sends the vault straight to your other Macs once it's shared, so they only accept", async () => {
+    const share = vi.fn(() => Promise.resolve({ vaultId: "v9", repo: "o/web", keyVersion: 1, orgId: "o1" }));
+    const mini = { id: "mini", name: "Mac mini", person: "Me", mine: true, fingerprint: "a1b2 c3d4", lastSeenAt: null };
+    const sendTargets = vi.fn(() => Promise.resolve([mini]));
+    const sendTo = vi.fn(() => Promise.resolve({ sent: ["Mac mini"], failed: [] }));
+    const notify = vi.fn();
+    render(<ShareOffer folder="/dev/web" org={org()} orgs={[org()]} bridge={bridge({ share, sendTargets, sendTo })} label="o/web" repo="o/web" onShared={vi.fn()} notify={notify} />);
+    await open();
+    expect(await screen.findByText("a1b2 c3d4")).toBeInTheDocument();
+    expect(sendTargets).toHaveBeenCalledWith("o1", null);
+    await userEvent.click(screen.getByText(/I understand everyone/));
+    await userEvent.click(screen.getByRole("button", { name: "Share with Acme" }));
+    await waitFor(() => expect(sendTo).toHaveBeenCalledWith("v9", "o1", ["mini"]));
+    expect(notify).toHaveBeenCalledWith(new Error("Sent to Mac mini: accept it there."));
+  });
+
   it("closes on Cancel without sharing", async () => {
     const share = vi.fn();
     render(<ShareOffer folder="/dev/web" org={org()} orgs={[org()]} bridge={bridge({ share })} label="o/web" repo="o/web" onShared={vi.fn()} notify={vi.fn()} />);

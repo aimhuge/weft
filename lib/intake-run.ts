@@ -1,5 +1,5 @@
 import { folderName } from "./format";
-import type { IntakeResult } from "./project-intake";
+import type { IntakeResult, IntakeTeam } from "./intake-types";
 
 // The card the intake screen's "Get it running" button (components/IntakeDialog.tsx) starts: install the project,
 // get the keys its code reads that have no value yet, then start its dev server in the pane; webhooks wait for later.
@@ -9,6 +9,18 @@ import type { IntakeResult } from "./project-intake";
 // (set_value) or sealing a webhook relay's secret, so the card avoids those (docs/architecture/secrets.md#thread-grants).
 const TOUCH_ID_ONCE =
   "Ask for my fingerprint at most once: call mcp__secrets__request_access a single time, right before the first step that needs a vault value (usually starting the dev server), and never call mcp__secrets__set_value, mcp__secrets__push_to_vercel or mcp__webhooks__relay, which each ask again. Pasting into a mcp__secrets__ask_add box doesn't need it.";
+
+// What this Mac does next for a team vault it isn't in yet, in the words the intake screen's button uses.
+export function teamStep({ join }: IntakeTeam): string {
+  if (join.state === "granted") return join.from ? `${join.from.device || join.from.person} already sent it to this Mac: I press Accept in the 🔐 drawer (Touch ID)` : "An admin approved this Mac: I press Open shared vault in the 🔐 drawer (Touch ID)";
+  if (join.state === "asked") return "This Mac asked to join and waits for an admin to approve it";
+  return "For my own Macs, Settings → Devices shows iCloud Keychain or email confirmation. A teammate can use Send to… in Settings → Secrets, or I can press Ask to join in the 🔐 drawer";
+}
+
+// The intake screen's line over those names: "Your team's vault for acme/app has 2 of these".
+export function teamLead({ join, names }: IntakeTeam): string {
+  return `Your team's vault for ${join.repo} has ${names.length === 1 ? "this one" : `${names.length} of these`}`;
+}
 
 export const runCardTitle = (folder: string) => `▶ Get ${folderName(folder)} running`;
 
@@ -28,8 +40,13 @@ export function runPrompt(folder: string, r?: IntakeResult): string {
       ...d.blanks.map((b) => `   - ${b.name} (from ${b.source})${b.hint ? `: ${b.hint}` : ""}`),
       "   Check each is still needed (remove the blank if not). A value I'd make up myself (a signing or cron secret), give me a command that makes one and ask for it the same way. For a key from a provider, open its page in the browser pane to show me where to get it, then call mcp__secrets__ask_add so I paste it into the input in this thread. Ask for the ones the dev server needs to start first; carry on with the rest while I get them.",
     );
-  } else {
+  } else if (!d?.team) {
     lines.push("2. When it needs an env var or key that isn't in the 🔐 vault, call mcp__secrets__ask_add with its name and show me where to get it, instead of asking me to paste it in chat.");
+  }
+  if (d?.team) {
+    lines.push(
+      `${d.blanks.length ? "  " : "2."} Your team's shared 🔐 vault for ${d.team.join.repo} holds ${d.team.names.join(", ")}. Check mcp__secrets__list first because the vault may already have opened here. For names still missing, don't send me to a provider or ask_add them. ${teamStep(d.team)}. Afterward check mcp__secrets__list again.`,
+    );
   }
   lines.push(
     "3. Find how it runs in development from package.json scripts, the README, a Makefile or Procfile. If it isn't a web app, run its main command or tests instead and say what you found.",

@@ -140,7 +140,7 @@ export function useTeam(org?: string): TeamHook {
 
   const actions: TeamClientActions = {
     // A paywall's refusal (an invite on Free) also opens the upgrade dialog.
-    invite: (email, role) => onTeam((org) => ({ org, action: "invite", email, role })).then(upgradeOnGate),
+    invite: (email, role, vaultIds) => onTeam((org) => ({ org, action: "invite", email, role, vaultIds })).then(upgradeOnGate),
     changeRole: (userId, role) => onTeam((org) => ({ org, action: "role", userId, role })),
     // A removal with the rotate ticked (docs/architecture/teams-vault.md, "Removal and rotation").
     //

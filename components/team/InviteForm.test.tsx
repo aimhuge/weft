@@ -36,6 +36,35 @@ beforeEach(() => {
 });
 
 describe("InviteForm", () => {
+  it("restores a pending recipient's vault selection and resends exactly the checked boxes", async () => {
+    const vaults = [{ id: "a", repo: "org/first" }, { id: "b", repo: "org/second" }];
+    const pendingInvites = [{ id: "i", email: "ada@b.co", role: "member" as const, createdAt: "", expiresAt: "", vaultIds: ["b"] }];
+    render(<InviteForm roleOptions={roleOptions} defaultRole="member" actions={actions} vaults={vaults} pendingInvites={pendingInvites} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Email" }), "Ada@b.co");
+    expect(screen.getByRole("checkbox", { name: "org/first" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "org/second" })).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    expect(actions.invite).toHaveBeenCalledWith("Ada@b.co", "member", ["b"]);
+  });
+
+  it("starts with all vaults, sends exactly the checked ones, and resets after success", async () => {
+    const vaults = [{ id: "a", repo: "org/first" }, { id: "b", repo: "org/second" }];
+    render(<InviteForm roleOptions={roleOptions} defaultRole="member" actions={actions} vaults={vaults} />);
+    const first = screen.getByRole("checkbox", { name: "org/first" });
+    const second = screen.getByRole("checkbox", { name: "org/second" });
+    expect(first).toBeChecked();
+    expect(second).toBeChecked();
+    await userEvent.click(second);
+    await userEvent.type(screen.getByRole("textbox", { name: "Email" }), "a@b.co");
+    await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    expect(actions.invite).toHaveBeenCalledWith("a@b.co", "member", ["a"]);
+    expect(second).toBeChecked();
+    await userEvent.click(first);
+    await userEvent.click(second);
+    await userEvent.type(screen.getByRole("textbox", { name: "Email" }), "other@b.co");
+    await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
+    expect(actions.invite).toHaveBeenCalledWith("other@b.co", "member", []);
+  });
   it("shows the role select with the first option pre-picked, plus its description", () => {
     render(<InviteForm roleOptions={roleOptions} actions={actions} />);
     expect(screen.getByRole("combobox", { name: "Role" })).toHaveValue("owner");

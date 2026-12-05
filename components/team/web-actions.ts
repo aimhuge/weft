@@ -30,12 +30,12 @@ import {
 // children.
 export function webTeamActions(orgSlug: string): TeamClientActions {
   return {
-    async invite(email: string, role: TeamRole): Promise<TeamActionResult> {
+    async invite(email: string, role: TeamRole, vaultIds?: string[]): Promise<TeamActionResult> {
       // The server action in lib/team-actions.ts accepts the plain args
       // (agent S1 is moving it from FormData to these). The result is
       // already { ok, message? }.
       // A paywall's refusal (an invite on Free) also opens the upgrade dialog.
-      return serverInviteMember(orgSlug, email, role).then(upgradeOnGate);
+      return serverInviteMember(orgSlug, email, role, vaultIds).then(upgradeOnGate);
     },
     async changeRole(userId: string, role: TeamRole): Promise<TeamActionResult> {
       return serverChangeMemberRole(orgSlug, userId, role);

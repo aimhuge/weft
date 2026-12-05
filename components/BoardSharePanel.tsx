@@ -6,6 +6,7 @@ import type { TeamHookState } from "@/lib/use-team";
 import { Spinner } from "./Icon";
 import { SHARE_BUTTON, ShareNote } from "./ShareParts";
 import { track } from "@/lib/analytics";
+import { pendingForEmail, useInviteVaults } from "./team/InviteVaults";
 
 // The body of Share the board, shared by the desktop (components/ShareBoardDialog.tsx, the team through lib/use-team.ts)
 // and the weft.zip board (components/web-board/WebShareBoard.tsx, the team through lib/team-actions.ts): the workspace
@@ -90,7 +91,7 @@ function BoardShare({
         </label>
       )}
       {team.canManage && role ? (
-        <InviteBox role={role} actions={actions} />
+        <InviteBox key={team.org.id} role={role} actions={actions} team={team} />
       ) : (
         <p className={MUTED}>Only the workspace&apos;s owners and admins can invite people. Teammates can already open the link.</p>
       )}
@@ -106,17 +107,18 @@ function BoardShare({
   );
 }
 
-function InviteBox({ role, actions }: { role: TeamRole; actions: TeamClientActions }) {
+function InviteBox({ role, actions, team }: { role: TeamRole; actions: TeamClientActions; team: TeamSnapshot }) {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message?: string } | null>(null);
+  const { invite, picker } = useInviteVaults(team.inviteVaults, actions, pendingForEmail(team.pending, email));
 
   async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const address = email.trim();
     if (!address || busy) return;
     setBusy(true);
-    const answer = await actions.invite(address, role);
+    const answer = await invite(address, role);
     setBusy(false);
     setResult(answer);
     if (answer.ok) {
@@ -142,6 +144,7 @@ function InviteBox({ role, actions }: { role: TeamRole; actions: TeamClientActio
           {busy && <Spinner size={13} />} Invite
         </button>
       </div>
+      {picker}
       {result?.message && (
         <p role={result.ok ? "status" : "alert"} className={`text-[12px] ${result.ok ? "text-ok" : "text-danger"}`}>
           {result.message}

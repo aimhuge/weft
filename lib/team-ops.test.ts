@@ -13,6 +13,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const teamsMock = vi.hoisted(() => ({
   listOrgMembers: vi.fn(),
+  mintInviteToken: vi.fn(() => "token"),
+  inviteEmailBody: vi.fn(() => "Invitation"),
+  inviteClaimUrl: vi.fn((token: string) => `https://weft.zip/invite/${token}`),
   listPendingInvites: vi.fn(),
   roleCan: vi.fn(),
   roleAtLeast: vi.fn(),
@@ -25,7 +28,7 @@ const teamsModMock = vi.hoisted(() => ({
   isPlausibleEmail: vi.fn(),
   normalizeEmail: vi.fn(),
   roleOptions: vi.fn(),
-  createInvite: vi.fn(),
+  send: vi.fn(),
   revokeInvite: vi.fn(),
 }));
 
@@ -55,7 +58,7 @@ const CTX = { user: USER, org: ORG, role: "owner" as const, orgs: [ORG], service
 
 beforeEach(() => {
   vi.clearAllMocks();
-  teamsModMock.inviteMailer.mockReturnValue({ send: vi.fn().mockResolvedValue(undefined) });
+  teamsModMock.inviteMailer.mockReturnValue({ send: teamsModMock.send.mockResolvedValue(undefined) });
   teamsModMock.isPlausibleEmail.mockImplementation((s: string) => /.+@.+\..+/.test(s));
   teamsModMock.normalizeEmail.mockImplementation((s: string) => s.trim().toLowerCase());
   teamsModMock.roleOptions.mockImplementation((r: string) =>
@@ -68,7 +71,7 @@ beforeEach(() => {
   teamsMock.listOrgMembers.mockResolvedValue([]);
   teamsMock.listPendingInvites.mockResolvedValue([]);
   projectsMock.listVisibleProjects.mockResolvedValue([]);
-  teamsModMock.createInvite.mockResolvedValue({ invitation: { id: "i1" }, alreadyPending: false });
+
 });
 
 // ─── teamSnapshot ────────────────────────────────────────────────────────
@@ -134,6 +137,17 @@ describe("teamSnapshot", () => {
     expect(snap.pending).toEqual([{ id: "i1", email: "a@b.co", role: "admin", createdAt: "2025-02-01T00:00:00Z", expiresAt: "2025-02-08T00:00:00Z" }]);
   });
 
+  it("offers managers the active shared vaults among linked projects", async () => {
+    const shared = { repo: "a/b", vault: { shared: { vaultId: "v1" } } };
+    projectsMock.listVisibleProjects.mockResolvedValue([shared, { repo: "a/local", vault: { shared: null } }]);
+    teamsMock.listPendingInvites.mockResolvedValue([{ vault_ids: ["v1", "closed"] }]);
+    const ctx = { ...CTX, service: {} as never };
+    const result = await teamSnapshot(ctx);
+    expect(result.inviteVaults).toEqual([{ id: "v1", repo: "a/b" }]);
+    expect(result.pending[0]?.vaultIds).toEqual(["v1"]);
+    expect((await teamSnapshot({ ...ctx, role: "member" })).inviteVaults).toEqual([]);
+  });
+
   it("canManage is false for a member-role viewer", async () => {
     const ctx = { ...CTX, role: "member" as const, service: { from: vi.fn() } as never };
     const snap = await teamSnapshot(ctx);
@@ -165,51 +179,75 @@ describe("runInvite", () => {
     expect(await runInvite(CTX, "JANE@Example.com", "member")).toEqual({ ok: false, message: "That's you." });
   });
 
-  it("adds an existing member immediately", async () => {
-    const svc = makeService({ profiles: [{ id: "u2" }], org_memberships: [{ user_id: "u2" }], org_subscriptions: [{ plan: "team", status: "active" }] });
-    const ctx = { ...CTX, service: svc.client as never };
+  function inviteService(profile?: string) {
+    const { client } = makeService({ profiles: profile ? [{ id: profile }] : [], org_subscriptions: [{ plan: "team", status: "active" }] });
+    const rpc = vi.fn();
+    const service = { ...client, rpc };
+    return { ctx: { ...CTX, service: service as never }, rpc, service };
+  }
+
+  it("preserves existing membership", async () => {
+    const { ctx, rpc } = inviteService("u2");
+    rpc.mockResolvedValue({ data: false });
     expect(await runInvite(ctx, "x@y.com", "member")).toEqual({ ok: true, message: "Already on the team." });
+    expect(seatsMock.syncTeamSeatsQuietly).not.toHaveBeenCalled();
   });
 
-  it("adds an existing profile to the org straight in (no email)", async () => {
-    const svc = makeService({ profiles: [{ id: "u2" }], org_memberships: [], org_subscriptions: [{ plan: "pro", status: "active" }] });
-    const ctx = { ...CTX, service: svc.client as never };
-    expect(await runInvite(ctx, "x@y.com", "admin")).toEqual({ ok: true, message: "Added x@y.com." });
-    expect(seatsMock.syncTeamSeatsQuietly).toHaveBeenCalledWith(svc.client, ORG, USER.email);
+  it("adds the matching account and its selected vaults together without mailing", async () => {
+    const { ctx, rpc, service } = inviteService("u2");
+    rpc.mockResolvedValue({ data: true });
+    expect(await runInvite(ctx, "x@y.com", "admin", ["vault"])).toEqual({ ok: true, message: "Added x@y.com." });
+    expect(rpc).toHaveBeenCalledWith("add_vault_invitee", {
+      p_actor: USER.id, p_org_id: ORG.id, p_role: "admin", p_email: "x@y.com", p_user_id: "u2", p_vault_ids: ["vault"],
+    });
+    expect(seatsMock.syncTeamSeatsQuietly).toHaveBeenCalledWith(service, ORG, USER.email);
+    expect(teamsModMock.send).not.toHaveBeenCalled();
   });
 
-  it("reports an insert error when adding an existing profile fails", async () => {
-    const svc = makeService({ profiles: [{ id: "u2" }], org_memberships: [], org_subscriptions: [{ plan: "pro", status: "active" }] }, {}, { org_memberships: { error: { message: "boom" } } });
-    const ctx = { ...CTX, service: svc.client as never };
+  it("reports the transaction error when an existing account cannot be added", async () => {
+    const { ctx, rpc } = inviteService("u2");
+    rpc.mockResolvedValue({ error: { message: "boom" } });
     expect(await runInvite(ctx, "x@y.com", "admin")).toEqual({ ok: false, message: "Could not add member: boom" });
   });
 
-  it("refuses to email when RESEND_API_KEY isn't set", async () => {
+  it("refuses to email when the mailer isn't configured", async () => {
     teamsModMock.inviteMailer.mockReturnValue(null);
-    const svc = makeService({ profiles: [], org_subscriptions: [{ plan: "pro", status: "active" }] });
-    const ctx = { ...CTX, service: svc.client as never };
+    const { ctx, rpc } = inviteService();
     expect(await runInvite(ctx, "new@example.com", "member")).toEqual({ ok: false, message: "Email isn't set up on this Weft (RESEND_API_KEY)." });
-    expect(teamsModMock.createInvite).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("creates a new invite and emails it when no profile exists", async () => {
-    const svc = makeService({ profiles: [], org_subscriptions: [{ plan: "pro", status: "active" }] });
-    const ctx = { ...CTX, service: svc.client as never };
-    expect(await runInvite(ctx, "new@example.com", "member")).toEqual({ ok: true, message: "Invite sent to new@example.com." });
-    expect(teamsModMock.createInvite).toHaveBeenCalledWith(expect.objectContaining({ invitedEmail: "new@example.com", role: "member", appName: "Weft" }));
+  it.each([
+    { selection: undefined, pending: true, expected: null },
+    { selection: [], pending: true, expected: [] },
+    { selection: ["v"], pending: false, expected: ["v"] },
+  ])("persists $selection before emailing the database's committed token", async ({ selection, pending, expected }) => {
+    const { ctx, rpc } = inviteService();
+    rpc.mockReturnValue({ single: () => Promise.resolve({ data: { already_pending: pending, invite_token: "saved", role: "admin" } }) });
+    const result = await runTeamOp(ctx, { action: "invite", org: "acme", email: "new@example.com", role: "member", vaultIds: selection });
+    expect(result).toEqual({ ok: true, message: pending ? "Invite re-sent… (new@example.com)" : "Invite sent to new@example.com." });
+    expect(rpc).toHaveBeenCalledWith("prepare_vault_invitation", expect.objectContaining({ p_token: "token", p_vault_ids: expected }));
+    expect(teamsMock.inviteClaimUrl).toHaveBeenCalledWith("saved");
+    expect(teamsModMock.send).toHaveBeenCalledWith(expect.objectContaining({ to: "new@example.com" }));
   });
 
-  it("says 're-sent' when createInvite reports alreadyPending", async () => {
-    teamsModMock.createInvite.mockResolvedValue({ invitation: { id: "i1" }, alreadyPending: true });
-    const svc = makeService({ profiles: [], org_subscriptions: [{ plan: "pro", status: "active" }] });
-    const ctx = { ...CTX, service: svc.client as never };
-    expect(await runInvite(ctx, "new@example.com", "member")).toEqual({ ok: true, message: "Invite re-sent… (new@example.com)" });
+  it("never emails a link after the database rejects the selection", async () => {
+    const { ctx, rpc } = inviteService();
+    rpc.mockReturnValue({ single: () => Promise.resolve({ error: { message: "Unknown vault" } }) });
+    expect(await runInvite(ctx, "new@example.com", "member", ["other-org"])).toEqual({ ok: false, message: "Could not create invite: Unknown vault" });
+    expect(teamsModMock.send).not.toHaveBeenCalled();
   });
 
-  it("reports an error when createInvite throws", async () => {
-    teamsModMock.createInvite.mockRejectedValue(new Error("Resend 500"));
-    const svc = makeService({ profiles: [], org_subscriptions: [{ plan: "pro", status: "active" }] });
-    const ctx = { ...CTX, service: svc.client as never };
+  it("stops on an unavailable account lookup", async () => {
+    const { client } = makeService({ org_subscriptions: [{ plan: "team", status: "active" }] }, { profiles: { message: "offline" } });
+    expect(await runInvite({ ...CTX, service: client as never }, "new@example.com", "member")).toEqual({ ok: false, message: "Could not check for an existing Weft account." });
+    expect(teamsModMock.send).not.toHaveBeenCalled();
+  });
+
+  it("reports mail transport failures", async () => {
+    const { ctx, rpc } = inviteService();
+    rpc.mockReturnValue({ single: () => Promise.resolve({ data: { invite_token: "token", role: "member" } }) });
+    teamsModMock.send.mockRejectedValueOnce(new Error("Resend 500"));
     expect(await runInvite(ctx, "new@example.com", "member")).toEqual({ ok: false, message: "Could not create invite: Resend 500" });
   });
 
@@ -218,21 +256,21 @@ describe("runInvite", () => {
     const svc = makeService({ profiles: [], org_subscriptions: [{ plan: "free", status: "active" }] });
     const ctx = { ...CTX, service: svc.client as never };
     expect(await runInvite(ctx, "new@example.com", "member")).toEqual({ ok: false, message: TEAM_GATE_MESSAGE, upgrade: "teams" });
-    expect(teamsModMock.createInvite).not.toHaveBeenCalled();
+    expect(teamsModMock.send).not.toHaveBeenCalled();
   });
 
   it("refuses an invite when the workspace has no subscription row", async () => {
     const svc = makeService({ profiles: [] });
     const ctx = { ...CTX, service: svc.client as never };
     expect(await runInvite(ctx, "new@example.com", "member")).toEqual({ ok: false, message: TEAM_GATE_MESSAGE, upgrade: "teams" });
-    expect(teamsModMock.createInvite).not.toHaveBeenCalled();
+    expect(teamsModMock.send).not.toHaveBeenCalled();
   });
 
   it("refuses an invite on a Team workspace whose payment failed", async () => {
     const svc = makeService({ profiles: [], org_subscriptions: [{ plan: "team", status: "past_due" }] });
     const ctx = { ...CTX, service: svc.client as never };
     expect(await runInvite(ctx, "new@example.com", "member")).toEqual({ ok: false, message: TEAM_GATE_MESSAGE, upgrade: "teams" });
-    expect(teamsModMock.createInvite).not.toHaveBeenCalled();
+    expect(teamsModMock.send).not.toHaveBeenCalled();
   });
 
   it("still says 'permission' first when a member on a Free workspace tries to invite", async () => {
@@ -280,7 +318,8 @@ describe("runTeamOp projects", () => {
 describe("runTeamOp", () => {
   it("dispatches by action to the matching runner", async () => {
     const svc = makeService({ profiles: [], org_subscriptions: [{ plan: "pro", status: "active" }] });
-    const ctx = { ...CTX, service: svc.client as never };
+    const rpc = vi.fn(() => ({ single: () => Promise.resolve({ data: { invite_token: "saved", role: "member" } }) }));
+    const ctx = { ...CTX, service: { ...svc.client, rpc } as never };
     expect(await runTeamOp(ctx, { org: "acme", action: "invite", email: "a@b.co", role: "member" })).toEqual({ ok: true, message: "Invite sent to a@b.co." });
     const svc2 = makeService({ org_memberships: [{ role: "member" }] }, {}, { org_memberships: { error: null } });
     const ctx2 = { ...CTX, service: svc2.client as never };

@@ -1,6 +1,6 @@
 import type { KeychainBridge } from "./keychain-audit-types";
 import type { MenuItem } from "./card-menu";
-import type { RepoShareResult, VaultDeviceRequest, VaultJoin, VaultJoinHint, VaultLinked, VaultOrg, VaultShared } from "./vault-shared";
+import type { AccountStatus, RepoShareResult, VaultDeviceRequest, VaultSendResult, VaultSendTarget, VaultJoin, VaultJoinHint, VaultLinked, VaultOrg, VaultShared } from "./vault-shared";
 import type { ImportScan } from "./vault-import";
 
 export type { VaultDeviceRequest, VaultJoin, VaultJoinHint, VaultOrg, VaultShared };
@@ -67,6 +67,8 @@ export interface VaultSummary {
   requests?: VaultDeviceRequest[];
   // The team that linked this repo as a project: its vault is that team's (docs/architecture/teams-vault.md).
   linked?: VaultLinked;
+  // A shared vault this Mac holds: the Macs that could get it and don't yet (electron/vault-send-offers.cjs).
+  sendable?: string[];
 }
 
 export interface VaultOverview {
@@ -140,6 +142,12 @@ export interface VaultBridge extends KeychainBridge {
   pushLocal?(folder: string): Promise<PushLocalResult>;
   // A teammate's Mac joining a shared vault: this Mac asks, an admin approves or declines, this Mac opens it.
   requestJoin?(vaultId: string): Promise<{ pendingId: string }>;
+  // Send to…: the Macs this vault (or, before it's shared, the workspace) can go to, and the send. Missing in older shells.
+  sendTargets?(orgId: string, vaultId?: string | null): Promise<VaultSendTarget[]>;
+  sendTo?(vaultId: string, orgId: string, deviceIds: string[]): Promise<VaultSendResult>;
+  // Your own Macs (electron/vault-account.cjs): iCloud Keychain or the email path, and the confirm email. Missing in older shells.
+  accountStatus?(): Promise<AccountStatus>;
+  confirmMac?(): Promise<{ sentTo: string | null }>;
   deviceGrant?(pendingId: string): Promise<{ denied?: boolean }>;
   deviceDecline?(pendingId: string): Promise<{ declined: boolean }>;
   join?(folder: string, details: VaultJoin): Promise<{ denied?: boolean; joined?: boolean }>;
@@ -152,6 +160,8 @@ export interface DeviceBridge {
   register?: (options?: { name?: string }) => Promise<unknown>;
   standing?: () => Promise<DeviceStanding>;
   readd?: () => Promise<{ denied?: boolean; resealed?: number }>;
+  // This Mac's vault fingerprint (32 hex), to compare with what a sender's Send to… shows.
+  fingerprint?: () => Promise<string>;
 }
 
 // What Push answers: the names that went up, the ones a teammate filled first (theirs kept), and how many wait offline.

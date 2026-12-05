@@ -43,7 +43,7 @@ function mergeGrants(vault, grants) {
  */
 function createSharedOps({ sync, environments, device, sodium, now, read, write, keyOf, forget, onRemote }) {
   async function pull(id) {
-    const diff = await sync.pull(id);
+    const diff = await sync.pull(id, { deferCheckpoint: true });
     if (diff.offline) return { offline: true, queued: sync.queued(id) };
     const vault = read(id) ?? { id, label: sync.shared(id).repo, keyVersion: diff.keyVersion, grants: [], secrets: [] };
     mergeGrants(vault, diff.grants);
@@ -59,6 +59,7 @@ function createSharedOps({ sync, environments, device, sodium, now, read, write,
     }
     for (const gone of diff.removed) drop(vault, gone.name, gone.environment);
     write(vault);
+    diff.checkpoint?.();
     // A teammate's write arrives as an event; pulling again brings it into the shadow.
     sync.subscribe(id, () => {
       pull(id).then(() => onRemote(id), () => null);

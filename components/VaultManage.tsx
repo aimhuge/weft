@@ -15,6 +15,7 @@ import { SettingsCard } from "./SettingsLayout";
 import VaultEventsList from "./VaultEventsList";
 import { VaultRecoveryButton } from "./VaultRecoveryButton";
 import { DeviceRequests, JoinHint, JoinOffer, LocalOnlyOffer, ShareOffer, SharedBadge } from "./VaultShared";
+import { SendOffer } from "./VaultSendPicker";
 
 const BUTTON = "rounded-md border border-line-strong px-2.5 py-1 text-[12px] text-ink hover:bg-sunken disabled:opacity-50";
 const ROW = "flex flex-wrap items-center gap-2 border-t border-line pt-2.5";
@@ -105,6 +106,7 @@ function Sharing({ vault: v, repo, bridge, orgs, onChanged, notify, startOpen }:
   return (
     <div className={ROW}>
       <span className={LABEL}>Sharing</span>
+      {v.shared ? <SendOffer vault={v} bridge={bridge} notify={notify} /> : null}
       {v.shared ? <VaultRecoveryButton vault={v} /> : null}
       {offersShare(v) ? (
         <>

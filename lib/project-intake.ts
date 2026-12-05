@@ -8,7 +8,7 @@ import { providerHint } from "./provider-hints";
 import { listFiles, listSources, TEST } from "./quality-files";
 import { DATA_DIR } from "./store";
 import { addWebhook, DEFAULT_ORIGIN, listWebhooks } from "./webhooks";
-import type { IntakeBlank, IntakeDetails, IntakeResult } from "./intake-types";
+import type { IntakeBlank, IntakeDetails, IntakeResult, IntakeTeam } from "./intake-types";
 
 // When a project opens on the board (lib/use-board-view.ts), Weft takes in what it can learn about its secrets
 // and webhooks without a thread (docs/architecture/secrets.md#project-intake): its untracked .env files' new values
@@ -22,7 +22,7 @@ import type { IntakeBlank, IntakeDetails, IntakeResult } from "./intake-types";
 // imports of "./project-intake" keep working.
 export type { IntakeBlank, IntakeDetails, IntakeResult };
 
-type VaultIntake = { imported?: { file: string; name: string }[]; blanked?: string[]; tracked?: string[]; keys?: string[] };
+type VaultIntake = { imported?: { file: string; name: string }[]; blanked?: string[]; tracked?: string[]; keys?: string[]; team?: IntakeTeam };
 
 const MAX_BYTES = 200_000;
 const MAX_BLANKS = 25;
@@ -164,8 +164,9 @@ async function intake(folder: string): Promise<IntakeResult> {
   remember(folder, [...hookKeys, ...(vault.keys ?? [])]);
   const imported = (vault.imported ?? []).map(({ name, file }) => ({ name, file }));
   const blanked = new Set(vault.blanked ?? []);
-  const details = { imported, blanks: blanks.filter((b) => blanked.has(b.name)), hooks: added };
-  const result = { imported: imported.length, importedFrom: [...new Set(imported.map((i) => i.file))], blanks: blanked.size, hooks: added.length, tracked: vault.tracked ?? [] };
+  const team = vault.team?.names.length ? vault.team : undefined;
+  const details = { imported, blanks: blanks.filter((b) => blanked.has(b.name)), hooks: added, ...(team && { team }) };
+  const result = { imported: imported.length, importedFrom: [...new Set(imported.map((i) => i.file))], blanks: blanked.size, hooks: added.length, tracked: vault.tracked ?? [], ...(team && { team: team.names.length }) };
   return intakeText(result) ? { ...result, details } : result;
 }
 
@@ -194,6 +195,7 @@ export function intakeText(r: IntakeResult): string | null {
   const parts: string[] = [];
   if (r.imported) parts.push(`moved ${r.imported} secret${r.imported > 1 ? "s" : ""} from ${r.importedFrom.join(", ")} into 🔐`);
   if (r.blanks) parts.push(`added ${r.blanks} blank${r.blanks > 1 ? "s" : ""} to 🔐 for keys your code reads`);
+  if (r.team) parts.push(`your team's vault holds ${r.team} key${r.team > 1 ? "s" : ""} this Mac can't read yet`);
   if (r.hooks) parts.push(`found ${r.hooks} webhook${r.hooks > 1 ? "s" : ""} for 🪝`);
   if (r.tracked.length) parts.push(`${r.tracked.join(", ")} ${r.tracked.length > 1 ? "are" : "is"} committed to git, so rotate those keys at the provider`);
   if (!parts.length) return null;
