@@ -1,5 +1,6 @@
 // /confirm-mac?t=<token> — the page the "Confirm this Mac" email links to (lib/mac-confirm.ts). It names the Mac and its
 // fingerprint and waits for a press: opening the link confirms nothing, so a mail scanner can't confirm a Mac.
+import { Suspense } from "react";
 import { connection } from "next/server";
 import { peekConfirm } from "@/lib/mac-confirm";
 import { serviceClient } from "@/lib/web-session";
@@ -14,9 +15,12 @@ const DONE: Record<string, string> = {
   invalid: "This link doesn't work any more. Ask again from Settings → Devices on that Mac.",
 };
 
-export default async function ConfirmMac({ searchParams }: { searchParams: Promise<{ t?: string }> }) {
+type ConfirmProps = { searchParams: Promise<{ t?: string | string[] }> };
+
+async function Confirmation({ searchParams }: ConfirmProps) {
   await connection();
-  const { t = "" } = await searchParams;
+  const query = await searchParams;
+  const t = typeof query.t === "string" ? query.t : "";
   const service = serviceClient();
   const peek = service ? await peekConfirm({ service }, t) : { state: "invalid" as const };
   if (peek.state !== "pending") return <main className={WRAP}><h1 className="text-[20px] font-semibold">🔐 Confirm this Mac</h1><p>{DONE[peek.state]}</p></main>;
@@ -35,5 +39,13 @@ export default async function ConfirmMac({ searchParams }: { searchParams: Promi
         </button>
       </form>
     </main>
+  );
+}
+
+export default function ConfirmMac(props: ConfirmProps) {
+  return (
+    <Suspense fallback={<main className={WRAP}>Checking this Mac…</main>}>
+      <Confirmation {...props} />
+    </Suspense>
   );
 }
