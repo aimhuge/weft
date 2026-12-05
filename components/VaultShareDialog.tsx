@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { VaultOrg } from "@/lib/vault-shared";
 import Modal from "./Modal";
 
@@ -14,9 +14,12 @@ export function VaultShareDialog({
   chosen,
   onPick,
   busy,
+  send = null,
   onShare,
   onClose,
 }: {
+  // Send to…: the Macs it goes to right away (components/VaultSendPicker.tsx). Missing in an older shell.
+  send?: ReactNode;
   // The vault's name, e.g. "aimhuge/weft".
   label?: string;
   // How many secrets the vault holds today.
@@ -70,6 +73,7 @@ export function VaultShareDialog({
             values, but whatever they already saw stays seen: rotate those keys at the provider.
           </li>
         </ul>
+        {send}
         <label className="flex items-start gap-2 rounded-md border border-line bg-sunken px-2.5 py-2">
           <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-0.5" />
           <span>I understand everyone in {chosen.name} can read these secrets.</span>

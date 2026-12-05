@@ -20,11 +20,15 @@ const { writeValue } = require("./vault-conflict.cjs");
 const { createManagedEnv } = require("./vault-managed-env.cjs");
 const { pushLocalSteps } = require("./vault-push-local.cjs");
 const { createSharedApi, sharedHandlers } = require("./vault-shared-api.cjs");
-const { readLocalVault, readVaultFile } = require("./vault-local.cjs");
+const { readLocalVault } = require("./vault-local.cjs");
+const { sharedDeps } = require("./vault-shared-deps.cjs");
 const { show: showRecovery, recoveryStatus } = require("./vault-recovery.cjs");
-const { listOrgs, sharedBlock } = require("./vault-shared-meta.cjs");
+const { listOrgs } = require("./vault-shared-meta.cjs");
 const { createTeamUpkeep } = require("./vault-team-link.cjs");
 const { vaultRow, showNotice, teamContext, linkAndUpkeep } = require("./vault-overview.cjs");
+const { createIncoming } = require("./vault-incoming.cjs");
+const { teamVaults } = require("./vault-team.cjs");
+const { intakeTeam } = require("./vault-intake-team.cjs");
 const { accessToken } = require("./vault-rotate.cjs");
 const { deviceMethods } = require("./device-standing.cjs");
 
@@ -67,35 +71,16 @@ function createVault({ dataDir, safeStorage, sodium, prompt, clipboard, run = gi
     const device = accountClient
       ? await registeredDevice({ accountClient, dir: dataDir, safeStorage, crypto: sodium })
       : loadDeviceKey({ dir: dataDir, safeStorage, crypto: sodium });
-    // A folder is what the drawer knows; the local id is what the file is named with. A grant's pending
-    // row names the server's vault, so a local id that isn't known here means the vault isn't ours.
-    const readVault = async (folder) => {
-      const { id, label } = await idOf(folder);
-      return readLocalVault({ dir: vaultDir, id, label, device, sodium });
-    };
-    // The local vault behind a server vault id (a pending grant names only the server's).
-    const readServerVault = async (vaultId) => {
-      const found = sync?.byVaultId?.(vaultId);
-      if (!found) throw new Error("That vault isn't on this Mac.");
-      return readLocalVault({ dir: vaultDir, id: found.id, device, sodium });
-    };
-    const adopt = async (folder, grant, shared) => {
-      const { id, label } = await idOf(folder);
-      return (await storeReady()).adopt(id, label, grant, shared);
-    };
-    // A team-linked repo's vault on this Mac, found by the repo alone (the team page knows no folder).
-    const readRepoVault = async (repo) => {
-      const id = `github:${repo}`;
-      if (!readVaultFile({ dir: vaultDir, id })) return null;
-      const vault = await readLocalVault({ dir: vaultDir, id, device, sodium });
-      return { ...vault, shared: Boolean(sharedBlock({ dir: vaultDir, id })) };
-    };
     // Push's steps: this Mac's values the team's vault has none for (electron/vault-push-local.cjs), after the API's Touch ID.
-    return createSharedApi({ readVault, readServerVault, readRepoVault, adopt, ...pushLocalSteps({ idOf, storeReady, log, onChange }), device, sodium, sync, prompt });
+    const deps = sharedDeps({ vaultDir, device, sodium, sync, idOf, storeReady, onChange });
+    return createSharedApi({ ...deps, ...pushLocalSteps({ idOf, storeReady, log, onChange }), device, sodium, sync, prompt, notifyUser, onChange });
   }
 
-  // Linked repos' chores after each overview: ask to join, seal to approved Macs, tell an admin who's waiting.
+  // Linked repos after each overview: adopt account grants, seal to approved Macs, and tell an admin who is waiting.
   const upkeep = createTeamUpkeep({ dir: vaultDir, accountClient, sharedApi, notifyUser, onChange });
+  // A vault another Mac sent here: a notification once a launch, and Realtime so it shows without a refocus.
+  const devicePublicKey = () => loadDeviceKey({ dir: dataDir, safeStorage, crypto: sodium }).publicKey;
+  const incoming = createIncoming({ dir: vaultDir, accountClient, notifyUser, onChange, lookup: () => teamVaults({ accountClient, publicKey: devicePublicKey }) });
 
   // A shared vault's recovery key (electron/vault-recovery.cjs). The vault's key is read from this
   // device's file and unwrapped here, in main; the words are made here too. A re-show is a fresh key:
@@ -196,6 +181,7 @@ function createVault({ dataDir, safeStorage, sodium, prompt, clipboard, run = gi
     close() {
       watcher.close();
       sync?.close();
+      incoming.close();
     },
 
     // One vault per project folder (folders of the same repo share one), with the rail's nudge.
@@ -208,7 +194,9 @@ function createVault({ dataDir, safeStorage, sodium, prompt, clipboard, run = gi
       await sodium.ready();
       // This Mac's standing and the team's vaults, asked even with no workspaces so the drawer can say why there's no
       // "Ask to join" (joinHint).
-      const { device, team } = await teamContext({ mac, accountClient, publicKey: () => loadDeviceKey({ dir: dataDir, safeStorage, crypto: sodium }).publicKey });
+      const { device, team } = await teamContext({ mac, accountClient, publicKey: devicePublicKey });
+      incoming.check(team);
+      incoming.watch();
       for (const folder of folders) {
         const { id, label } = await idOf(folder);
         const found = seen.get(id);
@@ -361,6 +349,13 @@ function createVault({ dataDir, safeStorage, sodium, prompt, clipboard, run = gi
       const secrets = s?.exists(id) ? s.list(id).map(({ name, environment, missing }) => ({ name, environment, missing })) : [];
       // shared: a team vault, whose server holds upper-case names only (a Vercel pull keeps the rest out).
       return { label, secrets, ...(s?.isShared(id) && { shared: true }) };
+    },
+
+    // The intake asks the team first (electron/vault-intake-team.cjs): pulls a shared vault this Mac holds, or names
+    // what a shared one it isn't in yet has values for. Names only.
+    async team(folder) {
+      const { id } = await idOf(folder);
+      return intakeTeam({ id, store: await existing(), accountClient, publicKey: devicePublicKey });
     },
 
     // A value for a thread to use without seeing it: main puts it in (electron/browser-pane.cjs) and only says

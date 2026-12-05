@@ -956,7 +956,7 @@ shows everyone's cards for it. Every member's desktop syncs it on its own, with 
 of the link, each Mac with a checkout of the repo sends that project's cards, older ones included, to the team. Unlinking
 it hands the project back to each person's own Sync switch (docs/architecture/teams.md#shared-projects).
 A linked project's 🔐 secrets are the team's too: linking it shares your vault for it (one Touch ID), and everyone on
-the team can add keys. A teammate's Mac asks to join by itself; you get a notification and approve that Mac once in the
+the team can add keys. A teammate can use Ask to join as a fallback. You get a notification and approve that Mac once in the
 🔐 drawer, and from then on it gets every project the team links. The drawer says "Shared with <team>". Unlinking stops
 new Macs from joining, but a Mac that has the keys keeps them: to cut someone off, remove them with **Rotate shared
 vaults** and change the values at the providers (docs/architecture/teams-vault.md#a-linked-repo-shares-its-vault).
@@ -1320,8 +1320,17 @@ four characters showing.
   secrets with + Add, one status line ("Shared with AimHuge · key v2", "On this Mac only · Share…", "1 Mac asks to
   join · Review", "Shared with AimHuge · 3 only on this Mac · Push" for values a join left on this Mac alone, each marked
   "this Mac" and pushed to the team with one Touch ID), the ▲ Vercel line with Pull and Push, and the To fill in list. ⚙ or the status line opens Settings →
-  Secrets on that vault: sharing, Ask to join, approving Macs, the recovery key, Import…, Locate…, .env.local, the
+  Secrets on that vault: sharing, Send to…, Accept, Ask to join, approving Macs, the recovery key, Import…, Locate…, .env.local, the
   event log and the Keychain log.
+- **Choose vaults when inviting a teammate.** In People, each shared project vault starts checked. Clear any you want to leave out, or clear them all to send a workspace-only invite. An eligible teammate can accept the included vaults on their Mac once a holder delivers them.
+- **Open shared vaults on your own Macs.** With a provisioned Weft build and shared iCloud Keychain, one user-presence check opens vaults already wrapped for your account. Otherwise, confirm the Mac and its fingerprint by email in Settings → Devices. A holder Mac delivers the keys when it comes online.
+- **Send a vault to your other Mac; it accepts.** Share… (or **Send to…** on a vault that's already shared) lists the
+  Macs it can reach, each with its fingerprint: your own other Macs, ticked, and, for a workspace admin, teammates'.
+  One Touch ID seals the vault to the ones you pick. The other Mac gets a notification and its 🔐 line reads "m5air
+  shared aimhuge/weft with this Mac · **Accept**": one Touch ID and it's open. Settings → Devices shows each Mac's own
+  fingerprint to compare. The Mac holding the vault also tells you when there's someone to send to: "You signed in to
+  Weft on Mac mini" or "Ana joined Weft on MacBook" (she works on that repo), and its 🔐 line reads "Mac mini can get it
+  · **Send to…**". **Ask to join** still works for a Mac the sender can't see yet.
 - **Provider drawers use the token you already keep in 🔐.** With no token saved, the ▲ Vercel, Supabase and
   Cloudflare drawers offer **Use VERCEL_TOKEN from aimhuge/weft** (or `SUPABASE_ACCESS_TOKEN`, `CLOUDFLARE_API_TOKEN`):
   one Touch ID, and Electron main hands the value to that provider, which checks it and seals it in the Keychain.
@@ -1333,7 +1342,7 @@ four characters showing.
 - **A Mac that can't share says why.** Opening 🔐 registers a signed-in Mac that isn't registered yet, and says so
   with **Try again** when that fails. A Mac removed in Settings → Devices reads "This Mac was removed from your account"
   in 🔐, Settings → Secrets and Settings → Devices, with **Re-add it**: one Touch ID, a new key (the removed one stays
-  distrusted), and every vault on the Mac still opens. Shared vaults need **Ask to join** again from the re-added Mac.
+  distrusted), and every vault on the Mac still opens. Shared vaults need sending to the re-added Mac again (or **Ask to join** from it).
 - **A shared vault has a recovery key: 24 words that open it when every machine is gone.** A vault shared with a
   workspace offers **Show recovery key** on its card in Settings → Secrets, which opens the vault's own page; Touch ID asks, the
   words appear in a grid to write down, and **Copy words** puts them on the clipboard for a minute. Weft keeps no

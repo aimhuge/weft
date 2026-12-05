@@ -3,11 +3,21 @@
 const { auditStatus, readAudit } = require("./keychain-audit.cjs");
 const { registerVaultEvents } = require("./vault-events-ipc.cjs");
 
+// Send to…: the Macs a vault can go to, and the send itself (one Touch ID); the other Mac only accepts.
+function registerSend(handle, shared, accountClient) {
+  // Your own Macs: where this Mac stands (iCloud Keychain, or the email path), and "Confirm this Mac by email".
+  if (shared.accountStatus) handle("vault:account-status", () => shared.accountStatus({ accountClient: accountClient() }));
+  if (shared.confirmMac) handle("vault:confirm-mac", () => shared.confirmMac({ accountClient: accountClient() }));
+  if (!shared.sendTo || !shared.sendTargets) return;
+  handle("vault:send-targets", (orgId, vaultId) => shared.sendTargets({ orgId: String(orgId), vaultId: vaultId ? String(vaultId) : null, accountClient: accountClient() }));
+  handle("vault:send-to", (vaultId, orgId, deviceIds) => shared.sendTo({ vaultId: String(vaultId), orgId: String(orgId), deviceIds: Array.isArray(deviceIds) ? deviceIds.map(String) : [], accountClient: accountClient() }));
+}
+
 /**
  * @param {{ handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => Promise<unknown>) => void }} ipcMain
  * @param {{ vault: any, isBoard: (sender: unknown) => boolean, board?: () => any, dataDir?: string,
  *   accountClient?: (() => any) | null,
- *   shared?: { grantPending: (opts: any) => Promise<unknown>, declinePending: (opts: any) => Promise<unknown>, requestJoin: (opts: any) => Promise<unknown>, join: (opts: any) => Promise<unknown>, shareLocal: (opts: any) => Promise<unknown>, shareRepo?: (opts: any) => Promise<unknown>, pushLocal?: (opts: any) => Promise<unknown>, rotate?: (opts: any) => Promise<unknown> } | null }} deps
+ *   shared?: { grantPending: (opts: any) => Promise<unknown>, declinePending: (opts: any) => Promise<unknown>, requestJoin: (opts: any) => Promise<unknown>, join: (opts: any) => Promise<unknown>, shareLocal: (opts: any) => Promise<unknown>, shareRepo?: (opts: any) => Promise<unknown>, pushLocal?: (opts: any) => Promise<unknown>, sendTargets?: (opts: any) => Promise<unknown>, sendTo?: (opts: any) => Promise<unknown>, accountStatus?: (opts: any) => Promise<unknown>, confirmMac?: (opts: any) => Promise<unknown>, rotate?: (opts: any) => Promise<unknown> } | null }} deps
  */
 function registerVault(ipcMain, { vault, isBoard, board = null, dataDir = "", accountClient = null, shared = null }) {
   const handle = (channel, fn) =>
@@ -44,6 +54,7 @@ function registerVault(ipcMain, { vault, isBoard, board = null, dataDir = "", ac
   if (accountClient && shared) {
     handle("vault:device-grant", (pendingId) => shared.grantPending({ pendingId: String(pendingId), accountClient: accountClient() }));
     handle("vault:device-decline", (pendingId) => shared.declinePending({ pendingId: String(pendingId), accountClient: accountClient() }));
+    registerSend(handle, shared, accountClient);
     handle("vault:join-request", (vaultId) => shared.requestJoin({ vaultId: String(vaultId), accountClient: accountClient() }));
     handle("vault:join", (folder, join) => shared.join({ folder: String(folder), vaultId: String(join?.vaultId), orgId: String(join?.orgId), repo: String(join?.repo), accountClient: accountClient() }));
     // A team linked a repo (Settings → Teams → Projects): this Mac's vault for it becomes the team's, after Touch ID.

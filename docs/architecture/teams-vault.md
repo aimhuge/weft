@@ -414,9 +414,81 @@ shadow is rolled back and the row is re-rendered with the server's current state
 optimistically show "saved" before the server confirms — Touch ID is the gate, and after Touch ID the
 round-trip is sub-200ms, so the optimism isn't worth the rollback code.
 
+## Vaults included with a teammate invitation
+
+The People and board-sharing invite forms on the desktop and web list the workspace’s active shared project vaults. Each box starts checked. The inviter can clear individual boxes or all of them and still invite someone to the workspace. The submitted IDs capture the choice for that invitation. Vaults created later require a separate decision.
+
+The invitation authorizes an offer to the intended teammate. Project access, current workspace membership, and an eligible device are required for delivery. Pending offers expire with the invitation. A workspace administrator or owner who holds the vault can deliver the offer while the inviter still has authority. That holder wraps the selected vault keys for the recipient’s device. The recipient uses the usual Accept action to open a vault on their Mac. The email carries the workspace link. Encryption keys stay on the devices and in their wrapped database grants.
+
+## Your own Macs
+
+Sign in to the same Weft account on each Mac. A shared vault has a random encryption key. The database stores its encrypted secret rows and separate copies of that key wrapped for authorized recipients. When a Mac adopts the vault, it saves its own device grant and pulls the encrypted rows into its local shadow. Setting up a local vault alone does not publish it.
+
+**Shared iCloud Keychain.** The signed helper stores a 256-bit account key in the data-protection Keychain under Weft’s access group. Apple’s end-to-end encrypted iCloud Keychain carries it between Macs. A holder can seal the current vault key to the account public key, creating a versioned account grant. Once that grant exists, the new Mac can open it after user presence, wrap the vault key for its own device, and pull the data with every other Mac offline. A device self-grant records a vault event. This path requires a successfully provisioned helper and a usable protected, synchronizable item. macOS rejects an item-level user-presence ACL on a synchronizable item. The signed helper therefore uses a WhenUnlocked item and enforces macOS LocalAuthentication before reading any private key bytes. The access group must be provisioned exclusively for the helper. A holder checks that the account public key matches its own Keychain item before sealing to it. See [Apple’s Security implementation](https://github.com/apple-oss-distributions/Security/blob/main/OSX/sec/Security/SecItem.m#L1536-L1540).
+
+For release verification, provision `app.weft.desktop.keychain` for `H78XB55WG8.app.weft.desktop.shared` and configure the signing identity and `WEFT_KEYCHAIN_PROFILE` for the Mac build. On a second signed-in Mac sharing that Keychain, with the holder offline, verify that canceling authentication leaves the vault closed and approving once opens the pending vaults.
+
+**Email confirmation.** Settings → Devices offers confirmation when the Keychain path is unavailable, including when this Mac registered the account key first and the existing holder uses a different Apple ID. The email names the Mac and fingerprints its registered public key. Compare that fingerprint with Settings on the physical Mac before confirming. The link is time-limited. Opening it displays the details and pressing Confirm authorizes the named device. Security is as strong as control of the account inbox. An online Mac holding the current vault key then wraps it for the confirmed device, which can adopt the vault. Until a holder comes online, Settings shows the waiting state. A confirmation alone cannot recover an encryption key if all holders are lost.
+
+**Different accounts.** A teammate explicitly sends the vault and the recipient accepts it. Ask to join remains available. GitHub tokens and magic links can authenticate a user, but their issuers know those credentials. Using either as encryption material would give the issuer access to vault data.
+
+## Sending a vault to another Mac
+
+**The main path, built 2026-12-05.** Sharing aimhuge/weft from a MacBook Air to the same user's Mac mini (so 📈 Growth
+worked there) took four presses on two Macs: Share…, Ask to join (the mini reads out a fingerprint), Approve (Touch ID),
+Open shared vault (Touch ID). The user's words: "Air shares, mini gets notified and accepts." Now it's two steps. Schema:
+`supabase/migrations/20261205091554_vault_send_device.sql`.
+
+1. **The Mac that holds the secrets sends.** Share… on a local vault now lists, under the workspace picker, the Macs the
+   vault can go to (`SendPicker` in `components/VaultSendPicker.tsx`); on a shared vault the same list is **Send to…** in
+   Settings → Secrets (`SendOffer`), and the drawer's status line reads "Shared with AimHuge · key v2 · Send to…". The list is
+   `vault_send_targets(org, vault?)`: the caller's own other desktop Macs, and, for a workspace admin, every member's, minus
+   the Macs that already hold the vault at its current key. Your own Macs start ticked. Each row shows the Mac's name, whose
+   it is and its fingerprint. One Touch ID names every destination ("send every key in aimhuge/weft to Mac mini"), and main
+   seals the vault key to each (`sendTo` in `electron/vault-send.cjs`, through `wrapForDevice`), one `send_vault_device`
+   each. A Mac that fails (removed, its key changed) doesn't stop the rest; the toast says which.
+2. **The other Mac is told and accepts.** `send_vault_device` writes the `vault_grants` row with `granted_by_device`, so
+   `incoming_vault_shares()` can say which Mac sent it. `teamVaults` puts that on the join as `from`, and the drawer's status
+   line reads "**m5air shared aimhuge/weft with this Mac · Accept**"; Accept runs in place (Touch ID, the existing `adopt`
+   in `electron/vault-store-shared.cjs`), and Settings → Secrets shows the same words with an Accept button (`JoinOffer`).
+   `electron/vault-incoming.cjs` posts a native notification once a launch ("🔐 A vault was sent to this Mac") from each
+   overview and from Realtime on `vault_grants` inserts (RLS hands a user only their own devices' grants; the public key
+   picks this Mac's), and reloads the board's vaults so the line shows without a refocus. A vault already opened here
+   (`<hash>.shared.json` exists) is never announced. The receiving Mac needs the project on its board to accept: the
+   accept writes into that folder's vault.
+
+**The holder is told who can get it** (added the same day, from review: "you signed in to a new computer with Weft:
+grant it your secrets", "your teammate joined Weft with project X"). After each overview the team upkeep runs
+`createSendOffers` (`electron/vault-send-offers.cjs`): for every shared vault on this Mac's board it asks
+`vault_send_targets` for the Macs that could get it and don't, seen in the last 30 days or not reported yet. A Mac it
+hasn't told about for that vault (kept in `~/.weft/vault/send-offered.json`) gets one notification: "🔐 You signed in to
+Weft on Mac mini · Send it aimhuge/weft's secrets?", or, for an admin, "🔐 Ana joined Weft on MacBook · They work on
+aimhuge/weft. Send them its secrets?". The same list is the vault's `sendable`, and the drawer's line reads "Mac mini can
+get it · **Send to…**", which opens the picker in place. `20261205092859_vault_send_targets_repo.sql` limits a teammate's
+Macs to members who can use the vault's repo (`can_use_repo`), so the nudge never names a Mac the send would refuse.
+
+**Who may send to whom.** The sender's own Mac must hold the vault at its current key version (`p_from_device`, checked
+against `vault_grants`). Your own other Macs: any member who holds the key. A teammate's Mac: workspace admins only, and
+only a member who can use the repo (`can_use_repo`), the same rule as `trusted_vault_gaps`. A send answers any open Ask to
+join from that Mac (its `pending_device_grants` row is deleted). `vault_events` logs `device.added` with `sent: true`.
+
+**What the trust rests on.** The fingerprint check moved from the receiver to the sender's picker: the sender sees the
+destination's fingerprint, worked out in main from the public key the server serves (never the stored `fingerprint`
+column, never a key the board hands in), and the receiver shows its own in **Settings → Devices** ("This Mac's vault
+fingerprint", `ThisMacFingerprint`) to compare. `sendTo` re-reads the targets in main and seals only to keys from that
+list; `send_vault_device` refuses when the device's key on the server isn't `p_public_key` any more, so what the sender
+compared is what got the vault. As with Ask to join, this is trust on first use of Supabase serving the right public
+key: a server that swapped a Mac's key would show a different fingerprint, which only a user who compares catches. For
+your own two Macs on one desk that comparison is a glance; for a teammate it's worth reading out.
+
+**Ask to join stays** for a Mac the sender can't see yet (registered after the share, or a non-admin's teammate), but
+it's no longer the main path: the drawer's line for it reads "Shared from another Mac; send it here from there, or Ask
+to join", and the "nothing shared" hint says to press Share… on the Mac that has the secrets and send it here. The
+"N only on this Mac · Push" flow after an accept is unchanged.
+
 ## Joining a shared vault
 
-**This is the path that runs.** Built 2026-10-31, in the 🔐 drawer, with the functions in
+**The fallback path since 2026-12-05** (Sending a vault to another Mac, above, is the main one). Built 2026-10-31, in the 🔐 drawer, with the functions in
 `supabase/migrations/20261031094535_vault_device_requests.sql`. The older fingerprint-paste flow described
 in "Granting a teammate's devices" stopped at a pending row: nothing on either Mac ever finished it, so its forms
 (`AddDeviceForm`, `PendingGrantForm` and their `client.ts`) were removed from the Devices page on 2026-11-08. That
@@ -464,7 +536,7 @@ means the lookup ran, so a repo missing from `joins` has no shared vault in any 
 
 - signed out: "Sign in to see this vault from your other Macs." with a Sign in that runs the account menu's
   GitHub sign-in, and reloads the drawer on the `weft:account` event so Ask to join can appear;
-- `none`: "Not shared yet: press Share… on the Mac that has these secrets, then Ask to join here." Only on a
+- `none`: "Not shared yet: press Share… on the Mac that has these secrets and send it to this Mac." Only on a
   vault holding no values on this Mac: the Mac that has them is the one to press Share…, and needn't be told;
 - `error`: "Couldn't check for a shared vault (offline?)", never "not shared".
 
@@ -486,10 +558,7 @@ admin's approval, but only once for the team, not once per vault. The schema is
    now create the team's vault, so the first teammate with keys on their Mac starts it (the drawer's Share… offers the
    linked team first, `shareOfferOrg` in `lib/vault-shared.ts`). Writing secrets into a joined vault was already open
    to every member (`vault_secrets`' member policies).
-3. **Teammates' Macs ask on their own.** After each overview (window focus, folder change), `createTeamUpkeep` in
-   `electron/vault-team-link.cjs` runs in the background: a Mac on a linked repo whose vault the team shares, and that
-   isn't in it, calls `request_vault_device` by itself, once per vault (`team-asked.json` beside the vault files, so a
-   declined request isn't sent again; "Ask to join" stays in the drawer).
+3. **Ask to join is available in the drawer.** A teammate can request a grant when a holder has not already sent the vault. Opening the drawer leaves that choice with the user.
 4. **The admin approves a Mac once.** A notification ("A teammate's Mac wants your team's secrets") tells an admin a
    Mac is waiting; Approve in the 🔐 drawer is the existing fingerprint check and Touch ID. `grant_vault_device` now
    also writes `team_trusted_devices (org, device, public_key)`, as does `share_vault` for the Mac that made the vault.

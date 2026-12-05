@@ -23,15 +23,16 @@ function message(err: unknown): string {
 
 // The team for one workspace, and actions that reload it after a change so a new invite shows in the list.
 function useWebTeam(orgSlug: string) {
-  const [state, setState] = useState<Loaded>({ kind: "loading" });
+  const [loaded, setLoaded] = useState<{ slug: string; state: Loaded } | null>(null);
+  const state: Loaded = loaded?.slug === orgSlug ? loaded.state : { kind: "loading" };
   const [reload, setReload] = useState(0);
   const refresh = useCallback(() => setReload((n) => n + 1), []);
 
   useEffect(() => {
     let live = true;
     boardShareTeam(orgSlug).then(
-      (team) => live && setState({ kind: "ok", team }),
-      (err: unknown) => live && setState({ kind: "error", message: message(err) }),
+      (team) => live && setLoaded({ slug: orgSlug, state: { kind: "ok", team } }),
+      (err: unknown) => live && setLoaded({ slug: orgSlug, state: { kind: "error", message: message(err) } }),
     );
     return () => {
       live = false;
@@ -41,8 +42,8 @@ function useWebTeam(orgSlug: string) {
   const base = webTeamActions(orgSlug);
   const actions: TeamClientActions = {
     ...base,
-    invite: async (email, role) => {
-      const result = await base.invite(email, role);
+    invite: async (...args) => {
+      const result = await base.invite(...args);
       if (result.ok) refresh();
       return result;
     },

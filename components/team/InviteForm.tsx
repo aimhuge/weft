@@ -16,13 +16,18 @@
 // state — onSubmit + e.preventDefault() because React 19 resets a form
 // after its <form action>, which would throw away the picked role along
 // with the email.
-import { useState, useTransition, type SubmitEvent } from "react";
-import type { RoleOption as RoleOptionBase, TeamClientActions, TeamRole } from "@/lib/team-types";
+import { useState, useTransition, type ReactNode, type SubmitEvent } from "react";
+import type { RoleOption as RoleOptionBase, TeamClientActions, TeamInvite, TeamInviteVault, TeamRole } from "@/lib/team-types";
 import { track } from "@/lib/analytics";
+import { pendingForEmail, useInviteVaults } from "./InviteVaults";
 
 export type RoleOption = RoleOptionBase;
 
 export type InviteActionState = { ok: boolean; message?: string };
+
+function initialRole(defaultRole: TeamRole | undefined, roles: RoleOption[]): TeamRole {
+  return defaultRole ?? roles[0]?.role ?? "member";
+}
 
 // "@ada" or "ada" (no @ sign of an email) is a GitHub login, when the page can look one up.
 export function typedLogin(value: string): string | null {
@@ -37,17 +42,24 @@ export function InviteForm({
   defaultRole,
   actions,
   resolveLogin,
+  vaults,
+  pendingInvites,
+  suggestions,
 }: {
   roleOptions: RoleOption[];
   defaultRole?: TeamRole;
   actions: TeamClientActions;
   // The desktop looks a GitHub login's public email up through gh, so you can invite by @login; the web can't.
   resolveLogin?: (login: string) => Promise<string | null>;
+  vaults?: TeamInviteVault[];
+  pendingInvites?: TeamInvite[];
+  suggestions?: (invite: TeamClientActions["invite"]) => ReactNode;
 }) {
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<TeamRole>(defaultRole ?? roleOptions[0]?.role ?? "member");
+  const [role, setRole] = useState<TeamRole>(() => initialRole(defaultRole, roleOptions));
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<InviteActionState>({ ok: false });
+  const { invite, picker } = useInviteVaults(vaults, actions, pendingForEmail(pendingInvites, email));
 
   function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -60,7 +72,12 @@ export function InviteForm({
         setMessage({ ok: false, message: `@${login} hides their email on GitHub. Type their email instead.` });
         return;
       }
-      const result = await actions.invite(to, role);
+      if (login && pendingForEmail(pendingInvites, to)) {
+        setEmail(to);
+        setMessage({ ok: true, message: "This address has a pending invite. Review its vaults before sending again." });
+        return;
+      }
+      const result = await invite(to, role);
       setMessage({ ok: result.ok, message: result.message });
       if (result.ok) {
         track("team_invite_sent", { role });
@@ -72,7 +89,7 @@ export function InviteForm({
   const currentRole = roleOptions.find((o) => o.role === role) ?? roleOptions[0];
   const text = message.message;
 
-  return (
+  const form = (
     <form onSubmit={handleSubmit} className="wz-inviteForm" noValidate>
       <div className="wz-inviteRow">
         <div className="wz-inviteField">
@@ -114,6 +131,7 @@ export function InviteForm({
           {currentRole.description}
         </p>
       ) : null}
+      {picker}
       <div>
         <button type="submit" className="wz-inviteSubmit" disabled={pending || !email.trim()}>
           {pending ? "Sending…" : "Send invite"}
@@ -129,4 +147,5 @@ export function InviteForm({
       ) : null}
     </form>
   );
+  return <>{form}{suggestions?.(invite)}</>;
 }

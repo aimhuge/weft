@@ -1,7 +1,7 @@
 {
   "name": "weft",
   "productName": "Weft",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "description": "A board for your AI",
   "author": "Alex Miller <fotoflo@gmail.com>",
   "license": "SEE LICENSE IN LICENSE",
@@ -48,7 +48,8 @@
     "r2:backfill": "jiti scripts/r2-backfill.ts",
     "changelog:release": "jiti scripts/changelog-release.ts",
     "check:worker-engine": "node scripts/check-worker-engine.mjs",
-    "dist:win": "node scripts/dist-win.mjs"
+    "dist:win": "node scripts/dist-win.mjs",
+    "keychain:build": "node scripts/build-keychain-helper.mjs"
   },
   "dependencies": {
     "@aimhuge/admin": "github:aimhuge/components#v0.7.0&path:/packages/admin",
@@ -176,6 +177,7 @@
       "node_modules/node-pty/prebuilds/**/*"
     ],
     "npmRebuild": false,
+    "beforePack": "./scripts/build-keychain-helper.mjs",
     "extraResources": [
       {
         "from": ".next-dist/standalone",
@@ -249,6 +251,13 @@
       "deleteAppDataOnUninstall": false
     },
     "mac": {
+      "extraResources": [
+        {
+          "from": "native/keychain/build/packaged",
+          "to": "keychain"
+        }
+      ],
+      "signIgnore": ["WeftKeychain\\.app(?:/|$)"],
       "target": [
         {
           "target": "dmg",

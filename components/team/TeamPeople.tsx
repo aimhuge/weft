@@ -65,10 +65,18 @@ export function TeamPeople({
       </div>
       {team.canManage && inviting ? (
         <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
-          <InviteForm roleOptions={roleOptions} defaultRole={defaultRole} actions={actions} resolveLogin={resolveLogin} />
-          {repos.length > 0 || githubOrg ? (
-            <ProjectPeople repos={repos} org={githubOrg ?? undefined} members={team.members} pending={team.pending} actions={actions} roleOptions={roleOptions} />
-          ) : null}
+          <InviteForm
+            key={team.org.id}
+            roleOptions={roleOptions}
+            defaultRole={defaultRole}
+            actions={actions}
+            resolveLogin={resolveLogin}
+            vaults={team.inviteVaults}
+            pendingInvites={team.pending}
+            suggestions={(invite) => repos.length > 0 || githubOrg ? (
+              <ProjectPeople repos={repos} org={githubOrg ?? undefined} members={team.members} pending={team.pending} actions={{ ...actions, invite }} roleOptions={roleOptions} />
+            ) : null}
+          />
           {pending.length > 0 ? <PendingInvites invites={pending} roleLabels={team.roleLabels} actions={actions} /> : null}
         </div>
       ) : null}

@@ -3,15 +3,28 @@
 // admin. Metadata only: no key, no ciphertext, no wrapped key.
 const { fingerprint, normalizeFingerprint } = require("./device-fingerprint.cjs");
 
-// This Mac's standing on each vault, by repo.
-function joinsFrom({ vaults, grants, asked, publicKey }) {
+// The Mac that sent each vault to this one (Send to… on another Mac), by vault id.
+function sendersFrom(rows, publicKey) {
+  const from = new Map();
+  for (const r of rows) if (r.device_public_key === publicKey) from.set(r.vault_id, { device: r.from_device ?? "", person: r.from_person ?? "" });
+  return from;
+}
+
+/**
+ * This Mac's standing on each vault, by repo. A granted vault another Mac sent here says which (`from`).
+ * @param {{ vaults: any[], grants: any[], asked: any[], publicKey: string, incoming?: any[] }} deps
+ * @returns {Map<string, import("../lib/vault-shared").VaultJoin>}
+ */
+function joinsFrom({ vaults, grants, asked, publicKey, incoming = [] }) {
   const mine = fingerprint(publicKey);
   const granted = new Set(grants.filter((g) => g.device?.public_key === publicKey).map((g) => g.vault_id));
   const pending = new Set(asked.filter((p) => normalizeFingerprint(p.target_fingerprint) === mine).map((p) => p.vault_id));
+  const senders = sendersFrom(incoming, publicKey);
   const joins = new Map();
   for (const v of vaults) {
     const state = granted.has(v.id) ? "granted" : pending.has(v.id) ? "asked" : "none";
-    joins.set(v.repo, { vaultId: v.id, orgId: v.org_id, repo: v.repo, state, fingerprint: mine });
+    const from = state === "granted" && senders.get(v.id);
+    joins.set(v.repo, { vaultId: v.id, orgId: v.org_id, repo: v.repo, state, fingerprint: mine, ...(from && { from }) });
   }
   return joins;
 }
@@ -45,14 +58,15 @@ async function teamVaults({ accountClient, publicKey: keyOf }) {
   try {
     const publicKey = typeof keyOf === "function" ? keyOf() : keyOf;
     if (!publicKey) return none("error");
-    const [vaults, grants, asked, waiting] = await Promise.all([
+    const [vaults, grants, asked, waiting, incoming] = await Promise.all([
       db.from("vaults").select("id, org_id, repo"),
       db.from("vault_grants").select("vault_id, device:devices(public_key)"),
       db.from("pending_device_grants").select("vault_id, target_fingerprint").eq("status", "accepted"),
       db.rpc("pending_vault_devices"),
+      db.rpc("incoming_vault_shares"),
     ]);
     if (vaults.error) return none("error");
-    return { joins: joinsFrom({ vaults: vaults.data ?? [], grants: grants.data ?? [], asked: asked.data ?? [], publicKey }), requests: requestsFrom(waiting.data ?? []) };
+    return { joins: joinsFrom({ vaults: vaults.data ?? [], grants: grants.data ?? [], asked: asked.data ?? [], publicKey, incoming: incoming?.data ?? [] }), requests: requestsFrom(waiting.data ?? []) };
   } catch {
     return none("error");
   }
@@ -74,4 +88,4 @@ function joinHintFor({ id, shared, join, reason, secrets, device }) {
   return secrets.some((e) => !e.missing) ? undefined : "none";
 }
 
-module.exports = { joinHintFor, teamVaults };
+module.exports = { joinHintFor, teamVaults, joinsFrom };

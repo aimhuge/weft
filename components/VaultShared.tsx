@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import { ACCOUNT_EVENT, useAccount } from "@/lib/use-account";
 import type { VaultBridge, VaultSummary } from "@/lib/vault-view";
 import { pushedText } from "@/lib/vault-status";
-import { JOIN_HINTS, keyVersionTitle, sharedLabel, shareTargets, type VaultDeviceRequest, type VaultJoin, type VaultJoinHint, type VaultOrg } from "@/lib/vault-shared";
+import { JOIN_HINTS, keyVersionTitle, receivedText, sharedLabel, shareTargets, type VaultDeviceRequest, type VaultJoin, type VaultJoinHint, type VaultOrg } from "@/lib/vault-shared";
 import { DeviceStandingLine } from "./DeviceStanding";
 import Icon from "./Icon";
 import { VaultShareDialog } from "./VaultShareDialog";
+import { useShareSend } from "./VaultSendPicker";
 
 // The shared vault's pieces of the 🔐 drawer (docs/architecture/teams-vault.md, "What the 🔐 drawer
 // shows"): the badge on a shared vault's header and the Share… that offers a local one to a workspace.
@@ -74,6 +75,8 @@ export function ShareOffer({
   }
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState(org?.id ?? "");
+  // The Macs the vault goes to right after it's shared: your other Macs ticked, so they only have to accept.
+  const send = useShareSend(bridge, picked, open);
   const share = bridge?.share?.bind(bridge);
   if (!share || !org) return null;
   const choices = shareTargets(orgs ?? [], repo);
@@ -83,7 +86,8 @@ export function ShareOffer({
     if (!repo) return;
     setBusy(true);
     try {
-      const { keptLocal } = await share(folder, chosen.id, repo, label);
+      const { keptLocal, vaultId } = await share(folder, chosen.id, repo, label);
+      await send.sendAfter(vaultId, chosen.id, notify);
       setOpen(false);
       onShared();
       if (keptLocal?.length) notify(new Error(`Shared. ${keptLocal.join(", ")} stayed on this Mac: the team vault only takes upper-case names.`));
@@ -113,6 +117,7 @@ export function ShareOffer({
           chosen={chosen}
           onPick={setPicked}
           busy={busy}
+          send={send.picker}
           onShare={() => void run()}
           onClose={() => setOpen(false)}
         />
@@ -159,9 +164,9 @@ export function JoinOffer({ folder, join, bridge, onDone, notify }: { folder: st
   return (
     <div className={BANNER}>
       <div className="flex items-center gap-1.5">
-        <span className="min-w-0 flex-1">{granted ? "An admin approved this Mac." : "Your team shares this vault. This Mac isn't in it yet."}</span>
+        <span className="min-w-0 flex-1">{granted ? `${receivedText(join)}.` : "Shared from another Mac. Send it here from there (Send to…), or ask an admin:"}</span>
         <button type="button" disabled={busy} className={ACT} onClick={() => void run(() => (granted ? open(folder, join) : requestJoin(join.vaultId)))}>
-          {granted ? "Open shared vault" : "Ask to join"}
+          {granted ? (join.from ? "Accept" : "Open shared vault") : "Ask to join"}
         </button>
       </div>
     </div>

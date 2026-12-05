@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fingerprint } from "./device-fingerprint.cjs";
-import { joinHintFor, teamVaults } from "./vault-team.cjs";
+import { joinHintFor, joinsFrom, teamVaults } from "./vault-team.cjs";
 
 const KEY = Buffer.alloc(32, 7).toString("base64");
 const OTHER = Buffer.alloc(32, 9).toString("base64");
@@ -66,6 +66,26 @@ describe("teamVaults", () => {
 
   it("knows a shell with no account client checked nothing", async () => {
     expect((await teamVaults({ publicKey: KEY })).reason).toBe("no-account");
+  });
+});
+
+describe("joinsFrom", () => {
+  const vaults = [{ id: "v1", org_id: "o1", repo: "a/b" }];
+  const grants = [{ vault_id: "v1", device: { public_key: KEY } }];
+
+  it("says which Mac sent a vault to this one", () => {
+    const incoming = [
+      { vault_id: "v1", device_public_key: KEY, from_device: "m5air", from_person: "Alex" },
+      { vault_id: "v1", device_public_key: OTHER, from_device: "elsewhere", from_person: "Alex" },
+    ];
+    expect(joinsFrom({ vaults, grants, asked: [], publicKey: KEY, incoming }).get("a/b")?.from).toEqual({ device: "m5air", person: "Alex" });
+  });
+
+  it("has no sender for a send to the user's other Mac, or for a vault not granted here", () => {
+    const toOther = [{ vault_id: "v1", device_public_key: OTHER, from_device: "m5air", from_person: "Alex" }];
+    expect(joinsFrom({ vaults, grants, asked: [], publicKey: KEY, incoming: toOther }).get("a/b")?.from).toBeUndefined();
+    const mine = [{ vault_id: "v1", device_public_key: KEY, from_device: "m5air", from_person: "Alex" }];
+    expect(joinsFrom({ vaults, grants: [], asked: [], publicKey: KEY, incoming: mine }).get("a/b")).not.toHaveProperty("from");
   });
 });
 

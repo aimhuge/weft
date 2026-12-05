@@ -68,12 +68,16 @@ const rowsOf = <T>(data: unknown): T[] => (Array.isArray(data) ? (data as T[]) :
 async function readRows(ctx: TeamContext, repos: string[], members: TeamMember[]): Promise<VaultRows> {
   const memberIds = members.map((m) => m.userId);
   const [{ data: vaults, error }, { data: local }] = await Promise.all([
-    ctx.service.from("vaults").select("id, repo, current_key_version").eq("org_id", ctx.org.id).in("repo", repos),
+    ctx.service.from("vaults").select("id, repo, current_key_version").eq("org_id", ctx.org.id).is("grants_closed_at", null),
     // A database without devices.local_vaults yet answers an error, and no Mac is named.
     ctx.service.from("devices").select("name, user_id, last_seen_at, local_vaults").in("user_id", memberIds).is("revoked_at", null).overlaps("local_vaults", repos),
   ]);
   if (error) throw new Error(error.message);
-  const ids = rowsOf<VaultRow>(vaults).map((v) => v.id);
+  // Older shared rows can retain GitHub's capitalization. Filter to visible linked
+  // repos before querying any devices, grants, or asks for their vaults.
+  const visible = new Set(repos);
+  const linked = rowsOf<VaultRow>(vaults).filter((v) => typeof v.repo === "string" && visible.has(v.repo.toLowerCase()));
+  const ids = linked.map((v) => v.id);
   const none = Promise.resolve({ data: [] as unknown[] });
   const [{ data: grants }, { data: asks }] = await Promise.all([
     ids.length ? ctx.service.from("vault_grants").select("vault_id, key_version, device:devices(id, name, user_id, fingerprint, last_seen_at, revoked_at)").in("vault_id", ids) : none,
@@ -87,7 +91,7 @@ async function readRows(ctx: TeamContext, repos: string[], members: TeamMember[]
       : none,
   ]);
   return {
-    vaults: rowsOf<VaultRow>(vaults),
+    vaults: linked,
     grants: rowsOf<GrantRow>(grants),
     asks: rowsOf<AskRow>(asks),
     local: rowsOf<LocalRow>(local),

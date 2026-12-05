@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { cleanBlanks, intakeVault as untyped } from "./vault-intake.cjs";
+import { intakeTeam } from "./vault-intake-team.cjs";
 
 // electron/vault-intake.cjs: the 🔐 side of the project intake, against a fake vault. Only the .env file's
 // presence is real (findEnvFiles reads the folder); what the vault's scan says about it is the fake's.
@@ -20,7 +21,7 @@ function fakeVault({ files = [], rows = [], names = [] }: { files?: File[]; rows
   return {
     scan: vi.fn(() => Promise.resolve({ files, rows })),
     importPicks: vi.fn(() => Promise.resolve()),
-    names: vi.fn(() => Promise.resolve({ secrets: names.map((name) => ({ name })) })),
+    names: vi.fn(() => Promise.resolve({ secrets: names.map((name) => ({ name, environment: "development" })) })),
     addBlanks: vi.fn(() => Promise.resolve()),
     notify: vi.fn(),
   };
@@ -33,6 +34,47 @@ const intakeVault = untyped as (vault: unknown, folder: string, opts?: { blanks?
 const row = (name: string, status = "new", over: Partial<Row> = {}): Row => ({ file: ".env.local", name, environment: "development", status, ticked: true, ...over });
 
 describe("intakeVault", () => {
+  it("refreshes the shared vault before scanning or importing from files", async () => {
+    const base = fakeVault({ names: ["TEAM_KEY"] });
+    const store = { isShared: () => true, pull: vi.fn().mockResolvedValue({}) };
+    const vault = { ...base, team: () => intakeTeam({ id: "github:org/repo", store, publicKey: "" }) };
+    const result = await intakeVault(vault, folder(true), { blanks: [{ name: "TEAM_KEY", source: "code" }] });
+    expect(store.pull).toHaveBeenCalledBefore(base.scan);
+    expect(result.blanked).toEqual([]);
+    expect(vault.addBlanks).not.toHaveBeenCalled();
+  });
+
+  it("discovers team-held names even after a prior blank was offered, keeping production-only values out of development", async () => {
+    const vault = {
+      ...fakeVault(),
+      team: vi.fn().mockResolvedValue({ join: { repo: "org/app" }, held: ["SHARED"] }),
+      names: vi.fn().mockResolvedValue({ secrets: [{ name: "ENV_KEY", environment: "production" }] }),
+    };
+    const result = await intakeVault(vault, folder(false), {
+      blanks: ["SHARED", "ENV_KEY"].map((name) => ({ name, source: "code" })),
+      skip: ["blank\nSHARED"],
+    });
+    expect(result).toMatchObject({ team: { names: ["SHARED"] }, blanked: ["ENV_KEY"] });
+  });
+
+  it("queries accessible development row metadata and filters out server blanks", async () => {
+    const meta = {
+      eq: vi.fn().mockReturnThis(),
+      then: (done: (r: unknown) => void) => done({ data: [{ name: "SHARED", is_blank: false }, { name: "EMPTY", is_blank: true }] }),
+    };
+    const select = vi.fn().mockReturnValue(meta);
+    const db = {
+      from: (table: string) => table === "vault_secrets" ? { select } : {
+        select: () => ({ data: table === "vaults" ? [{ id: "v", repo: "org/app", org_id: "o" }] : [], eq: () => ({ data: [] }) }),
+      },
+      rpc: () => ({ data: [] }),
+    };
+    const result = await intakeTeam({ id: "github:org/app", store: null, accountClient: { supabase: db }, publicKey: Buffer.alloc(32).toString("base64") });
+    expect(result.held).toEqual(["SHARED"]);
+    expect(select).toHaveBeenCalledWith("name, is_blank");
+    expect(meta.eq.mock.calls).toEqual([["vault_id", "v"], ["environment", "development"]]);
+  });
+
   it("never takes in a file found beside the project, and leaves its names to become blanks", async () => {
     const away = "../app-build/.env.local";
     const vault = fakeVault({ files: [{ file: ".env.local" }, { file: away, elsewhere: true }], rows: [row("OWN"), row("KEY", "new", { file: away })] });

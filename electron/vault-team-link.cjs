@@ -4,14 +4,10 @@
 //
 //   linkedRepos   which of the drawer's repos a team has linked (public.team_orgs_for_repos), so the drawer can say
 //     "Shared with <team>" and offer the share to any member, not only an admin.
-//   autoAsk       a Mac on a linked repo the team already shares asks to join by itself, once per vault (a failed ask is
-//     retried a few minutes later). A Mac the team
-//     already trusts is then sealed the key by whoever holds it (sealTrusted in electron/vault-shared-api.cjs).
 //   newRequests   the Macs waiting on an admin that this Mac hasn't told the admin about yet, for a notification.
 //
 // Metadata only: repo names, vault and request ids, a person's and a Mac's name. No key, no ciphertext.
-const fs = require("node:fs");
-const path = require("node:path");
+const { createSendOffers } = require("./vault-send-offers.cjs");
 
 /** @typedef {import("../lib/vault-shared").VaultJoin} VaultJoin */
 /** @typedef {import("../lib/vault-shared").VaultDeviceRequest} VaultDeviceRequest */
@@ -35,61 +31,6 @@ async function linkedRepos({ accountClient, repos }) {
     // Offline, or a server without the function: no links.
   }
   return linked;
-}
-
-// The vaults this Mac already asked to join by itself, kept so a declined request isn't sent again on every focus.
-// After a decline, "Ask to join" in the drawer is still there to press by hand.
-function askedStore(dir) {
-  const file = path.join(dir, "team-asked.json");
-  const read = () => {
-    try {
-      const list = JSON.parse(fs.readFileSync(file, "utf8"));
-      return new Set(Array.isArray(list) ? list.map(String) : []);
-    } catch {
-      return new Set();
-    }
-  };
-  return {
-    has: (vaultId) => read().has(vaultId),
-    add(vaultId) {
-      const all = read();
-      all.add(vaultId);
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(file, JSON.stringify([...all]));
-    },
-  };
-}
-
-// The upkeep runs after every overview (each focus), so a failed ask waits this long before it's tried again.
-const RETRY_MS = 5 * 60 * 1000;
-
-/**
- * Ask to join every vault the team shares for a linked repo this Mac has and isn't in yet, once each. Only an ask
- * that went through is remembered in `asked`; a failed one (a server hiccup, offline) goes in `failed` with its time
- * and is tried again on the first check RETRY_MS later. Its first failure is logged, the retries that follow aren't.
- *
- * @param {{ joins: Map<string, VaultJoin>, linked: Map<string, string>, asked: { has: (id: string) => boolean, add: (id: string) => void },
- *   requestJoin: (vaultId: string) => Promise<unknown>, failed?: Map<string, number>, at?: number, warn?: (line: string) => void }} deps
- * @returns {Promise<string[]>} the vault ids asked for now
- */
-async function autoAsk({ joins, linked, asked, requestJoin, failed = new Map(), at = Date.now(), warn = console.warn }) {
-  const now = [];
-  for (const join of joins.values()) {
-    if (join.state !== "none" || linked.get(join.repo.toLowerCase()) !== join.orgId || asked.has(join.vaultId)) continue;
-    const last = failed.get(join.vaultId);
-    if (last !== undefined && at - last < RETRY_MS) continue;
-    try {
-      await requestJoin(join.vaultId);
-    } catch (err) {
-      if (last === undefined) warn(`Couldn't ask to join team vault ${join.vaultId}, trying again later: ${/** @type {Error} */ (err)?.message ?? err}`);
-      failed.set(join.vaultId, at);
-      continue;
-    }
-    failed.delete(join.vaultId);
-    asked.add(join.vaultId);
-    now.push(join.vaultId);
-  }
-  return now;
 }
 
 /**
@@ -136,34 +77,42 @@ async function linkedOf({ accountClient, vaults, orgs }) {
 }
 
 /**
- * The chores after each overview, one run at a time and in the background, so the drawer never waits on them: ask
- * to join linked vaults, seal the vaults this Mac holds to Macs the team approved once, and notify an admin of Macs
- * still waiting. When something changed, the board loads the vaults again (onChange), which runs this once more and
+ * The chores after each overview, one run at a time and in the background, so the drawer never waits on them: seal the vaults this Mac holds to Macs the team approved once, and notify an admin of Macs
+ * still waiting, and tell the user about Macs that could newly get a vault this Mac holds (electron/vault-send-offers.cjs).
+ * When something changed, the board loads the vaults again (onChange), which runs this once more and
  * finds nothing left to do.
  *
  * @param {{ dir: string, accountClient?: any, sharedApi: () => Promise<any>, notifyUser: (n: { title: string, body: string }) => void,
  *   onChange: (folder: string) => void }} deps
  */
 function createTeamUpkeep({ dir, accountClient, sharedApi, notifyUser, onChange }) {
-  const asked = askedStore(dir);
-  // Failed asks by vault id → when, for autoAsk's retry wait; a fresh launch tries them all again.
-  const failed = new Map();
   const told = new Set();
+  const offers = createSendOffers({ dir, accountClient, notifyUser, onChange });
+  // This Mac's standing with its account's other Macs, from the last upkeep: iCloud Keychain, or the email path's state.
+  let account = null;
   let running = null;
-  async function once(team, linked, folder) {
+  async function once(team, folder, vaults) {
     const api = await sharedApi();
-    const now = await autoAsk({ joins: team.joins, linked, asked, failed, requestJoin: (vaultId) => api.requestJoin({ vaultId, accountClient }) });
     const { sealed } = await api.sealTrusted({ accountClient });
+    await api.sealInvitations?.({ accountClient }).catch(() => 0);
     // A sealed Mac's request is gone on the next load; telling the admin about it now would be a false alarm.
     const notice = sealed ? null : requestNotice(newRequests(team.requests, told));
     if (notice) notifyUser(notice);
-    if ((now.length || sealed) && folder) onChange(folder);
+    if (sealed && folder) onChange(folder);
+    await offers.check(api, vaults);
+    // Your own Macs: seal to the account key, open from it, seal to Macs confirmed by email (electron/vault-account.cjs).
+    const before = JSON.stringify(account);
+    account = (await api.accountUpkeep?.({ accountClient }).catch(() => null)) ?? account;
+    if (folder && JSON.stringify(account) !== before) onChange(folder);
   }
   return {
+    // The Macs a held vault can go to, from the last check: the drawer's "Mac mini can get it · Send to…".
+    sendable: offers.sendable,
+    account: () => account,
     /** @param {{ joins: Map<string, VaultJoin>, requests: Map<string, VaultDeviceRequest[]> }} team */
-    run(team, linked, folder) {
+    run(team, _linked, folder, vaults = []) {
       if (!accountClient || running) return running;
-      running = once(team, linked, folder)
+      running = once(team, folder, vaults)
         .catch(() => null)
         .finally(() => {
           running = null;
@@ -173,4 +122,4 @@ function createTeamUpkeep({ dir, accountClient, sharedApi, notifyUser, onChange 
   };
 }
 
-module.exports = { RETRY_MS, linkedRepos, linkedOf, askedStore, autoAsk, newRequests, requestNotice, createTeamUpkeep };
+module.exports = { linkedRepos, linkedOf, newRequests, requestNotice, createTeamUpkeep };

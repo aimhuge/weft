@@ -16,11 +16,21 @@ describe("vaultStatus", () => {
   it("walks a join: not asked, asked, approved", () => {
     expect(vaultStatus(v({ join: join("none") }))?.action).toBe("Ask to join");
     expect(vaultStatus(v({ join: join("asked") }))).toMatchObject({ action: "Details", tone: "quiet" });
-    expect(vaultStatus(v({ join: join("granted") }))?.action).toBe("Open shared vault");
+    expect(vaultStatus(v({ join: join("granted") }))).toMatchObject({ text: "An admin approved this Mac", action: "Open shared vault", accept: true });
+  });
+
+  it("says which Mac sent a vault here, with Accept in place", () => {
+    expect(vaultStatus(v({ join: { ...join("granted"), from: { device: "m5air", person: "Alex" } } }))).toEqual({ text: "m5air shared o/web with this Mac", action: "Accept", tone: "accent", accept: true });
+  });
+
+  it("offers Send to… in place when a Mac can newly get a shared vault", () => {
+    expect(vaultStatus(v({ shared, sendable: ["Mac mini"] }))).toEqual({ text: "Mac mini can get it", action: "Send to…", tone: "accent", send: true });
+    expect(vaultStatus(v({ shared, sendable: ["A", "B"] }))?.text).toBe("2 Macs can get it");
+    expect(vaultStatus(v({ shared, sendable: ["A"], localOnly: 1, secrets: [] }))?.action).toBe("Push");
   });
 
   it("names the workspace and key of a shared vault", () => {
-    expect(vaultStatus(v({ shared }))).toEqual({ text: "Shared with Acme · key v2", action: null, tone: "quiet" });
+    expect(vaultStatus(v({ shared }))).toEqual({ text: "Shared with Acme · key v2", action: "Send to…", tone: "quiet" });
     expect(vaultStatus(v({ shared: { ...shared, org: { ...shared.org, name: "" } } }))?.text).toBe("Shared with a workspace · key v2");
   });
 

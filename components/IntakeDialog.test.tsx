@@ -55,6 +55,17 @@ function show(result: IntakeResult = FULL) {
 }
 
 describe("IntakeDialog", () => {
+  it("shows inaccessible team-held keys and carries them into the run card", async () => {
+    create.mockResolvedValue({ card: { id: "team" } });
+    show({ ...FULL, details: { ...FULL.details!, team: {
+      names: ["TEAM_KEY"], join: { vaultId: "v", orgId: "o", repo: "org/shop", state: "none", fingerprint: "abcd" },
+    } } });
+    expect(screen.getByText("TEAM_KEY")).toBeInTheDocument();
+    expect(screen.getByText(/For your own Macs, check Settings/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "▶ Get it running" }));
+    const input = create.mock.calls[0]![0] as { prompt: string };
+    expect(input.prompt).toContain("holds TEAM_KEY. Check mcp__secrets__list first");
+  });
   it("draws nothing until an intake opens it", () => {
     const { container } = render(<IntakeDialog />);
     expect(container).toBeEmptyDOMElement();

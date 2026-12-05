@@ -41,7 +41,8 @@ export type TeamMember = {
   joinedAt: string;
 };
 
-export type TeamInvite = { id: string; email: string; role: TeamRole; createdAt: string; expiresAt: string };
+export type TeamInvite = { id: string; email: string; role: TeamRole; createdAt: string; expiresAt: string; vaultIds?: string[] };
+export type TeamInviteVault = { id: string; repo: string };
 
 // A role the viewer may hand out, with the words the invite form shows for it.
 export type RoleOption = { role: TeamRole; label: string; description: string };
@@ -55,6 +56,7 @@ export type TeamSnapshot = {
   canManage: boolean;
   members: TeamMember[];
   pending: TeamInvite[];
+  inviteVaults?: TeamInviteVault[];
   projects: TeamProject[];
   roleOptions: RoleOption[];
   roleLabels: Record<TeamRole, string>;
@@ -62,7 +64,7 @@ export type TeamSnapshot = {
 
 // One change to a workspace: the body of POST /api/teams (weft.zip) and POST /api/account/team (desktop).
 export type TeamOp =
-  | { org: string; action: "invite"; email: string; role: TeamRole }
+  | { org: string; action: "invite"; email: string; role: TeamRole; vaultIds?: string[] }
   | { org: string; action: "role"; userId: string; role: TeamRole }
   | { org: string; action: "remove"; userId: string; rotate?: boolean }
   | { org: string; action: "revoke"; inviteId: string }
@@ -90,7 +92,7 @@ export type TeamActionResult = { ok: boolean; message?: string; upgrade?: Upgrad
 // What the team components call. On weft.zip these are server actions (components/team/web-actions.ts); in the
 // desktop's Settings they post through the board's forwarder (lib/use-team.ts).
 export type TeamClientActions = {
-  invite: (email: string, role: TeamRole) => Promise<TeamActionResult>;
+  invite: (email: string, role: TeamRole, vaultIds?: string[]) => Promise<TeamActionResult>;
   changeRole: (userId: string, role: TeamRole) => Promise<TeamActionResult>;
   // `rotate` asks for the shared vaults' keys to be turned around the removed member
   // (docs/architecture/teams-vault.md, "Removal and rotation"). The desktop does the crypto in main

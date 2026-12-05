@@ -61,7 +61,7 @@ export function inviteEmailHtml(facts: InviteFacts): string {
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;"><tr>
 <td style="background:${C.accent};border-radius:10px;"><a href="${url}" style="display:inline-block;padding:13px 26px;font:600 15px/1 ${SANS};color:#ffffff;text-decoration:none;">Accept invite</a></td>
 </tr></table>
-<p style="${p}">Sign in with the address this was sent to, or a different one. Both work.</p>
+<p style="${p}">You can join the workspace with another address. To receive any project vaults included in this invitation, sign in with the address this was sent to.</p>
 <p style="margin:0;padding-top:16px;border-top:1px solid ${C.line};font:13px/1.6 ${SANS};color:${C.faint};">Button not working? Open this link:<br><a href="${url}" style="color:${C.accent};word-break:break-all;">${url}</a></p>
 </div></td></tr>
 <tr><td style="padding:20px 4px 0;font:12px/1.6 ${SANS};color:${C.faint};">

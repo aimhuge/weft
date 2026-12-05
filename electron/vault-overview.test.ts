@@ -86,4 +86,14 @@ describe("linkAndUpkeep", () => {
     await linkAndUpkeep({ accountClient: null, vaults: [], orgs: [], team: null, upkeep, folder: "/repo" });
     expect(upkeep.run).not.toHaveBeenCalled();
   });
+
+  it("marks the Macs a held vault can go to, then runs the upkeep with the vaults", async () => {
+    const upkeep = { run: vi.fn(), sendable: (id?: string) => (id === "v1" ? ["Mac mini"] : []) };
+    const held: { id: string; shared?: { vaultId: string }; sendable?: string[] } = { id: "github:a/b", shared: { vaultId: "v1" } };
+    const local: { id: string; sendable?: string[] } = { id: "/plain" };
+    await linkAndUpkeep({ accountClient: null, vaults: [held, local], orgs: [{ id: "o1", name: "Acme" }], team: null, upkeep, folder: "/repo" });
+    expect(held.sendable).toEqual(["Mac mini"]);
+    expect(local).not.toHaveProperty("sendable");
+    expect(upkeep.run).toHaveBeenCalledWith(null, expect.any(Map), "/repo", [held, local]);
+  });
 });

@@ -34,7 +34,7 @@ matching doc below. When a feature lands, add or update its entry here and in it
 - `subagents.md` — how threads delegate to subagents and how Settings → Models picks their model.
 - `account.md` — the optional Weft account (Supabase Auth, PKCE, `weft://account-callback` on macOS and the loopback `/api/auth/callback` on Windows and Linux (`lib/desktop-sign-in.ts`), `~/.weft/account.json` in the Keychain).
 - `teams.md` — the shared-project model (a team-linked repo shares its cards, 🔐 vault and later workers; names follow GitHub), with a team-linked repo syncing for every member (`lib/cloud-sync-team.ts`); workspaces, members, roles, email invites on weft.zip; the `requireOrg` gate and why it's not `@aimhuge/teams`'s.
-- `teams-vault.md` — the shared 🔐 vault, step 4 of `secrets.md`; team shapes and what's built vs. design, and how a teammate's Mac joins a shared vault from the drawer.
+- `teams-vault.md` — the shared 🔐 vault, step 4 of `secrets.md`; team shapes and what's built vs. design, and how a vault reaches another Mac: the holder sends it (Send to…), the other Mac accepts; Ask to join as the fallback.
 - `team-asks.md` — one teammate asking another for a key, a join, a sync or a refresh, and the roster of who has what; design and build order.
 - `billing.md` — Free and Pro per workspace, `@aimhuge/billing`, PlanMeter, the admin console (plans, refunds, resets, Stripe mode per org), coupons and referrals, what's built and what's still TODO.
 - `secrets.md` — the 🔐 vault: device key, on-disk encryption, IPC, Touch ID, agent tools, dev-server env, Supabase sync.
@@ -711,9 +711,20 @@ When a new doc lands in this folder, add it here on the same change.
   The granter's main is the only place the vault key and the new device's public key meet: the key is sealed with
   `crypto_box_seal` and the server stores the sealed box. Sharing a local vault keeps its key as **version 1**, imports the existing
   ciphertexts, and writes `shared.json` so the local file becomes a shadow.
+- The team invitation form in `components/team/InviteForm.tsx` collects shared vault IDs for the invitation. See [Vaults included with a teammate invitation](teams-vault.md#vaults-included-with-a-teammate-invitation) for delivery and acceptance.
+- Same-account adoption uses `electron/vault-account.cjs`, `native/keychain/`, `lib/mac-confirm.ts` and `components/ThisMacAccount.tsx`. See [Your own Macs](teams-vault.md#your-own-macs) for the two trust paths.
+- `electron/vault-send.cjs` + `electron/vault-incoming.cjs` + `electron/vault-send-offers.cjs` + `components/VaultSendPicker.tsx`: sending a vault to another Mac
+  (docs/architecture/teams-vault.md#sending-a-vault-to-another-mac). `vault_send_targets` lists your other Macs (and an admin's
+  teammates'), main works out each fingerprint from the public key and seals to the picked ones after one Touch ID
+  (`send_vault_device`, `vault_grants.granted_by_device`); the receiver's 🔐 line reads "m5air shared aimhuge/weft with this Mac ·
+  Accept" (`incoming_vault_shares`, `join.from`), with a notification and Realtime on `vault_grants`. Settings → Devices shows this
+  Mac's fingerprint to compare. The holder is nudged too: `createSendOffers` (run by the team upkeep) notifies once per eligible teammate’s Mac
+  ("Ana joined Weft on MacBook") and sets `sendable`, the drawer's "MacBook can get it ·
+  Send to…". `electron/vault-shared-deps.cjs` holds the vault-file reads the shared API needs, out of `vault.cjs`.
+  Schema: `supabase/migrations/20261205091554_vault_send_device.sql`.
 - `electron/vault-team-link.cjs` + `electron/vault-overview.cjs` + `lib/team-vault-link.ts`: a team-linked repo's vault is the team's
   (docs/architecture/teams-vault.md#a-linked-repo-shares-its-vault). Add project in Settings → Teams calls `vault:share-repo` (`shareRepo`
-  in `electron/vault-shared-api.cjs`, one Touch ID); after each overview `createTeamUpkeep` asks to join linked vaults, seals the vaults
+  in `electron/vault-shared-api.cjs`, one Touch ID); after each overview `createTeamUpkeep` seals the vaults
   this Mac holds to Macs the team approved once (`sealTrusted`, `trusted_vault_gaps`, `team_trusted_devices`) and notifies an admin of
   Macs still waiting. `vaultRow` is one vault's drawer row. Unlinking closes the vault to new Macs (`vaults.grants_closed_at`), in
   `supabase/migrations/20261107101344_team_link_vault.sql`.

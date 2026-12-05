@@ -11,11 +11,11 @@ export function useVault(folders: string[]) {
   const [error, setError] = useState<string | null>(null);
   const key = folders.join("\n");
 
-  const reload = useCallback(() => (bridge && key ? show(bridge.overview(key.split("\n")), setOverview, setError) : Promise.resolve()), [bridge, key]);
+  const reload = useCallback(() => (bridge ? show(bridge.overview(key ? key.split("\n") : []), setOverview, setError) : Promise.resolve()), [bridge, key]);
 
   useEffect(() => {
-    if (!bridge || !key) return;
-    const load = () => void show(bridge.overview(key.split("\n")), setOverview, setError);
+    if (!bridge) return;
+    const load = () => void show(bridge.overview(key ? key.split("\n") : []), setOverview, setError);
     load();
     window.addEventListener("focus", load);
     // A hand edit to a managed .env.local, from main's watcher.

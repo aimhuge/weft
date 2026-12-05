@@ -18,13 +18,13 @@ afterEach(() => {
 });
 
 describe("useVault", () => {
-  it("does nothing outside the desktop shell or with no folders", async () => {
+  it("works outside the shell and checks account grants even with no project folders", async () => {
     const { result } = renderHook(() => useVault(["/p"]));
     await act(() => result.current.reload());
     expect(result.current).toMatchObject({ bridge: null, overview: null, error: null });
     const bridge = shell(() => Promise.resolve(overview));
     renderHook(() => useVault([]));
-    expect(bridge.overview).not.toHaveBeenCalled();
+    await waitFor(() => expect(bridge.overview).toHaveBeenCalledWith([]));
   });
 
   it("loads again when main says a managed .env.local was edited", async () => {

@@ -10,13 +10,13 @@
 import "server-only";
 import { listOrgMembers, listPendingInvites, roleAtLeast, roleCan, roleLabel } from "@aimhuge/teams";
 import type { TeamContext } from "./teams";
-import { createInvite, inviteMailer, isPlausibleEmail, normalizeEmail, revokeInvite as revokeInviteRow, roleOptions } from "./teams";
+import { revokeInvite as revokeInviteRow, roleOptions } from "./teams";
 import { runRenameTeam } from "./team-create";
 import { runDeleteTeam } from "./team-delete";
 import { runLinkProject, runUnlinkProject } from "./team-projects";
 import { listVisibleProjects, runSetProjectAccess } from "./team-project-access";
 import { withProjectVaults } from "./team-project-vaults";
-import { workspaceCanHaveMembers } from "./billing/plan-gate";
+import { runInvite } from "./team-invite";
 import { revokeMemberDevices } from "./team-vault-rotate";
 import { memberLogins } from "./team-member-logins";
 import { syncTeamSeatsQuietly } from "./billing/seats";
@@ -24,7 +24,7 @@ import { TEAM_GATE_MESSAGE } from "./billing/upgrade";
 import type { TeamActionResult, TeamInvite, TeamMember, TeamOp, TeamOrg, TeamSnapshot, TeamUser } from "./team-types";
 
 // What a Free workspace is told when it tries to bring someone in, kept beside the upgrade dialog it opens.
-export { TEAM_GATE_MESSAGE };
+export { TEAM_GATE_MESSAGE, runInvite };
 
 // A two-line answer: both server actions and the API wrap a result in
 // { ok, message? }. The plain helper keeps the call sites from re-typing
@@ -58,35 +58,6 @@ function snapshotCore(ctx: TeamContext) {
   return { user, org, role: ctx.role, orgs, canManage, roleOptions: roleOptionsList, roleLabels };
 }
 
-// The "this email already has a Weft account" branch of inviteMember. Two
-// outcomes: they're already a member of THIS org (say so), or they're a
-// member of Weft but not of this org (add them straight in, no email —
-// they already opted in by signing up, so the seat is the only thing
-// they're taking). Returns the action's verdict, or null to fall through
-// to the "no account yet" invite-by-email path. The caller (server action
-// or API route) revalidates the team page on success.
-async function addExistingAccount(
-  ctx: TeamContext,
-  profile: { id: string },
-  role: TeamContext["role"],
-  email: string,
-): Promise<TeamActionResult | null> {
-  const { data: existingMember } = await ctx.service
-    .from("org_memberships")
-    .select("user_id")
-    .eq("org_id", ctx.org.id)
-    .eq("user_id", profile.id)
-    .maybeSingle<{ user_id: string }>();
-  if (existingMember) return ok("Already on the team.");
-  const { error } = await ctx.service
-    .from("org_memberships")
-    .insert({ org_id: ctx.org.id, user_id: profile.id, role });
-  if (error) return fail(`Could not add member: ${error.message}`);
-  // On Team the new person is a seat: the Stripe quantity follows (lib/billing/seats.ts).
-  await syncTeamSeatsQuietly(ctx.service, ctx.org, ctx.user.email);
-  return ok(`Added ${email}.`);
-}
-
 // The whole snapshot the team page renders. members + (when canManage)
 // pending invites, in parallel. RLS is off on `org_memberships` and
 // `invitations`, so the service client is required; the cookie-bound
@@ -107,93 +78,20 @@ export async function teamSnapshot(ctx: TeamContext): Promise<TeamSnapshot> {
     role: m.role,
     joinedAt: m.created_at,
   }));
+  // Each project's 🔐 vault (shared, or on which Mac), for the Projects rows' chip and Share secrets.
+  const linked = await withProjectVaults(ctx, projects, memberRows);
+  const optionsLoaded = linked.every((p) => p.vault !== undefined);
+  const inviteVaults = core.canManage ? linked.flatMap((p) => p.vault?.shared ? [{ id: p.vault.shared.vaultId, repo: p.repo }] : []) : [];
+  const eligible = new Set(inviteVaults.map((v) => v.id));
   const inviteRows: TeamInvite[] = pending.map((i) => ({
     id: i.id,
     email: i.invited_email,
     role: i.role,
     createdAt: i.created_at,
     expiresAt: i.expires_at,
+    ...(optionsLoaded && "vault_ids" in i && Array.isArray(i.vault_ids) && { vaultIds: i.vault_ids.filter((id): id is string => typeof id === "string" && eligible.has(id)) }),
   }));
-  // Each project's 🔐 vault (shared, or on which Mac), for the Projects rows' chip and Share secrets.
-  return { ...core, members: memberRows, pending: inviteRows, projects: await withProjectVaults(ctx, projects, memberRows) };
-}
-
-// ─── invite ──────────────────────────────────────────────────────────────
-
-// Everything an invite can be turned away for before it costs anything: the
-// actor's role, the address, the role being assigned, and the self-invite. All
-// synchronous and free, so they run before the plan read and the profile
-// lookup. Returns the normalized email to invite, or the failure to show.
-function checkInvite(
-  ctx: TeamContext,
-  emailRaw: string,
-  role: TeamContext["role"],
-): { email: string } | TeamActionResult {
-  if (!roleCan(ctx.role, "members.manage")) return fail("You don't have permission to invite members.");
-  if (!isPlausibleEmail(emailRaw)) return fail("Enter a valid email address.");
-  const allowed = roleOptions(ctx.role).map((o) => o.role);
-  if (!allowed.includes(role)) return fail(`You can't assign the ${role} role.`);
-  const email = normalizeEmail(emailRaw);
-  // Self-invite is a no-op; say so instead of pretending.
-  if (ctx.user.email && normalizeEmail(ctx.user.email) === email) return fail("That's you.");
-  return { email };
-}
-
-// Tells a { email } (ok) from a TeamActionResult (a failure). "email" is in one
-// and not the other, so the presence of the key is the discriminant.
-function isInviteFailure(r: { email: string } | TeamActionResult): r is TeamActionResult {
-  return !("email" in r);
-}
-
-// Invite by email. If the address already has a profile, add them straight
-// in (no email); otherwise mint a pending invite and email it. The mailer
-// is required for the "no account yet" path; without it the action returns
-// a clear error rather than a silently-dropped invite.
-export async function runInvite(ctx: TeamContext, emailRaw: string, role: TeamContext["role"]): Promise<TeamActionResult> {
-  const checked = checkInvite(ctx, emailRaw, role);
-  if (isInviteFailure(checked)) return checked;
-  const { email } = checked;
-  // Teams are paid: a Free workspace stays a team of one. After the free
-  // checks, and before the profile lookup and the mailer, so a locked
-  // workspace costs nothing and never sends a half-accepted invite. The role
-  // check above still comes first, so a member is told about their role, not
-  // the plan.
-  // `upgrade` tells the board and the team page to open the upgrade dialog (lib/billing/upgrade.ts).
-  if (!(await workspaceCanHaveMembers(ctx.service, ctx.org.id))) return { ok: false, message: TEAM_GATE_MESSAGE, upgrade: "teams" };
-  // Look up an existing profile by normalized email. The publishable key
-  // can't read profiles here (RLS scopes it to the cookie's user), so this
-  // goes through the service client.
-  const { data: existingProfile } = await ctx.service
-    .from("profiles")
-    .select("id")
-    .eq("email", email)
-    .maybeSingle<{ id: string }>();
-  if (existingProfile) {
-    const result = await addExistingAccount(ctx, existingProfile, role, email);
-    if (result) return result;
-  }
-  // No account yet: the email is the only way in. Refuse cleanly if the
-  // mailer isn't set up — the alternative is a silent drop, which would
-  // confuse the inviter.
-  const mailer = inviteMailer();
-  if (!mailer) return fail("Email isn't set up on this Weft (RESEND_API_KEY).");
-  try {
-    const { alreadyPending } = await createInvite({
-      service: ctx.service,
-      orgId: ctx.org.id,
-      orgName: ctx.org.name,
-      orgSlug: ctx.org.slug,
-      invitedEmail: email,
-      role,
-      invitedBy: ctx.user.id,
-      inviterEmail: ctx.user.email,
-      email: mailer,
-      appName: "Weft",
-    });
-    return ok(alreadyPending ? `Invite re-sent… (${email})` : `Invite sent to ${email}.`);
-  } catch (err) {
-    return fail(`Could not create invite: ${err instanceof Error ? err.message : "unknown"}`);
-  }
+  return { ...core, members: memberRows, pending: inviteRows, projects: linked, ...(optionsLoaded && { inviteVaults }) };
 }
 
 // ─── change role ─────────────────────────────────────────────────────────
@@ -349,7 +247,7 @@ export async function runRevokeInvite(ctx: TeamContext, inviteId: string): Promi
 export async function runTeamOp(ctx: TeamContext, op: TeamOp): Promise<TeamActionResult> {
   switch (op.action) {
     case "invite":
-      return runInvite(ctx, op.email, op.role);
+      return runInvite(ctx, op.email, op.role, op.vaultIds);
     case "role":
       return runChangeRole(ctx, op.userId, op.role);
     case "remove":
