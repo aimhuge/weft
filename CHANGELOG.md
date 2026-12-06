@@ -8,6 +8,15 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+### Changed
+
+- **🏷️ A machine's menu items say which machine.** Inside a project's **m1mini ▸** submenu the items used to read "Keep in Sync with This Mac", "Move weft There" and "Start New Threads There", which read wrong the moment you had just moved the project or were sitting at the other machine. Every item now names the machine it acts on: "Move weft to m1mini", "Start New Threads on m1mini", "Bring m1mini's Uncommitted Work Here".
+- **📦 Next.js is on 16.5.0.** Next now fixes the dev-server race that reloaded the board in a loop on open (vercel/next.js#101937: the HMR version is checked once per connection, not on every lazy chunk subscribe), so Weft's vendored patch `scripts/patch-next-hmr.mjs` and its `postinstall` step are gone — the board no longer needs its own fix to stay put (docs/bug-fixes/009-hmr-hash-mismatch-reload-loop.md). `sharp` moves to 0.35.6 to match Next's, so only one libvips loads. The new lint rules caught the login page's `priority` image prop (now `preload`) and the two `/download` links in the team steps, which are redirects to an installer rather than pages. `next` and `eslint-config-next` move together.
+
+### Fixed
+
+- **🔧 The remote release build stops failing with a dead-machine error.** The reachability check ran `ssh` in batch mode, but the sync and build steps used a plain `ssh`, which cannot ask the ssh agent for a key passphrase in a non-interactive shell. The connect failed with "Undefined error: 0" — a message that reads like the build machine was unreachable, right after the check had just talked to it. Every `ssh` and `rsync` in the release script now shares one set of options with batch mode and a connect timeout. (`scripts/package-remote.sh`)
+
 ## [0.9.7] - 2026-12-06
 
 ### Added
