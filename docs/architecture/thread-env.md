@@ -24,7 +24,7 @@ time: Mon 2026-11-02 22:08 Asia/Bangkok (UTC+07:00) (the user's and the host's)
 An Ask card (docs/architecture/ask-mode.md) gets a fourth line, `mode: Ask. …` (`ASK_LINE` in `lib/ask-mode.ts`): its
 rules ride on the turn for the same reason the facts do, so it keeps the warm spare.
 
-A card with a managed dev server running (`lib/devserver.ts`) also gets a `dev server:` line, so the thread knows the
+A card with a managed dev server running (`lib/devserver-runs.ts`) also gets a `dev server:` line, so the thread knows the
 app's address instead of guessing it out of the code:
 
 ```
@@ -38,6 +38,13 @@ dev server: http://localhost:3000
 
 The line is there only while a run is alive: a server that exited, or was stopped for idleness, has no address to
 offer. Only loopback addresses are shown, so the block never names a host the user didn't start.
+
+The registry lives in `lib/devserver-runs.ts`, not `lib/devserver.ts`, and that split is deliberate. `lib/devserver.ts`
+starts processes, so importing it reaches the CLI's environment (`lib/env.ts`) and from there the whole runner graph.
+A reader that only wants to know where a card's server answers shouldn't drag all of that in: `lib/turn-env.ts` is
+imported by API routes, and a route that reached the runner would load the store's writes too — which broke
+`app/api/cards/worker-route.test.ts`, whose store mock has no `DATA_DIR`. `lib/turn-env-imports.test.ts` keeps the
+reader light.
 
 ## Why
 

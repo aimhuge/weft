@@ -4,7 +4,7 @@ import type { Card } from "./types";
 const cards = new Map<string, Partial<Card>>();
 const devRuns = new Map<string, { url?: string; exited?: boolean; idleStopped?: boolean }>();
 vi.mock("./store", () => ({ getCard: (id: string) => cards.get(id) }));
-vi.mock("./devserver", () => ({ runs: devRuns }));
+vi.mock("./devserver-runs", () => ({ runs: devRuns }));
 
 const { clock, deskClient, envBlock, ENV_PROMPT, stripEnvBlock, turnEnv } = await import("./turn-env");
 const { noteClient, resetTurnClients } = await import("./turn-client");

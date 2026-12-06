@@ -10,7 +10,13 @@ CLI closes (a Weft restart), and sits in the thread's task strip as "1 task runn
 
 ## How
 
-- `lib/devserver.ts`: one run per card (`runs`, keyed by card id), spawned detached in its own process group with
+- `lib/devserver-runs.ts`: the registry — one run per card (`runs`, keyed by card id) — and the shape of a run.
+  It sits apart from `lib/devserver.ts` so that a reader which only wants to know where a card's server answers
+  (the `<weft-env>` block, `lib/turn-env.ts`) doesn't import this module's process machinery and the whole runner
+  graph behind it (`lib/turn-env-imports.test.ts` keeps the reader light). Both modules share the one registry, so a
+  server started by one is the object the other reads.
+
+- `lib/devserver.ts`: one run per card, spawned detached in its own process group with
   the vault's development values (`lib/secret-run.ts` `devSecrets`). Each run keeps its command, folder, url,
   card title and start time; `startDev`, `stopDev`, `restartDev`, `devStatus`. Weft stops them all when it exits.
   The plain (no-vault) launch path parses the command into argv (`splitCommand`, quote-aware) and calls

@@ -8,7 +8,7 @@ import { describeClient, impliedClient, lastUserTz, takeClient, type TurnClient 
 import { getCard } from "./store";
 import { ENV_TAG } from "./env-block";
 import { ASK_LINE, isAsk } from "./ask-mode";
-import { runs } from "./devserver";
+import { runs } from "./devserver-runs";
 
 export { ENV_PROMPT, ENV_TAG, stripEnvBlock } from "./env-block";
 

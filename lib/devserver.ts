@@ -1,35 +1,19 @@
-import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import type { DevServerStatus } from "./types";
 import { cliEnv } from "./env";
 import { recordExplore } from "./explore";
-import { globalSingleton } from "./global-singleton";
 import { restartTarget, weftProcess } from "./restart-guard";
 import { devSecrets } from "./secret-run";
 import { getCard } from "./store";
 import { isolatedPort, withPort } from "./worktree-port";
+import { runs, type Run } from "./devserver-runs";
 
-// The dev server a card's review tour points at: started from the card's folder, kept running
-// while the user reviews, and probed so the board can say whether the app really answers.
-export interface Run {
-  child: ChildProcess;
-  command: string;
-  cwd: string;
-  // Optional, the plan's url: probed to read the run's state (lib/devserver-list.ts).
-  url?: string;
-  // Set when the card had a name at start time; the drawer shows it.
-  title?: string;
-  startedAt: number;
-  // How many times restartDev started it again; the drawer says "Restarted ×2".
-  restarts?: number;
-  log: string;
-  exited: boolean;
-  failed: boolean;
-  // Stopped by the idle check (lib/dev-idle-loop.ts): kept in runs so the drawer offers Start, and any start brings it back.
-  idleStopped?: true;
-}
+// The registry and the shape of a run live in lib/devserver-runs.ts, so a reader that only needs
+// "is this card's dev server up?" doesn't have to import this module's process machinery. They're
+// re-exported here: every importer of ./devserver already knows this path.
+export { runs, type Run };
 
 const g = globalThis as unknown as { __weftDevExit?: boolean };
-export const runs = globalSingleton("__weftDevServers", () => new Map<string, Run>());
 
 export const LOG_LIMIT = 4000;
 
