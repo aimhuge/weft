@@ -1,4 +1,11 @@
 {
+  "0.9.7": {
+    "lines": [
+      "Weft pulls your uncommitted work from your other Mac or a Weft Worker, so you pick up where you left off.",
+      "One project on many machines is now one chip with all its threads, and every menu item names its machine.",
+      "Keep in Sync now catches up after every commit, and tells you why when it has to pause."
+    ]
+  },
   "0.9.6": {
     "lines": [
       "Open the permissions menu on a running Codex card. Finish or stop the turn to change permissions for the next reply."
