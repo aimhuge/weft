@@ -34,7 +34,7 @@ function Shell({ children, description }: { children?: React.ReactNode; descript
   return (
     <div className="wz-root wz-login">
       <aside className="wz-loginAside">
-        <Image src={speeder} alt="" fill priority sizes="(max-width: 860px) 100vw, 55vw" className="wz-loginScene" />
+        <Image src={speeder} alt="" fill preload sizes="(max-width: 860px) 100vw, 55vw" className="wz-loginScene" />
         <span aria-hidden="true" className="wz-loginScrim" />
         <Link href="/" className="wz-loginBrand">
           <Image src={emblem} alt="" width={28} height={28} className="wz-emblem" />

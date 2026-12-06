@@ -35,19 +35,19 @@ goes to the underlying row's own id or the worker's project path.
 
 ```
 m1mini ▸
-  Bring Its Uncommitted Work Here      pull-wip:<from>      (wip-sync.md)
-  Keep in Sync with This Mac   ✓       sync-tree:<path>     (folder-sync.md)
+  Bring m1mini's Uncommitted Work Here      pull-wip:<from>      (wip-sync.md)
+  Keep in Sync with m1mini   ✓       sync-tree:<path>     (folder-sync.md)
     Paused: m1mini: 20 uncommitted…      its state as a second line, when it isn't simply in sync
-  Move weft There                      move-tree:<path>
+  Move weft to m1mini                      move-tree:<path>
   ─
-  Start New Threads There      ✓       run-worker / run-here
+  Start New Threads on m1mini      ✓       run-worker / run-here
 MacBook-Air-3 ▸
-  Bring Its Uncommitted Work Here
+  Bring MacBook-Air-3's Uncommitted Work Here
 ```
 
 - **One way to pull per machine.** The worker's when it holds the project and is up (no Touch ID); otherwise that box's
   Mac, by the signed ask; never both.
-- **Start New Threads There** carries the Run on Worker tick, and unticking it brings new threads back. It sits on a
+- **Start New Threads on m1mini** carries the Run on Worker tick, and unticking it brings new threads back. It sits on a
   machine only when you have exactly one worker, because Run on Worker picks the worker by itself
   (`lib/worker-handoff.ts` `pickWorker`). With none or several, the plain Run on This Machine / Run on Worker items stay.
 - A worker installed on this same Mac shows as **Worker on This Mac**: a second checkout beside this one.
@@ -57,10 +57,10 @@ MacBook-Air-3 ▸
 
 | Before | Now |
 |---|---|
-| Pull Uncommitted Work from m1mini / from Weft on m1mini | m1mini ▸ Bring Its Uncommitted Work Here |
-| Keep in Sync with m1mini | m1mini ▸ Keep in Sync with This Mac |
-| Move to m1mini | m1mini ▸ Move weft There |
-| Run on This Machine / Run on Worker | m1mini ▸ Start New Threads There |
+| Pull Uncommitted Work from m1mini / from Weft on m1mini | m1mini ▸ Bring m1mini's Uncommitted Work Here |
+| Keep in Sync with m1mini | m1mini ▸ Keep in Sync with m1mini |
+| Move to m1mini | m1mini ▸ Move weft to m1mini |
+| Run on This Machine / Run on Worker | m1mini ▸ Start New Threads on m1mini |
 
 ## One row per machine in Settings → Devices
 

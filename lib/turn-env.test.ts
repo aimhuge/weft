@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Card } from "./types";
 
 const cards = new Map<string, Partial<Card>>();
+const devRuns = new Map<string, { url?: string; exited?: boolean; idleStopped?: boolean }>();
 vi.mock("./store", () => ({ getCard: (id: string) => cards.get(id) }));
+vi.mock("./devserver", () => ({ runs: devRuns }));
 
 const { clock, deskClient, envBlock, ENV_PROMPT, stripEnvBlock, turnEnv } = await import("./turn-env");
 const { noteClient, resetTurnClients } = await import("./turn-client");
@@ -17,6 +19,7 @@ const WORKER = { worker: true, name: "mini-1", os: "Linux 6.8.0 (x64)", version:
 
 beforeEach(() => {
   cards.clear();
+  devRuns.clear();
   resetTurnClients();
   resetHostFacts();
 });
@@ -79,6 +82,27 @@ describe("envBlock", () => {
 });
 
 describe("turnEnv", () => {
+  it("gives the running card's local origin without credentials, path, query, or fragment", () => {
+    devRuns.set("c1", { url: "http://user:password@localhost:4001/login?value=sample#slide-12" });
+    devRuns.set("c2", { url: "http://localhost:4323/internal/fixture" });
+    const block = turnEnv("c1", "hello", NOW);
+    expect(block).toContain("dev server: http://localhost:4001\n");
+    expect(block).not.toMatch(/password|login|sample|slide-12|4323/);
+    expect(stripEnvBlock(`${block}hello`)).toBe("hello");
+  });
+
+  it.each([
+    { url: "http://localhost:4323", exited: true },
+    { url: "http://localhost:4323", idleStopped: true },
+    { url: "https://deckcp.com" },
+    { url: "file:///private/tmp/preview.html" },
+    { url: "not a URL" },
+    {},
+  ])("omits the dev-server hint for an unavailable or inapplicable run (%j)", (run) => {
+    devRuns.set("c1", run);
+    expect(turnEnv("c1", "hello", NOW)).not.toContain("dev server:");
+  });
+
   it("takes the card's noted sender, with the user's zone from it", () => {
     cards.set("c1", { id: "c1", turns: 2 });
     noteClient("c1", { app: "web", tz: "Asia/Bangkok" });

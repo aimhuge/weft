@@ -24,6 +24,21 @@ time: Mon 2026-11-02 22:08 Asia/Bangkok (UTC+07:00) (the user's and the host's)
 An Ask card (docs/architecture/ask-mode.md) gets a fourth line, `mode: Ask. …` (`ASK_LINE` in `lib/ask-mode.ts`): its
 rules ride on the turn for the same reason the facts do, so it keeps the warm spare.
 
+A card with a managed dev server running (`lib/devserver.ts`) also gets a `dev server:` line, so the thread knows the
+app's address instead of guessing it out of the code:
+
+```
+<weft-env>
+host: your Mac (m1mini), macOS (Darwin 25.3.0, arm64), Weft 0.9.6 @ 421a2ea, up to date with origin/main
+from: the desktop board on this Mac (m1mini)
+time: Mon 2026-12-06 18:04 Asia/Bangkok (UTC+07:00) (the user's and the host's)
+dev server: http://localhost:3000
+</weft-env>
+```
+
+The line is there only while a run is alive: a server that exited, or was stopped for idleness, has no address to
+offer. Only loopback addresses are shown, so the block never names a host the user didn't start.
+
 ## Why
 
 A thread on a Weft Worker wrote "19:00" on a progress page at 17:23, didn't notice its worker was 103 commits behind
@@ -58,6 +73,9 @@ a warm session (a spare starts before the card exists), so facts that change per
 - **Time** (`lib/turn-env.ts` `clock`): the user's zone is the one their client last reported (`tz` on the hint: the
   browser's, or the Mac's for its own board and for rows it sends a worker); a Mac with none uses its own, since you sit
   at it; a worker with none says it doesn't know yet. The host's zone and both UTC offsets are always given.
+- **Dev server**: an active managed run for this card adds its local HTTP origin. Weft uses its run registry without
+  reading project environment files or probing a server on every turn. The hint omits paths, query strings and fragments.
+  The review prompt uses it as the app address and asks the agent to verify the exact review page in the pane.
 - **Board column**: left out. During a turn it's always Running, so it would be noise.
 
 ### The client hint

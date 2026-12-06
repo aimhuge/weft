@@ -1,8 +1,8 @@
 # Synced folders over the session line
 
 > The menu items named here now sit in a group per machine ([machines.md](machines.md)): Pull Uncommitted Work is
-> **Bring Its Uncommitted Work Here**, Keep in Sync with <worker> is **Keep in Sync with This Mac**, Move to <worker> is
-> **Move <project> There**.
+> **Bring m1mini's Uncommitted Work Here**, Keep in Sync with <worker> is **Keep in Sync with m1mini**, Move to <worker> is
+> **Move <project> to <worker>**.
 
 Status: **first version built** (2026-11-14), this Mac ↔ a Weft Worker. The same project often lives on both: `weft` on
 this Mac and `weft` on the worker. "Pull Uncommitted Work" ([wip-sync.md](wip-sync.md)) moves the work once, when you
@@ -120,6 +120,6 @@ Writing into a checkout from the network is as strong as a shell, so the line al
   stays paused until those are committed or discarded there; nothing rebases them.
 - **Filtered files.** A file under LFS, `eol=crlf` or a clean filter never matches its blob id on disk, so a range that
   touches one reads as a clash and stays paused; nothing is lost.
-- **Bring Its Uncommitted Work Here** (wip-sync.md) still refuses when this Mac has commits the worker lacks; it doesn't
+- **Bring m1mini's Uncommitted Work Here** (wip-sync.md) still refuses when this Mac has commits the worker lacks; it doesn't
   use the follower yet.
 - File modes beyond keeping an existing file's, staged-versus-unstaged state, submodules and LFS.

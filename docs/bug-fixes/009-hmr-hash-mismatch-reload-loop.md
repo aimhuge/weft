@@ -20,7 +20,7 @@ page load of the board, about 8 a second. It happened on some launches and not o
 
 ## Root cause
 
-A race in Next 16.4's Turbopack dev server (`next/dist/server/dev/hot-reloader-turbopack.js`; the race is still present in 16.4.3 and 16.5 canary):
+A race in Next 16.4's Turbopack dev server (`next/dist/server/dev/hot-reloader-turbopack.js`; present through 16.4.5, fixed upstream in 16.5.0, see below):
 
 1. The page connects and gets the HMR version `v` (`turbopack-connected`).
 2. It subscribes each chunk with `hmrVersion: v` (`turbopack-subscribe`).
@@ -48,6 +48,13 @@ parsedData.hmrVersion !== undefined && Number(parsedData.hmrVersion) > clientHmr
 If a Next upgrade changes that line, the script warns instead of failing the install. The test "finds the check in the
 installed Next" fails then too, which is the cue to check whether upstream fixed it and delete the patch. The 16.4.3
 patch release keeps the line byte-identical, so the patch still applies there and the check is still needed.
+
+## Fixed upstream in Next 16.5.0
+
+Next 16.5.0 checks the version once per connection, on the client's first versioned subscribe, and skips later
+mismatches because lazily compiling a chunk list advances the version without the page missing an update
+(vercel/next.js#101937, with #100407 capturing the initial version in the render context). That is the race above, so
+the patch, its test and its `postinstall` step were removed with the upgrade to 16.5.0.
 
 ## Why it was hard to find
 
