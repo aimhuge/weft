@@ -19,7 +19,7 @@ import { webTeamActions } from "./web-actions";
 describe("webTeamActions", () => {
   it("closes over the org slug for every member and project action", async () => {
     const a = webTeamActions("acme");
-    await a.invite("x@y.com", "member");
+    await a.invite("x@y.com", "member", []);
     await a.changeRole("u1", "admin");
     await a.remove("u1");
     await a.revoke("i1");
@@ -27,7 +27,7 @@ describe("webTeamActions", () => {
     await a.removeProject("a/b");
     await a.setProjectAccess("a/b", "u2", true);
     expect(actions.setProjectAccess).toHaveBeenCalledWith("acme", "a/b", "u2", true);
-    expect(actions.inviteMember).toHaveBeenCalledWith("acme", "x@y.com", "member");
+    expect(actions.inviteMember).toHaveBeenCalledWith("acme", "x@y.com", "member", []);
     expect(actions.changeMemberRole).toHaveBeenCalledWith("acme", "u1", "admin");
     expect(actions.removeMember).toHaveBeenCalledWith("acme", "u1");
     expect(actions.revokeInvite).toHaveBeenCalledWith("acme", "i1");

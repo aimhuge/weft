@@ -22,6 +22,27 @@ const vault = (over: Partial<VaultSummary> = {}): VaultSummary => ({ id: "github
 const withBridge = (bridge: Partial<VaultBridge>) => ((window as { weft?: unknown }).weft = { vault: bridge });
 
 describe("VaultStatusLine", () => {
+  it("opens Send to… in place when a new Mac can get the vault", async () => {
+    const sendTargets = vi.fn(() => Promise.resolve([{ id: "mini", name: "Mac mini", person: "Me", mine: true, fingerprint: "ab12", lastSeenAt: null }]));
+    withBridge({ sendTargets, sendTo: vi.fn() });
+    render(<VaultStatusLine vault={vault({ sendable: ["Mac mini"] })} />);
+    fireEvent.click(screen.getByText("Send to…"));
+    expect(await screen.findByText("ab12")).toBeTruthy();
+    expect(sendTargets).toHaveBeenCalledWith("o1", "v1");
+    expect(openSecretsSettings).not.toHaveBeenCalled();
+  });
+
+  it("accepts a vault another Mac sent here in place, with no trip to Settings", async () => {
+    const join = vi.fn(() => Promise.resolve({ joined: true }));
+    withBridge({ join });
+    const sent = { vaultId: "v1", orgId: "o1", repo: "o/web", state: "granted" as const, fingerprint: "f", from: { device: "m5air", person: "Alex" } };
+    render(<VaultStatusLine vault={vault({ shared: undefined, join: sent })} />);
+    expect(screen.getByText("m5air shared o/web with this Mac")).toBeTruthy();
+    fireEvent.click(screen.getByText("Accept"));
+    await waitFor(() => expect(join).toHaveBeenCalledWith("/w", sent));
+    expect(openSecretsSettings).not.toHaveBeenCalled();
+  });
+
   it("pushes this Mac's values in place and says what went up", async () => {
     const pushLocal = vi.fn(() => Promise.resolve({ pushed: [{ name: "GA4_PROPERTY_ID", environment: "production" as const }], kept: [], queued: 0 }));
     withBridge({ pushLocal });

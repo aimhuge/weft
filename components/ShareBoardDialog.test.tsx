@@ -92,12 +92,13 @@ describe("ShareBoardDialog", () => {
 
   it("invites by email as a member and says what happened", async () => {
     team.invite.mockResolvedValueOnce({ ok: true, message: "Invite sent to friend@x.com." });
-    setup({ kind: "ok", team: snapshot() });
+    setup({ kind: "ok", team: snapshot({ inviteVaults: [{ id: "v", repo: "acme/app" }] }) });
     const box = screen.getByRole("textbox", { name: "Email to invite" });
     expect(screen.getByRole("button", { name: "Invite" })).toBeDisabled();
     await userEvent.type(box, " friend@x.com ");
+    await userEvent.click(screen.getByRole("checkbox", { name: "acme/app" }));
     await userEvent.click(screen.getByRole("button", { name: "Invite" }));
-    expect(team.invite).toHaveBeenCalledWith("friend@x.com", "member");
+    expect(team.invite).toHaveBeenCalledWith("friend@x.com", "member", []);
     expect(await screen.findByRole("status")).toHaveTextContent("Invite sent to friend@x.com.");
     expect(box).toHaveValue("");
   });

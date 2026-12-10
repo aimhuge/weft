@@ -95,7 +95,7 @@ export function WebTeam({
       {snapshot.canManage ? (
         <section className="wz-teamSection">
           <h2 className="wz-teamSectionTitle">Invite a teammate</h2>
-          <InviteForm roleOptions={roleOptions} actions={actions} />
+          <InviteForm key={snapshot.org.id} roleOptions={roleOptions} actions={actions} vaults={snapshot.inviteVaults} pendingInvites={snapshot.pending} />
         </section>
       ) : null}
 

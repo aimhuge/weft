@@ -6,6 +6,7 @@ import { folderName } from "@/lib/format";
 import { closeIntake, intakeActions, useOpenIntake } from "@/lib/intake-open";
 import { runCardTitle, runPrompt } from "@/lib/intake-run";
 import Modal from "./Modal";
+import IntakeTeam from "./IntakeTeam";
 import { HintText } from "./SecretRow";
 
 // What the project intake took in when a project opened (lib/project-intake.ts): the secrets it moved into 🔐, the
@@ -61,6 +62,11 @@ export default function IntakeDialog() {
             </p>
           </Section>
         ))}
+        {d.team && (
+          <Section title="Shared vault">
+            <IntakeTeam key={d.team.join.vaultId} folder={folder} team={d.team} />
+          </Section>
+        )}
         {d.blanks.length > 0 && (
           <Section title={`Blanks to fill in · ${d.blanks.length}`}>
             <ul className="flex flex-col gap-1.5">

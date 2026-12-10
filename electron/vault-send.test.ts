@@ -1,126 +1,107 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createSend, listTargets, namesText } from "./vault-send.cjs";
+import { acceptGrant, cryptoReady } from "./vault-grant.cjs";
+import { fingerprint, formatFingerprint } from "./device-fingerprint.cjs";
 import * as sodium from "./vault-crypto.cjs";
-import { createVault } from "./vault.cjs";
 
-// vault.sendValue: one value handed to code in main (a push to Vercel), behind its own Touch ID every time.
+beforeAll(async () => {
+  await cryptoReady(sodium);
+  await sodium.ready();
+});
 
-const safeStorage = {
-  isEncryptionAvailable: () => true,
-  encryptString: (text: string) => Buffer.from(`w:${text}`),
-  decryptString: (buf: Buffer) => buf.toString().slice(2),
-};
+type Row = { device_id: string; device_name: string; person: string; public_key: string; mine: boolean; last_seen_at: string | null };
 
-const LONG = "sk_test_aaaaaaaaaaaa1111"; // gitleaks:allow
-
-function project(files: Record<string, string>) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "weft-proj-"));
-  for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(root, file), text);
-  return root;
+// A Supabase stand-in: vault_send_targets answers `rows`, send_vault_device records each call (or fails for `refuse`).
+function fakeDb(rows: Row[], refuse = new Set<string>()) {
+  const sends: Record<string, unknown>[] = [];
+  const rpc = vi.fn((name: string, args: Record<string, unknown>) => Promise.resolve(answer(name, args)));
+  function answer(name: string, args: Record<string, unknown>) {
+    if (name === "vault_send_targets") return { data: rows, error: null };
+    if (name === "send_vault_device") {
+      if (refuse.has(String(args.p_device_id))) return { data: null, error: { message: "That Mac has been removed." } };
+      sends.push(args);
+      return { data: args.p_device_id, error: null };
+    }
+    return { data: null, error: { message: `unknown ${name}` } };
+  }
+  return { client: { supabase: { rpc } }, rpc, sends };
 }
 
-function make() {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "weft-data-"));
-  const prompt = vi.fn(() => Promise.resolve(true));
-  let clip = "";
-  const clipboard = { writeText: vi.fn((t: string) => (clip = t)), readText: () => clip };
-  const run = vi.fn((_folder: string, args: string[]) => Promise.resolve(args[0] === "remote" ? "git@github.com:Owner/Repo.git" : ""));
-  const audit = vi.fn();
-  const vault = createVault({ dataDir, safeStorage, sodium, prompt, clipboard, run, audit, setTimer: (() => 0) as unknown as typeof setTimeout });
-  return { vault, prompt, audit };
+function setup(refuse?: Set<string>, prompt = vi.fn(() => Promise.resolve(true))) {
+  const self = { ...sodium.newKeypair(), id: "air" };
+  const mini = sodium.newKeypair();
+  const ana = sodium.newKeypair();
+  const rows: Row[] = [
+    { device_id: "air", device_name: "m5air", person: "Alex", public_key: self.publicKey, mine: true, last_seen_at: null },
+    { device_id: "mini", device_name: "Mac mini", person: "Alex", public_key: mini.publicKey, mine: true, last_seen_at: "2026-12-05T09:00:00Z" },
+    { device_id: "ana", device_name: "MacBook", person: "Ana", public_key: ana.publicKey, mine: false, last_seen_at: null },
+    { device_id: "bad", device_name: "Broken", person: "Ana", public_key: "not-a-key", mine: false, last_seen_at: null },
+  ];
+  const db = fakeDb(rows, refuse);
+  const vault = { key: sodium.newVaultKey(), keyVersion: 3, label: "aimhuge/weft" };
+  const send = createSend({ readServerVault: () => Promise.resolve(vault), device: self, sodium, prompt });
+  return { db, vault, send, mini, ana, prompt };
 }
 
-// The audit lines a vault wrote, newest last.
-const lines = (audit: ReturnType<typeof vi.fn>) => audit.mock.calls.map((c) => c[0] as Record<string, unknown>);
-
-describe("sendValue", () => {
-  it("sends a value to code in main after a Touch ID every time, even while the drawer is unlocked", async () => {
-    const folder = project({ "README.md": "hi" });
-    const { vault, prompt } = make();
-    await vault.setValue(folder, "KEY", "production", LONG);
-    await vault.reveal("github:owner/repo", "KEY", "production");
-    prompt.mockClear();
-    const send = vi.fn((value: string) => Promise.resolve({ pushed: value.length }));
-    const reason = (label: string) => `push KEY (${label}) to Vercel`;
-    expect(await vault.sendValue(folder, "KEY", "production", reason, send)).toEqual({ pushed: LONG.length, label: "Owner/Repo" });
-    expect(send).toHaveBeenCalledWith(LONG);
-    expect(prompt).toHaveBeenCalledWith("push KEY (Owner/Repo) to Vercel");
-    await vault.sendValue(folder, "KEY", "production", reason, send);
-    expect(prompt).toHaveBeenCalledTimes(2);
-
-    expect(await vault.sendValue(folder, "NOPE", "production", reason, send)).toEqual({ missing: true, label: "Owner/Repo" });
-    prompt.mockResolvedValue(false);
-    send.mockClear();
-    expect(await vault.sendValue(folder, "KEY", "production", reason, send)).toEqual({ denied: true, label: "Owner/Repo" });
-    expect(send).not.toHaveBeenCalled();
+describe("listTargets", () => {
+  it("leaves out this Mac and a key with no fingerprint, and works the fingerprint out in main", async () => {
+    const { db, mini } = setup();
+    const list = await listTargets({ db: db.client.supabase, orgId: "o1", vaultId: "v1", selfId: "air" });
+    expect(list.map((t) => t.id)).toEqual(["mini", "ana"]);
+    expect(list[0]!.fingerprint).toBe(formatFingerprint(fingerprint(mini.publicKey)));
+    expect(db.rpc).toHaveBeenCalledWith("vault_send_targets", { p_org_id: "o1", p_vault_id: "v1" });
   });
 
-  // A card whose grant names writes pushes without another Touch ID: the user approved its
-  // writes up front (electron/vault-grants.cjs, 2026-10-29).
-  it("sends without asking when the card's grant names writes, and says it came from the grant", async () => {
-    const folder = project({ "README.md": "hi" });
-    const { vault, prompt, audit } = make();
-    await vault.setValue(folder, "KEY", "production", LONG);
-    await vault.grant(folder, { card: "c1", thread: "Build card", by: "you", writes: true });
-    prompt.mockClear();
-    const send = vi.fn((value: string) => Promise.resolve({ pushed: value.length }));
-    const reason = (label: string) => `push KEY (${label}) to Vercel`;
-
-    expect(await vault.sendValue(folder, "KEY", "production", reason, send, "c1")).toEqual({ pushed: LONG.length, label: "Owner/Repo" });
-    expect(send).toHaveBeenCalledWith(LONG);
-    expect(prompt).not.toHaveBeenCalled();
-    expect(lines(audit)).toContainEqual(expect.objectContaining({ action: "send", by: "weft", card: "c1", via: "grant", outcome: "ok" }));
-  });
-
-  it("still asks when the card's grant names no writes", async () => {
-    const folder = project({ "README.md": "hi" });
-    const { vault, prompt } = make();
-    await vault.setValue(folder, "KEY", "production", LONG);
-    await vault.grant(folder, { card: "c1", thread: "Build card", by: "you" });
-    prompt.mockClear();
-    const send = vi.fn((value: string) => Promise.resolve({ pushed: value.length }));
-    const reason = (label: string) => `push KEY (${label}) to Vercel`;
-
-    expect(await vault.sendValue(folder, "KEY", "production", reason, send, "c1")).toEqual({ pushed: LONG.length, label: "Owner/Repo" });
-    expect(prompt).toHaveBeenCalledWith("push KEY (Owner/Repo) to Vercel");
-  });
-
-  it("still asks when another card's grant names writes", async () => {
-    const folder = project({ "README.md": "hi" });
-    const { vault, prompt } = make();
-    await vault.setValue(folder, "KEY", "production", LONG);
-    await vault.grant(folder, { card: "c2", thread: "Other card", by: "you", writes: true });
-    prompt.mockClear();
-    const send = vi.fn((value: string) => Promise.resolve({ pushed: value.length }));
-    const reason = (label: string) => `push KEY (${label}) to Vercel`;
-
-    expect(await vault.sendValue(folder, "KEY", "production", reason, send, "c1")).toEqual({ pushed: LONG.length, label: "Owner/Repo" });
-    expect(prompt).toHaveBeenCalledWith("push KEY (Owner/Repo) to Vercel");
+  it("says so when the server refuses", async () => {
+    const rpc = () => Promise.resolve({ data: null, error: { message: "nope" } });
+    await expect(listTargets({ db: { rpc }, orgId: "o1" })).rejects.toThrow(/Couldn't list your Macs: nope/);
   });
 });
 
-describe("sendValues", () => {
-  it("sends several values to code in main after ONE Touch ID, and none when a name is missing or the user says no", async () => {
-    const folder = project({ "README.md": "hi" });
-    const { vault, prompt } = make();
-    await vault.setValue(folder, "A", "development", "a-value");
-    await vault.setValue(folder, "B", "development", "b-value");
-    prompt.mockClear();
-    const send = vi.fn((values: Record<string, string>) => Promise.resolve({ sealed: Object.keys(values) }));
-    const reason = (label: string) => `seal A and B (${label})`;
-    expect(await vault.sendValues(folder, ["A", "B"], "development", reason, send)).toEqual({ sealed: ["A", "B"], label: "Owner/Repo" });
-    expect(send).toHaveBeenCalledWith({ A: "a-value", B: "b-value" });
-    expect(prompt).toHaveBeenCalledTimes(1);
-    expect(prompt).toHaveBeenCalledWith("seal A and B (Owner/Repo)");
+describe("sendTargets", () => {
+  it("hands the board no public key", async () => {
+    const { db, send } = setup();
+    const list = await send.sendTargets({ orgId: "o1", vaultId: null, accountClient: db.client });
+    expect(list).toHaveLength(2);
+    expect(list.every((t) => !("publicKey" in t))).toBe(true);
+  });
+});
 
-    send.mockClear();
-    prompt.mockClear();
-    expect(await vault.sendValues(folder, ["A", "NOPE"], "development", reason, send)).toEqual({ missing: ["NOPE"], label: "Owner/Repo" });
+describe("sendTo", () => {
+  it("seals the key to each picked Mac after one Touch ID naming them, and the Mac opens it", async () => {
+    const { db, send, vault, mini, ana, prompt } = setup();
+    const result = await send.sendTo({ vaultId: "v1", orgId: "o1", deviceIds: ["mini", "ana"], accountClient: db.client });
+    expect(result).toEqual({ sent: ["Mac mini", "MacBook"], failed: [] });
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(prompt).toHaveBeenCalledWith("send every key in aimhuge/weft to Mac mini and Ana's MacBook");
+    const [toMini, toAna] = db.sends;
+    expect(toMini).toMatchObject({ p_vault_id: "v1", p_device_id: "mini", p_public_key: mini.publicKey, p_key_version: 3, p_from_device: "air" });
+    expect(acceptGrant({ vault: {}, myDevice: mini, wrappedKey: String(toMini!.p_wrapped_key) }).key).toBe(vault.key);
+    expect(acceptGrant({ vault: {}, myDevice: ana, wrappedKey: String(toAna!.p_wrapped_key) }).key).toBe(vault.key);
+  });
+
+  it("seals only to Macs the server lists, never an id the board made up", async () => {
+    const { db, send, prompt } = setup();
+    expect(await send.sendTo({ vaultId: "v1", orgId: "o1", deviceIds: ["stranger", "air"], accountClient: db.client })).toEqual({ sent: [], failed: [] });
     expect(prompt).not.toHaveBeenCalled();
-    prompt.mockResolvedValue(false);
-    expect(await vault.sendValues(folder, ["A", "B"], "development", reason, send)).toEqual({ denied: true, label: "Owner/Repo" });
-    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when Touch ID is cancelled", async () => {
+    const { db, send } = setup(undefined, vi.fn(() => Promise.resolve(false)));
+    expect(await send.sendTo({ vaultId: "v1", orgId: "o1", deviceIds: ["mini"], accountClient: db.client })).toEqual({ denied: true });
+    expect(db.sends).toEqual([]);
+  });
+
+  it("keeps going past a Mac the server refuses, and says which", async () => {
+    const { db, send } = setup(new Set(["mini"]));
+    const result = await send.sendTo({ vaultId: "v1", orgId: "o1", deviceIds: ["mini", "ana"], accountClient: db.client });
+    expect(result).toEqual({ sent: ["MacBook"], failed: [{ name: "Mac mini", error: "That Mac has been removed." }] });
+  });
+});
+
+describe("namesText", () => {
+  it("names your own Macs plainly and a teammate's with whose", () => {
+    expect(namesText([{ name: "Mac mini", mine: true, person: "" }])).toBe("Mac mini");
+    expect(namesText([{ name: "A", mine: true }, { name: "B", mine: false, person: "Ana" }, { name: "C", mine: true }])).toBe("A, Ana's B and C");
   });
 });

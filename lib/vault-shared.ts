@@ -26,6 +26,69 @@ export interface VaultJoin {
   state: "none" | "asked" | "granted";
   // This Mac's fingerprint, to read to the admin who approves it.
   fingerprint: string;
+  // granted by a send (Send to… on another Mac): which Mac sent it, and whose. Missing for an approved Ask to join.
+  from?: { device: string; person: string };
+  // not in it yet, and this Mac asked to be confirmed by email: where that stands (electron/vault-account.cjs).
+  confirm?: MacConfirm;
+}
+
+// The email path for your own Mac: none (not asked), sent (check your inbox), confirmed (waiting for a holder Mac).
+export interface MacConfirm {
+  state: "none" | "sent" | "confirmed" | "ready";
+  sentTo?: string | null;
+  holder?: string | null;
+}
+
+// Where this Mac stands with your account's other Macs (electron/vault-account.cjs). ready: the account key is in this
+// Mac's iCloud Keychain, so your vaults open here by themselves. elsewhere: the account key exists but this Mac's iCloud
+// Keychain doesn't have it (another Apple ID, or iCloud Keychain off). unavailable: this build can't use iCloud Keychain.
+export interface AccountStatus {
+  keychain: "ready" | "elsewhere" | "unavailable" | "signed-out";
+  confirm?: MacConfirm;
+}
+
+// Settings → Devices' line for this Mac and your other Macs.
+export function accountText(status: AccountStatus): string {
+  if (status.keychain === "ready" && status.confirm) return `Some vaults are still waiting for a copy of their key in your iCloud Keychain. ${confirmText(status.confirm)}`;
+  if (status.keychain === "ready") return "Your vaults open on your other Macs by themselves, through your iCloud Keychain.";
+  const why = status.keychain === "elsewhere" ? "This Mac's iCloud Keychain doesn't have your Weft account key (another Apple ID, or iCloud Keychain is off)." : "This build of Weft can't use iCloud Keychain yet.";
+  return `${why} ${confirmText(status.confirm)}`;
+}
+
+// The email path's words.
+export function confirmText(confirm?: MacConfirm): string {
+  if (confirm?.state === "ready") return "Confirmed · your shared vaults are available on this Mac.";
+  if (confirm?.state === "confirmed") return confirm.holder ? `Confirmed · waiting for ${confirm.holder}` : "Confirmed · waiting for one of your Macs that has your vaults";
+  if (confirm?.state === "sent") return `Check ${confirm.sentTo ?? "your email"} and confirm this Mac there.`;
+  return "Confirm this Mac by email and your other Macs send it your vaults.";
+}
+
+// A Mac a vault can be sent to (electron/vault-send.cjs): its name, whose it is, and its fingerprint, worked out in
+// main from the public key the vault will be sealed to. The receiving Mac shows its own in Settings → Devices.
+export interface VaultSendTarget {
+  id: string;
+  name: string;
+  person: string;
+  mine: boolean;
+  fingerprint: string;
+  lastSeenAt: string | null;
+}
+
+export type VaultSendResult = { denied: true } | { sent: string[]; failed: { name: string; error: string }[] };
+
+// The toast after a send: who got it, who didn't and why. null when Touch ID was cancelled.
+export function sentText(result: VaultSendResult): string | null {
+  if ("denied" in result) return null;
+  const parts: string[] = [];
+  if (result.sent.length) parts.push(`Sent to ${result.sent.join(", ")}: accept it there.`);
+  for (const f of result.failed) parts.push(`${f.name}: ${f.error}`);
+  return parts.join(" ") || null;
+}
+
+// The receiving Mac's line: "m5air shared aimhuge/weft with this Mac".
+export function receivedText(join: VaultJoin): string {
+  if (!join.from) return "An admin approved this Mac";
+  return `${join.from.device || join.from.person} shared ${join.repo} with this Mac`;
 }
 
 // Why a local vault's header has no "Ask to join" (electron/vault-team.cjs joinHintFor). signed-out: this
@@ -36,7 +99,7 @@ export type VaultJoinHint = "signed-out" | "none" | "error" | "revoked" | "unreg
 // The line the drawer shows for each, under the vault's header.
 export const JOIN_HINTS: Record<VaultJoinHint, string> = {
   "signed-out": "Sign in to see this vault from your other Macs.",
-  none: "Not shared yet: press Share… on the Mac that has these secrets, then Ask to join here.",
+  none: "Not shared yet: press Share… on the Mac that has these secrets and send it to this Mac.",
   error: "Couldn't check for a shared vault (offline?). Reopen the drawer to try again.",
   revoked: "This Mac was removed from your account, so it can't share or join.",
   unregistered: "This Mac couldn't register with your account, so it can't share or join.",

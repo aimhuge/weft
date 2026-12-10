@@ -19,10 +19,23 @@ function cleanBlanks(raw) {
     .slice(0, MAX_BLANKS);
 }
 
+async function addIntakeBlanks(vault, folder, adding) {
+  const groups = new Map();
+  for (const b of adding) {
+    const key = `${b.source}\n${b.hint ?? ""}`;
+    groups.set(key, [...(groups.get(key) ?? []), b]);
+  }
+  for (const group of groups.values()) {
+    await vault.addBlanks(folder, group.map((b) => b.name), ["development"], { source: group[0].source, hint: group[0].hint });
+  }
+}
+
 async function intakeVault(vault, folder, { blanks = [], skip = [] } = {}) {
   const skipped = new Set(skip);
   const hasFiles = findEnvFiles(folder).length > 0;
   if (!hasFiles && !blanks.length) return { imported: [], blanked: [], tracked: [], keys: [] };
+  // Pull before scanning imports too: a stale local shadow could treat a teammate's key as new.
+  const team = vault.team ? await vault.team(folder).catch(() => ({})) : {};
   const scan = hasFiles ? await vault.scan(folder) : { files: [], rows: [] };
   const trackedFiles = new Set(scan.files.filter((f) => f.tracked && !f.namesOnly).map((f) => f.file));
   // A file found beside the project (another copy, a worktree) is the nudge's to offer, never taken in silently.
@@ -31,20 +44,21 @@ async function intakeVault(vault, folder, { blanks = [], skip = [] } = {}) {
   const picks = fresh.filter((r) => !trackedFiles.has(r.file));
   if (picks.length) await vault.importPicks(folder, picks.map(({ file, name }) => ({ file, name })));
 
-  // A name any .env file holds a value for is the import's business, not a blank's.
+  // A name any .env file holds a value for is the import's business, not a blank's. A blank the vault already has
+  // stays a blank to fill (listed, not added again), the server's blank rows included.
   const { secrets } = await vault.names(folder);
-  const known = new Set([...secrets.map((s) => s.name), ...scan.rows.filter((r) => r.status !== "missing" && !elsewhere.has(r.file)).map((r) => r.name)]);
-  const wanted = blanks.filter((b, i) => !known.has(b.name) && !skipped.has(blankKey(b.name)) && blanks.findIndex((o) => o.name === b.name) === i);
-  const groups = new Map();
-  for (const b of wanted) {
-    const key = `${b.source}\n${b.hint ?? ""}`;
-    groups.set(key, [...(groups.get(key) ?? []), b]);
-  }
-  for (const group of groups.values()) {
-    await vault.addBlanks(folder, group.map((b) => b.name), ["development"], { source: group[0].source, hint: group[0].hint });
-  }
+  const development = secrets.filter((s) => s.environment === "development");
+  const has = new Set(development.map((s) => s.name));
+  const known = new Set([...development.filter((s) => !s.missing).map((s) => s.name), ...scan.rows.filter((r) => r.environment === "development" && r.status !== "missing" && !elsewhere.has(r.file)).map((r) => r.name)]);
+  const candidates = blanks.filter((b, i) => !known.has(b.name) && blanks.findIndex((o) => o.name === b.name) === i);
+  // The team's vault this Mac isn't in yet holds these: they're an Accept or a send away, not a trip to the provider.
+  const held = new Set(team.join ? team.held : []);
+  const inTeam = candidates.filter((b) => held.has(b.name)).map((b) => b.name);
+  const wanted = candidates.filter((b) => !held.has(b.name) && !skipped.has(blankKey(b.name)));
+  const adding = wanted.filter((b) => !has.has(b.name));
+  await addIntakeBlanks(vault, folder, adding);
   // addBlanks tells the board itself; an import alone doesn't, so the 🔐 count wouldn't move until a focus.
-  if (picks.length && !wanted.length) vault.notify?.(folder);
+  if (picks.length && !adding.length) vault.notify?.(folder);
 
   const tracked = [...new Set(fresh.filter((r) => trackedFiles.has(r.file)).map((r) => r.file))];
   return {
@@ -52,6 +66,7 @@ async function intakeVault(vault, folder, { blanks = [], skip = [] } = {}) {
     blanked: wanted.map((b) => b.name),
     tracked,
     keys: [...picks.map(importKey), ...wanted.map((b) => blankKey(b.name))],
+    ...(inTeam.length && { team: { join: team.join, names: inTeam } }),
   };
 }
 

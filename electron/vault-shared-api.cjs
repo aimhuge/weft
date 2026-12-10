@@ -11,6 +11,8 @@
 //   shareRepo     a team linked the repo: share this Mac's vault for it, if there is one (one Touch ID).
 //   sealTrusted   seal the vaults this Mac holds to the team's Macs an admin approved once (no Touch ID).
 //   pushLocal     Push: this Mac's values a shared vault has none for go up, after one Touch ID naming them.
+//   sendTargets   the Macs this vault can be sent to: your other Macs, and an admin's teammates' (electron/vault-send.cjs).
+//   sendTo        seal the vault key to the picked Macs after one Touch ID; they only accept.
 //
 // The key is read from the vault store, passed to the wrap, and dropped. It is never written to a
 // file, a log, a request or an IPC payload. The server only ever sees the sealed box.
@@ -21,6 +23,11 @@
 const { grantPendingDevice, shareLocalVault, readPending, existingVault, holdsGrant } = require("./vault-share.cjs");
 const { openGrant, wrapForDevice, cryptoReady } = require("./vault-grant.cjs");
 const { rotateForMember, writeRotate } = require("./vault-rotate.cjs");
+const { createSend } = require("./vault-send.cjs");
+const { createAccountVaults } = require("./vault-account.cjs");
+const { sealInvitations } = require("./vault-invitation.cjs");
+const { receiveAccountGrants } = require("./vault-account-receive.cjs");
+const { createKeychain } = require("./account-key.cjs");
 
 /** @typedef {{ name: string, environment: string, ciphertext?: string, nonce?: string, keyVersion?: number, hint?: string }} Secret */
 
@@ -31,12 +38,17 @@ const { rotateForMember, writeRotate } = require("./vault-rotate.cjs");
  *   readServerVault?: (vaultId: string) => Promise<{ localId?: string, key: string, keyVersion: number, label: string }>,
  *   device: { id?: string, publicKey: string, privateKey?: string }, sodium?: any, prompt?: (reason: string) => Promise<boolean>,
  *   adopt?: (folder: string, grant: { key: string, keyVersion: number, wrappedKey: string }, shared: { orgId: string, vaultId: string, repo: string, keyVersion: number }) => Promise<unknown>,
+ *   adoptRepo?: (repo: string, grant: { key: string, keyVersion: number, wrappedKey: string }, shared: { orgId: string, vaultId: string, repo: string, keyVersion: number }) => Promise<unknown>,
+ *   sharedForRepo?: (repo: string) => import("../lib/vault-shared").VaultShared | null, keychain?: ReturnType<typeof createKeychain>,
+ *   notifyUser?: (notice: { title: string, body: string }) => void, onChange?: (folder: string) => void,
  *   readRepoVault?: (repo: string) => Promise<{ id: string, label: string, key: string, keyVersion: number, secrets: Secret[], shared?: boolean } | null>,
  *   localOnly?: (folder: string) => Promise<{ label: string, entries: { name: string, environment: string }[] }>,
  *   pushLocal?: (folder: string, picked: { name: string, environment: string }[]) => Promise<{ pushed: { name: string, environment: string }[], kept: { name: string, environment: string }[], queued: number }>,
  *   sync?: any, checkRepo?: (repo: string) => Promise<boolean> }} deps
  */
-function createSharedApi({ readVault, readServerVault, readRepoVault, device, sodium, prompt = async () => true, adopt, localOnly, pushLocal, sync = null, checkRepo }) {
+function createSharedApi({ readVault, readServerVault, readRepoVault, device, sodium, prompt = async () => true, adopt, adoptRepo, sharedForRepo, localOnly, pushLocal, sync = null, checkRepo, keychain = createKeychain(), notifyUser, onChange }) {
+  // Your own Macs (electron/vault-account.cjs): the account key in iCloud Keychain, and the email path.
+  const accountFor = (accountClient, token = null) => createAccountVaults({ accountClient, device, sodium, keychain, prompt, readServerVault, adoptRepo, notifyUser, onChange, token: () => token });
   /**
    * Seal every team vault this Mac holds to the team's Macs an admin approved once (public.trusted_vault_gaps):
    * a new linked project, or a teammate's Mac that hasn't opened this one yet. No Touch ID: the admin's approval was
@@ -69,11 +81,23 @@ function createSharedApi({ readVault, readServerVault, readRepoVault, device, so
 
   return {
     sealTrusted,
+    sealInvitations: ({ accountClient }) => sealInvitations({ accountClient, device, sodium, readServerVault }),
+    ...createSend({ readServerVault, device, sodium, prompt }),
+    /** @param {{ accountClient: any }} opts */
+    async accountUpkeep({ accountClient }) {
+      const status = await accountFor(accountClient).upkeep();
+      if (status.keychain !== "signed-out") await receiveAccountGrants({ accountClient, device, sodium, sharedForRepo, adoptRepo });
+      return status;
+    },
+    /** @param {{ accountClient: any }} opts */
+    accountStatus: ({ accountClient }) => accountFor(accountClient).status(),
+    /** @param {{ accountClient: any, token?: string | null }} opts */
+    confirmMac: ({ accountClient, token }) => accountFor(accountClient, token).requestConfirm(),
 
     /**
      * A team linked this repo (Settings → Teams → Projects): this Mac's vault for it becomes the team's. Nothing
      * happens when this Mac has no vault for the repo, it is already shared, or the team's vault exists and this Mac
-     * isn't in it yet (it asks to join by itself, electron/vault-team-link.cjs). One Touch ID, since every secret in
+     * isn't in it yet (Ask to join is available in the drawer). One Touch ID, since every secret in
      * it goes to the team.
      */
     /** @param {{ orgId: string, orgName?: string, repo: string, accountClient: any }} opts */
@@ -234,6 +258,10 @@ function sharedHandlers(shared, token) {
     shareRepo: call("shareRepo"),
     pushLocal: call("pushLocal"),
     sealTrusted: call("sealTrusted"),
+    sendTargets: call("sendTargets"),
+    sendTo: call("sendTo"),
+    accountStatus: call("accountStatus"),
+    confirmMac: call("confirmMac", () => ({ token: token() })),
     rotate: call("rotate", () => ({ token: token() })),
   };
 }

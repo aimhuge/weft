@@ -137,7 +137,7 @@ describe("GET /api/teams", () => {
 
 describe("POST /api/teams", () => {
   it("delegates a well-formed TeamOp to runTeamOp and returns its result", async () => {
-    const op = { org: "acme", action: "invite", email: "x@y.com", role: "member" };
+    const op = { org: "acme", action: "invite", email: "x@y.com", role: "member", vaultIds: ["1951afba-4d70-4786-a22c-bda53961beeb"] };
     const res = await route.POST(req({ method: "POST", body: op }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, message: "ok" });
@@ -160,6 +160,7 @@ describe("POST /api/teams", () => {
     { label: "missing email for invite", body: { org: "acme", action: "invite", role: "member" } },
     { label: "missing role for invite", body: { org: "acme", action: "invite", email: "x@y.com" } },
     { label: "bad role", body: { org: "acme", action: "invite", email: "x@y.com", role: "superuser" } },
+    { label: "bad vault ID", body: { org: "acme", action: "invite", email: "x@y.com", role: "member", vaultIds: ["mistyped"] } },
     { label: "missing userId for remove", body: { org: "acme", action: "remove" } },
     { label: "missing userId for role", body: { org: "acme", action: "role", role: "admin" } },
     { label: "bad role for role action", body: { org: "acme", action: "role", userId: "u2", role: "superuser" } },

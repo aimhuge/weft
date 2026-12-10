@@ -112,16 +112,16 @@ describe("shareRepo through createVault", () => {
 });
 
 describe("overview with a team-linked repo", () => {
-  it("marks the vault with its team and asks to join it in the background", async () => {
+  it("marks the vault with its team and leaves Ask to join to the user", async () => {
     const { client, rpc } = fakeClient(
       { ...ORGS, vaults: [{ id: "v1", org_id: "o1", repo: "acme/site" }], vault_grants: [], pending_device_grants: [], devices: [{ id: "device-1" }] },
-      { pending_vault_devices: [], team_orgs_for_repos: [{ repo: "Acme/Site", org_id: "o1" }], request_vault_device: "p1", trusted_vault_gaps: [] },
+      { pending_vault_devices: [], team_orgs_for_repos: [{ repo: "Acme/Site", org_id: "o1" }], trusted_vault_gaps: [] },
     );
     const { vault, folder, onChange, notifyUser } = make(client);
     const overview = await vault.overview([folder]);
     expect(overview.vaults[0]).toMatchObject({ linked: { orgId: "o1", name: "Acme" }, join: { vaultId: "v1", state: "none" } });
     await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith(folder));
-    expect(rpc).toHaveBeenCalledWith("request_vault_device", { p_vault_id: "v1", p_device_id: "device-1" });
+    expect(rpc).not.toHaveBeenCalledWith("request_vault_device", { p_vault_id: "v1", p_device_id: "device-1" });
     expect(notifyUser).not.toHaveBeenCalled();
   });
 

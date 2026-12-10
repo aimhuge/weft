@@ -131,6 +131,12 @@ contextBridge.exposeInMainWorld("weft", {
     deviceGrant: (pendingId) => ipcRenderer.invoke("vault:device-grant", pendingId),
     deviceDecline: (pendingId) => ipcRenderer.invoke("vault:device-decline", pendingId),
     requestJoin: (vaultId) => ipcRenderer.invoke("vault:join-request", vaultId),
+    // Send to…: the Macs a vault can go to (name, whose, fingerprint) and the send, one Touch ID in main.
+    sendTargets: (orgId, vaultId) => ipcRenderer.invoke("vault:send-targets", orgId, vaultId ?? null),
+    sendTo: (vaultId, orgId, deviceIds) => ipcRenderer.invoke("vault:send-to", vaultId, orgId, deviceIds),
+    // Your own Macs: iCloud Keychain or the email path's state, and the "Confirm this Mac" email.
+    accountStatus: () => ipcRenderer.invoke("vault:account-status"),
+    confirmMac: () => ipcRenderer.invoke("vault:confirm-mac"),
     join: (folder, details) => ipcRenderer.invoke("vault:join", folder, details),
     share: (folder, orgId, repo, label) => ipcRenderer.invoke("vault:share", folder, orgId, repo, label),
     // A team linked this repo: share this Mac's vault for it with the team (docs/architecture/teams-vault.md).

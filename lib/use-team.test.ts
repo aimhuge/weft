@@ -158,7 +158,7 @@ describe("useTeam", () => {
       const { result } = renderHook(() => useTeam("acme"));
       await waitFor(() => expect(result.current.state.kind).toBe("ok"));
       fetchMock.mockResolvedValueOnce(jsonResponse(200, { ok: true, message: "Invited." }));
-      const out = await act(() => result.current.actions.invite("a@b.co", "member"));
+      const out = await act(() => result.current.actions.invite("a@b.co", "member", []));
       expect(out).toEqual({ ok: true, message: "Invited." });
       const postCall = fetchMock.mock.calls.find(([, init]) => (init)?.method === "POST");
       expect(postCall).toEqual([
@@ -166,7 +166,7 @@ describe("useTeam", () => {
         expect.objectContaining({
           method: "POST",
           headers: { "content-type": "application/json", "x-weft-token": "1" },
-          body: JSON.stringify({ org: "acme", action: "invite", email: "a@b.co", role: "member" }),
+          body: JSON.stringify({ org: "acme", action: "invite", email: "a@b.co", role: "member", vaultIds: [] }),
         }),
       ]);
       await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(2));

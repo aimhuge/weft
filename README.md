@@ -18,7 +18,7 @@ On a shared project, a teammate can open your card, read the thread, and try the
 
 ## When the work gets technical
 
-- Local development. Monitor the dev servers your cards start and open their previews. The project vault keeps API keys encrypted on disk. An agent can ask for a key by name. When you approve a command, Weft passes the value directly to that process and masks it in the output returned to the agent. Teams can also sync an encrypted vault to approved devices.
+- Local development. Monitor the dev servers your cards start and open their previews. The project vault keeps API keys encrypted on disk. An agent can ask for a key by name. When you approve a command, Weft passes the value directly to that process and masks it in the output returned to the agent. Team invitations can include selected project vaults. Your own Macs can open shared vaults through iCloud Keychain on a provisioned build, or by confirming the new Mac by email.
 - Code review. Run tests, lint, and type checks as part of a card’s wrap-up workflow.
 - Remote workers. Run a task on another machine. Stream its iOS simulator or Android emulator over WebRTC and interact with the app from your laptop.
 

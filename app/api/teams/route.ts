@@ -63,7 +63,7 @@ async function authAndAccess(req: Request, orgSlug: string | null) {
 const text = z.string().min(1);
 const role = z.enum(TEAM_ROLES as [TeamRole, ...TeamRole[]]);
 const TeamOpSchema = z.discriminatedUnion("action", [
-  z.object({ org: text, action: z.literal("invite"), email: text, role }),
+  z.object({ org: text, action: z.literal("invite"), email: text, role, vaultIds: z.array(z.uuid()).optional() }),
   z.object({ org: text, action: z.literal("role"), userId: text, role }),
   z.object({ org: text, action: z.literal("remove"), userId: text, rotate: z.boolean().optional() }),
   z.object({ org: text, action: z.literal("revoke"), inviteId: text }),

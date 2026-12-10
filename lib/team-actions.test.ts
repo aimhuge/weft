@@ -41,6 +41,12 @@ beforeEach(() => {
 });
 
 describe("inviteMember", () => {
+  it("preserves an empty selection and rejects malformed vault IDs", async () => {
+    await inviteMember("acme", "x@y.com", "member", []);
+    expect(teamOpsMock.runTeamOp).toHaveBeenCalledWith(CTX, expect.objectContaining({ vaultIds: [] }));
+    expect(await inviteMember("acme", "x@y.com", "member", ["bad"])).toEqual({ ok: false, message: "Choose vaults from the list." });
+    expect(teamOpsMock.runTeamOp).toHaveBeenCalledTimes(1);
+  });
   it("runs the gate, calls runTeamOp with an invite op, and revalidates on success", async () => {
     const result = await inviteMember("acme", "x@y.com", "member");
     expect(teamsModMock.requireTeam).toHaveBeenCalledWith("acme", "/acme/team");

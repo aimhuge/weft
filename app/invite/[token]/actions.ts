@@ -1,20 +1,8 @@
 "use server";
 
-// The single action behind /invite/[token]. The page renders a "Join <org>"
-// form; the form posts to this, the action calls acceptInvite through the
-// service client and setCurrentOrg so the visitor lands in the workspace they
-// just joined, and redirects to /[orgSlug]/team?joined=1.
-//
-// Wrapped in a try/catch so a thrown accept (the package returns null on
-// failure, but the upsert can throw on a race) lands back on the form with
-// the message instead of bubbling a 500. setCurrentOrg is a no-op when the
-// visitor was already a member — the package's acceptInvite is idempotent.
-//
-// The token is the only argument the form has, so we use the package's
-// lookupInviteByToken at form-action time to fetch the orgId/orgSlug the
-// redirect needs; that keeps the hidden field count at one and avoids
-// trusting a client-supplied orgSlug.
-import { acceptInvite, lookupInviteByToken, setCurrentOrg } from "@aimhuge/teams";
+// The invite row and the membership change are locked in the same transaction. The
+// service-only RPC binds any vault handoff to the invited address's verified account.
+import { invalidateOrgAccess, lookupInviteByToken, setCurrentOrg } from "@aimhuge/teams";
 import { redirect } from "next/navigation";
 import { serviceClient, webUser } from "@/lib/web-session";
 import { syncTeamSeatsQuietly } from "@/lib/billing/seats";
@@ -44,8 +32,12 @@ export async function joinWorkspace(
   if (!lookup) return { ok: false, message: "This invite link has expired or was revoked." };
 
   try {
-    const result = await acceptInvite(service, lookup, user.id, user.email ?? "");
-    if (!result) return { ok: false, message: "This invite link has expired or was revoked." };
+    const accepted = await service.rpc("accept_vault_invitation", {
+      p_token: token, p_user_id: user.id, p_email: user.email ?? "",
+    });
+    if (accepted.error) throw new Error(accepted.error.message);
+    if (accepted.data !== true) return { ok: false, message: "This invite link has expired or was revoked." };
+    invalidateOrgAccess({ orgId: lookup.org.id, userId: user.id });
     await setCurrentOrg(service, user.id, lookup.org.id);
     // On Team the person who just joined is a seat: the Stripe quantity follows (lib/billing/seats.ts).
     await syncTeamSeatsQuietly(service, lookup.org, user.email ?? null);

@@ -68,8 +68,8 @@ function createVaultSync({ accountClient, supabase, dir, now = Date.now }) {
     return { row: result.row };
   }
 
-  /** @returns {Promise<{ offline?: boolean, serverVersion?: number, keyVersion?: number, rows?: Record<string, any>[], removed?: { name: string, environment: string }[], grants?: Record<string, any>[] }>} */
-  async function pull(id) {
+  /** @returns {Promise<{ offline?: boolean, serverVersion?: number, keyVersion?: number, rows?: Record<string, any>[], removed?: { name: string, environment: string }[], grants?: Record<string, any>[], checkpoint?: () => void }>} */
+  async function pull(id, { deferCheckpoint = false } = {}) {
     const st = need(id);
     try {
       const { serverVersion, keyVersion } = await server.version(db(), st.vaultId);
@@ -87,8 +87,11 @@ function createVaultSync({ accountClient, supabase, dir, now = Date.now }) {
       const removed = Object.keys(st.rows).filter((k) => !live.has(k) && !pending.has(k)).map((k) => ({ environment: k.split("\n")[0], name: k.split("\n")[1] }));
       for (const row of rows) record(st, row, row);
       for (const gone of removed) record(st, gone, null);
-      files.setState(id, { ...st, serverVersion });
-      return { serverVersion, keyVersion, rows, removed, grants };
+      // The store must write the encrypted rows before the cursor advances. After an interrupted
+      // first pull, the previous cursor makes the next pull return the missing rows again.
+      const checkpoint = () => files.setState(id, { ...st, serverVersion });
+      if (!deferCheckpoint) checkpoint();
+      return { serverVersion, keyVersion, rows, removed, grants, ...(deferCheckpoint && { checkpoint }) };
     } catch (error) {
       if (error.offline) return { offline: true };
       throw error;

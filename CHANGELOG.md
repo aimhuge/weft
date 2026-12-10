@@ -8,6 +8,11 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+### Added
+
+- Team invitations include a checkbox for every shared project vault. Teammates can accept the selected vaults on their Mac once they have project access and a holder delivers the keys.
+- Confirm a new Mac by email in Settings → Devices to receive your own shared vaults. Project intake pulls the team’s encrypted values before suggesting provider setup.
+
 ### Changed
 
 - **🏷️ A machine's menu items say which machine.** Inside a project's **m1mini ▸** submenu the items used to read "Keep in Sync with This Mac", "Move weft There" and "Start New Threads There", which read wrong the moment you had just moved the project or were sitting at the other machine. Every item now names the machine it acts on: "Move weft to m1mini", "Start New Threads on m1mini", "Bring m1mini's Uncommitted Work Here".

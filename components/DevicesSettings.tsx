@@ -10,6 +10,8 @@ import { useNow } from "@/lib/use-now";
 import { useState } from "react";
 import { Spinner } from "./Icon";
 import { ThisMacStanding } from "./DeviceStanding";
+import { ThisMacFingerprint } from "./VaultSendPicker";
+import { ThisMacAccount } from "./ThisMacAccount";
 import { SettingsCard, SettingsSectionHeader } from "./SettingsLayout";
 import { BUTTON, MachineRow, RevokedRow, SUBTLE, type Open } from "./MachineRow";
 
@@ -68,6 +70,8 @@ export default function DevicesSettings() {
         <ThisMacStanding onDone={() => setFixError(null)} notify={(err) => setFixError(err instanceof Error ? err.message : String(err))} />
       </div>
       {fixError && <p className="mt-2 text-[12.5px] text-danger">{fixError}</p>}
+      {devices.view?.signedIn ? <ThisMacFingerprint /> : null}
+      {devices.view?.signedIn ? <ThisMacAccount /> : null}
       {shown.length > 0 && (
         <ul className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
           {shown.map((m) => (

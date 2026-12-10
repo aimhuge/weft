@@ -14,6 +14,7 @@
 // `createInvite`'s link is the right origin in production; on localhost
 // the package's siteOrigin() falls back to localhost.
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { isTeamRole } from "./team-types";
 import { requireTeam } from "./teams";
 import { runCreateTeam } from "./team-create";
@@ -45,7 +46,7 @@ export async function boardShareTeam(orgSlug: string): Promise<TeamSnapshot> {
   return teamSnapshot(await gate(orgSlug));
 }
 
-export async function inviteMember(orgSlug: string, email: string, role: string): Promise<TeamActionResult> {
+export async function inviteMember(orgSlug: string, email: string, role: string, vaultIds?: string[]): Promise<TeamActionResult> {
   const ctx = await gate(orgSlug);
   const cleanEmail = asString(email);
   // A bad role short-circuits before the email shape check so the user
@@ -56,7 +57,9 @@ export async function inviteMember(orgSlug: string, email: string, role: string)
   // inside runTeamOp still produces "Enter a valid email address." for
   // a valid role + bad email.
   if (!isTeamRole(role)) return { ok: false, message: "Pick a role from the list." };
-  const result = await runTeamOp(ctx, { org: orgSlug, action: "invite", email: cleanEmail, role });
+  const selection = z.array(z.uuid()).optional().safeParse(vaultIds);
+  if (!selection.success) return { ok: false, message: "Choose vaults from the list." };
+  const result = await runTeamOp(ctx, { org: orgSlug, action: "invite", email: cleanEmail, role, vaultIds: selection.data });
   if (result.ok) revalidatePath(`/${orgSlug}/team`);
   return result;
 }

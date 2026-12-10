@@ -56,13 +56,13 @@ describe("WebShareBoard", () => {
   });
 
   it("invites by email and reloads the list after a success", async () => {
-    server.boardShareTeam.mockResolvedValueOnce(team());
+    server.boardShareTeam.mockResolvedValueOnce(team({ inviteVaults: [{ id: "v", repo: "acme/app" }] }));
     server.boardShareTeam.mockResolvedValueOnce(team({ pending: [{ id: "i1", email: "new@x.com", role: "member", createdAt: "", expiresAt: "" }] }));
     web.invite.mockResolvedValueOnce({ ok: true, message: "Invite sent to new@x.com." });
     render(<WebShareBoard orgSlug="acme" />);
     await userEvent.click(screen.getByRole("button", { name: /Share/ }));
     await userEvent.type(await screen.findByRole("textbox", { name: "Email to invite" }), "new@x.com{Enter}");
-    expect(web.invite).toHaveBeenCalledWith("new@x.com", "member");
+    expect(web.invite).toHaveBeenCalledWith("new@x.com", "member", ["v"]);
     expect(await screen.findByRole("status")).toHaveTextContent("Invite sent to new@x.com.");
     expect(await screen.findByText("new@x.com")).toBeInTheDocument();
     expect(server.boardShareTeam).toHaveBeenCalledTimes(2);

@@ -102,7 +102,7 @@ describe("withProjectVaults", () => {
 
   it("reads the vaults, grants, asks and members' Macs, and never a wrapped key or a value", async () => {
     const svc = service({
-      vaults: { data: [{ id: "v1", repo: "a/b", current_key_version: 1 }] },
+      vaults: { data: [{ id: "v1", repo: "a/B", current_key_version: 1 }, { id: "extra", repo: "other/repo" }, { id: "no-repo", repo: null }] },
       vault_grants: { data: [{ vault_id: "v1", key_version: 1, device: dev("d1", "m5air") }] },
       pending_device_grants: { data: [] },
       devices: { data: [{ name: "m1mini", user_id: "u1", last_seen_at: null, local_vaults: ["c/d"] }] },
@@ -112,7 +112,8 @@ describe("withProjectVaults", () => {
     expect(cd!.vault).toEqual({ shared: null, localOn: [{ name: "m1mini", person: "Alex", lastSeen: null }] });
     expect(svc.calls.map((c) => c.table).sort()).toEqual(["devices", "pending_device_grants", "vault_grants", "vaults"]);
     expect(JSON.stringify(svc.calls)).not.toMatch(/wrapped|ciphertext/);
-    expect(svc.calls.find((c) => c.table === "vaults")?.ops).toContainEqual(["in", "repo", ["a/b", "c/d"]]);
+    expect(svc.calls.find((c) => c.table === "vaults")?.ops).toEqual(expect.arrayContaining([["eq", "org_id", "o1"], ["is", "grants_closed_at", null]]));
+    expect(svc.calls.find((c) => c.table === "vault_grants")?.ops).toContainEqual(["in", "vault_id", ["v1"]]);
   });
 
   it("skips the asks for a member, and the grants when nothing is shared", async () => {
