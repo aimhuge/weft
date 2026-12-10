@@ -92,20 +92,21 @@ const KEYS: Record<string, string> = {
 
 const base = (folder: string) => folder.split("/").filter(Boolean).pop() ?? folder;
 
-// One machine's items. Inside its submenu the machine goes unnamed ("There"); on a flat menu each item names it.
-function machineActions(project: string, m: MenuMachine, sub: boolean): MenuItem[] {
+// One machine's items. Each names the machine, inside its submenu too: "This Mac" and "There" read wrong the moment
+// you sit at the other machine, or have just moved the project.
+function machineActions(project: string, m: MenuMachine): MenuItem[] {
   const items: MenuItem[] = [];
-  if (m.pull) items.push({ id: `pull-wip:${m.pull}`, label: `Bring ${sub ? "Its" : `${m.name}'s`} Uncommitted Work Here`, enabled: !m.offline });
+  if (m.pull) items.push({ id: `pull-wip:${m.pull}`, label: `Bring ${m.name}'s Uncommitted Work Here`, enabled: !m.offline });
   if (m.sync) {
     items.push(
-      { id: `sync-tree:${m.sync.path}`, label: `Keep in Sync with ${sub ? "This Mac" : m.name}`, checked: m.sync.on, ...(m.sync.note ? { detail: m.sync.note } : {}) },
-      { id: `move-tree:${m.sync.path}`, label: `Move ${project} ${sub ? "There" : `to ${m.name}`}`, enabled: !m.offline, detail: "Sends this Mac's work, then new threads start there" },
+      { id: `sync-tree:${m.sync.path}`, label: `Keep in Sync with ${m.name}`, checked: m.sync.on, ...(m.sync.note ? { detail: m.sync.note } : {}) },
+      { id: `move-tree:${m.sync.path}`, label: `Move ${project} to ${m.name}`, enabled: !m.offline, detail: "Sends this Mac's work, then new threads start there" },
     );
   }
   if (m.runThere !== undefined) {
     if (items.length) items.push(SEPARATOR);
     // Ticked, picking it brings new threads back to this Mac.
-    items.push({ id: m.runThere ? "run-here" : "run-worker", label: `Start New Threads ${sub ? "There" : `on ${m.name}`}`, checked: m.runThere });
+    items.push({ id: m.runThere ? "run-here" : "run-worker", label: `Start New Threads on ${m.name}`, checked: m.runThere });
   }
   return items;
 }
@@ -114,8 +115,8 @@ function machineActions(project: string, m: MenuMachine, sub: boolean): MenuItem
 function machineItems(project: string, machines: MenuMachine[], submenus: boolean): MenuItem[] {
   return machines.flatMap((m): MenuItem[] => {
     const status = m.offline ? { detail: "offline" } : {};
-    if (submenus) return [{ label: m.name, submenu: machineActions(project, m, true), ...status }];
-    return [{ id: `machine:${m.name}`, label: m.name, enabled: false, ...status }, ...machineActions(project, m, false)];
+    if (submenus) return [{ label: m.name, submenu: machineActions(project, m), ...status }];
+    return [{ id: `machine:${m.name}`, label: m.name, enabled: false, ...status }, ...machineActions(project, m)];
   });
 }
 

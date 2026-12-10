@@ -1,9 +1,9 @@
 {
   "0.9.7": {
     "lines": [
-      "Team invites now let you pick which project vaults to share, so your teammates' AI can use the same keys.",
-      "Confirm a new Mac by email in Settings → Devices, so your shared vaults follow you there.",
-      "Adding a team project brings in its vault first, so Weft won't ask you to set up keys it already has."
+      "Weft pulls your uncommitted work from your other Mac or a Weft Worker, so you pick up where you left off.",
+      "One project on many machines is now one chip with all its threads, and every menu item names its machine.",
+      "Keep in Sync now catches up after every commit, and tells you why when it has to pause."
     ]
   },
   "0.9.6": {

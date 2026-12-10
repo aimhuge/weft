@@ -26,11 +26,34 @@ describe("lastLocalUrl", () => {
     expect(lastLocalUrl(items)).toBe("http://localhost:5173/");
   });
 
-  it("counts the pages the thread opened in the pane", () => {
+  it("keeps the most recent local page over older ports mentioned in the thread", () => {
+    const page = "http://localhost:4001/decks/demo/edit#slide-12";
     const items: ThreadItem[] = [
-      { kind: "tool", id: "t1", name: "mcp__browser__open_url", summary: "http://localhost:8080/login", at: 1 },
+      { kind: "assistant", text: "Old preview at http://localhost:4323 and http://localhost:4323", at: 1 },
+      { kind: "tool", id: "t1", name: "mcp__browser__open_url", summary: "http://localhost:4323/", result: "Opened http://localhost:4323/ — Demo", at: 2 },
+      { kind: "tool", id: "t2", name: "mcp__browser__open_url", summary: page, result: `Opened ${page} — Editor`, at: 3 },
+      { kind: "assistant", text: "The preview no longer uses http://localhost:4323", at: 4 },
     ];
-    expect(lastLocalUrl(items)).toBe("http://localhost:8080/");
+    expect(lastLocalUrl(items)).toBe(page);
+  });
+
+  it("uses the full landing URL and skips a later failed or incomplete browser open", () => {
+    const page = "http://localhost:8080/login?next=%2Fdecks%2Fdemo%23slide-12";
+    const items: ThreadItem[] = [
+      { kind: "tool", id: "t1", name: "mcp__browser__open_url", summary: "http://localhost:8080/login?next=…", result: `Opened ${page} — Sign in`, at: 1 },
+      { kind: "tool", id: "t2", name: "mcp__browser__open_url", summary: "http://localhost:4323/", result: "Couldn't connect", isError: true, at: 2 },
+      { kind: "tool", id: "t3", name: "mcp__browser__open_url", summary: "http://localhost:9000/", at: 3 },
+    ];
+    expect(lastLocalUrl(items)).toBe(page);
+  });
+
+  it("keeps the requested local page when the browser result masks its origin", () => {
+    const page = "http://localhost:4001/decks/demo/edit#slide-12";
+    const items: ThreadItem[] = [
+      { kind: "tool", id: "t1", name: "mcp__browser__open_url", summary: page, result: "Opened ‹SITE_URL›/decks/demo/edit#slide-12 —", at: 1 },
+      { kind: "tool", id: "t2", name: "mcp__browser__open_url", summary: "http://localhost:9000/", result: "Couldn't connect", at: 2 },
+    ];
+    expect(lastLocalUrl(items)).toBe(page);
   });
 
   it("ignores addresses in other tools' output, like a grep over test fixtures", () => {

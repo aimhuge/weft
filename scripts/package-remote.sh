@@ -20,6 +20,10 @@ cd "${0:A:h}/.."
 IDENTITY="${WEFT_SIGN_IDENTITY:-Flexbike, Inc. (H78XB55WG8)}"
 NOTARY="${WEFT_NOTARY_PROFILE:-weft-notary}"
 REMOTE_DIR="dev/weft-build"
+# BatchMode keeps ssh from ever prompting for a key passphrase: without it, an agent that needs the
+# passphrase fails the connect with "Undefined error: 0" instead of asking. The reachability check
+# already used it; the sync and build steps did not, so a build could pass --check and then die.
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10)
 # alias -> ssh target; m1mini comes from ~/.ssh/config, m2mini from the zprofile alias.
 typeset -A TARGETS=(m1mini m1mini m2mini alexmiller@m2mini.local)
 host=""; sign=1; check=0
@@ -36,7 +40,7 @@ done
 # usable <target>: reachable, and enough free disk for node_modules plus two builds
 usable() {
   local free
-  free=$(ssh -o BatchMode=yes -o ConnectTimeout=5 "$1" "df -g / | awk 'NR==2{print \$4}'" 2>/dev/null) || return 1
+  free=$(ssh "${SSH_OPTS[@]}" "$1" "df -g / | awk 'NR==2{print \$4}'" 2>/dev/null) || return 1
   [[ "$free" -ge 12 ]]
 }
 
@@ -63,18 +67,18 @@ fi
 (( check )) && { echo "check ok"; exit 0; }
 
 echo "== sync source to $target:~/$REMOTE_DIR"
-ssh "$target" "mkdir -p ~/$REMOTE_DIR"
-rsync -az --delete \
+ssh "${SSH_OPTS[@]}" "$target" "mkdir -p ~/$REMOTE_DIR"
+rsync -az --delete -e "ssh ${SSH_OPTS[*]}" \
   --exclude node_modules --exclude '.next*' --exclude dist --exclude .git \
   --exclude .toolchain-dist --exclude coverage --exclude .posthog \
   ./ "$target:$REMOTE_DIR/"
 
 echo "== build on $target"
-ssh "$target" "zsh -lic 'cd ~/$REMOTE_DIR && pnpm install --frozen-lockfile && WEFT_DIST=.next-dist WEFT_STANDALONE=1 pnpm exec next build && node scripts/prepare-standalone.mjs .next-dist && node scripts/bundle-toolchain.mjs'"
+ssh "${SSH_OPTS[@]}" "$target" "zsh -lic 'cd ~/$REMOTE_DIR && pnpm install --frozen-lockfile && WEFT_DIST=.next-dist WEFT_STANDALONE=1 pnpm exec next build && node scripts/prepare-standalone.mjs .next-dist && node scripts/bundle-toolchain.mjs'"
 
 echo "== fetch build output"
 rm -rf .next-dist .toolchain-dist
-rsync -az "$target:$REMOTE_DIR/.next-dist" "$target:$REMOTE_DIR/.toolchain-dist" ./
+rsync -az -e "ssh ${SSH_OPTS[*]}" "$target:$REMOTE_DIR/.next-dist" "$target:$REMOTE_DIR/.toolchain-dist" ./
 
 echo "== pack here"
 # Known-harmless log lines (scripts/build-log-ignore.json) are hidden; pipefail keeps a failed pack fatal.

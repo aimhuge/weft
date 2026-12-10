@@ -90,20 +90,20 @@ describe("projectMenu, other machines", () => {
       {
         label: "m1mini",
         submenu: [
-          { id: "pull-wip:worker://w/weft", label: "Bring Its Uncommitted Work Here", enabled: true },
-          { id: "sync-tree:worker://w/weft", label: "Keep in Sync with This Mac", checked: true },
-          { id: "move-tree:worker://w/weft", label: "Move weft There", enabled: true, detail: "Sends this Mac's work, then new threads start there" },
+          { id: "pull-wip:worker://w/weft", label: "Bring m1mini's Uncommitted Work Here", enabled: true },
+          { id: "sync-tree:worker://w/weft", label: "Keep in Sync with m1mini", checked: true },
+          { id: "move-tree:worker://w/weft", label: "Move weft to m1mini", enabled: true, detail: "Sends this Mac's work, then new threads start there" },
           { type: "separator" },
-          { id: "run-worker", label: "Start New Threads There", checked: false },
+          { id: "run-worker", label: "Start New Threads on m1mini", checked: false },
         ],
       },
-      { label: "MacBook-Air-3", detail: "offline", submenu: [{ id: "pull-wip:mac:abcdef0123/weft", label: "Bring Its Uncommitted Work Here", enabled: false }] },
+      { label: "MacBook-Air-3", detail: "offline", submenu: [{ id: "pull-wip:mac:abcdef0123/weft", label: "Bring MacBook-Air-3's Uncommitted Work Here", enabled: false }] },
     ]);
   });
 
   it("a ticked machine sends new threads back here when picked", () => {
     const [group] = menu({ machines: [{ name: "m1mini", offline: false, runThere: true }], submenus: true, onWorker: true }).filter((i) => "submenu" in i);
-    expect(group).toEqual({ label: "m1mini", submenu: [{ id: "run-here", label: "Start New Threads There", checked: true }] });
+    expect(group).toEqual({ label: "m1mini", submenu: [{ id: "run-here", label: "Start New Threads on m1mini", checked: true }] });
   });
 
   it("keeps the plain Run on items when no machine takes new threads", () => {
@@ -113,7 +113,7 @@ describe("projectMenu, other machines", () => {
   it("says how a sync stands under Keep in Sync", () => {
     const paused = { ...mini, sync: { ...mini.sync, note: "Paused: m1mini: Waiting for commit abc1234 to be pushed" } };
     const group = menu({ machines: [paused], submenus: true }).find((i) => "submenu" in i) as unknown as { submenu: unknown[] };
-    expect(group.submenu).toContainEqual({ id: "sync-tree:worker://w/weft", label: "Keep in Sync with This Mac", checked: true, detail: "Paused: m1mini: Waiting for commit abc1234 to be pushed" });
+    expect(group.submenu).toContainEqual({ id: "sync-tree:worker://w/weft", label: "Keep in Sync with m1mini", checked: true, detail: "Paused: m1mini: Waiting for commit abc1234 to be pushed" });
   });
 
   it("on a shell without submenus, names the machine as a heading and in each item", () => {

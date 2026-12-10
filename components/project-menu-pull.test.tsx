@@ -66,7 +66,7 @@ afterEach(() => {
 
 describe("Bring Uncommitted Work Here", () => {
   it("is offered for the worker project with this project's folder name, and no other", async () => {
-    expect((await open(null)).pulls).toEqual([{ id: `pull-wip:worker://${W}/p`, label: "Bring Its Uncommitted Work Here", enabled: true }]);
+    expect((await open(null)).pulls).toEqual([{ id: `pull-wip:worker://${W}/p`, label: "Bring m1mini's Uncommitted Work Here", enabled: true }]);
     expect(api.pullWip).not.toHaveBeenCalled();
   });
 
@@ -93,7 +93,7 @@ describe("Bring Uncommitted Work Here from another Mac", () => {
 
   it("is offered for a synced project, and not for one that isn't synced", async () => {
     twins.myDevices.mockResolvedValue([WORKER, studio]);
-    expect((await open(null, true)).pulls.filter((i) => "id" in i && i.id.includes("mac:"))).toEqual([{ id: `pull-wip:${MAC}`, label: "Bring Its Uncommitted Work Here", enabled: true }]);
+    expect((await open(null, true)).pulls.filter((i) => "id" in i && i.id.includes("mac:"))).toEqual([{ id: `pull-wip:${MAC}`, label: "Bring Studio's Uncommitted Work Here", enabled: true }]);
     expect((await open(null, false)).pulls.filter((i) => "id" in i && i.id.includes("mac:"))).toEqual([]);
   });
 

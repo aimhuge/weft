@@ -1,8 +1,8 @@
 # Pulling a worker's uncommitted work
 
 > The menu items named here now sit in a group per machine ([machines.md](machines.md)): Pull Uncommitted Work is
-> **Bring Its Uncommitted Work Here**, Keep in Sync with <worker> is **Keep in Sync with This Mac**, Move to <worker> is
-> **Move <project> There**.
+> **Bring m1mini's Uncommitted Work Here**, Keep in Sync with <worker> is **Keep in Sync with m1mini**, Move to <worker> is
+> **Move <project> to <worker>**.
 
 Status: **first step built** (2026-11-12). The same project often lives twice on one board: `weft` on this Mac and
 `weft` on a Weft Worker (the "weft m1mini" chip). Their commits meet on GitHub; their uncommitted work didn't meet at

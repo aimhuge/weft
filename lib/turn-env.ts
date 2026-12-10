@@ -8,6 +8,7 @@ import { describeClient, impliedClient, lastUserTz, takeClient, type TurnClient 
 import { getCard } from "./store";
 import { ENV_TAG } from "./env-block";
 import { ASK_LINE, isAsk } from "./ask-mode";
+import { runs } from "./devserver-runs";
 
 export { ENV_PROMPT, ENV_TAG, stripEnvBlock } from "./env-block";
 
@@ -76,12 +77,31 @@ export interface EnvInput {
   hostTz: string;
   // A line about how this card works, after the others: an Ask card's (lib/ask-mode.ts).
   mode?: string;
+  // Where the card's dev server answers, so a turn knows the app's address without guessing.
+  devOrigin?: string;
 }
 
 /** The block itself, three lines between the tags (four with a mode) and a blank line after. */
-export function envBlock({ facts, client, now, userTz, hostTz: here, mode }: EnvInput): string {
+export function envBlock({ facts, client, now, userTz, hostTz: here, mode, devOrigin }: EnvInput): string {
   const tz = userTz ?? (facts.worker ? undefined : here);
-  return `<${ENV_TAG}>\n${hostLine(facts, now)}\nfrom: ${describeClient(client)}\n${timeLine(now, tz, here)}\n${mode ? `${mode}\n` : ""}</${ENV_TAG}>\n\n`;
+  const dev = devOrigin ? `dev server: ${devOrigin}\n` : "";
+  return `<${ENV_TAG}>\n${hostLine(facts, now)}\nfrom: ${describeClient(client)}\n${timeLine(now, tz, here)}\n${dev}${mode ? `${mode}\n` : ""}</${ENV_TAG}>\n\n`;
+}
+
+// The card's managed dev server's origin, when one is running (lib/devserver.ts). A run that has exited or was
+// stopped for idleness has no address to offer.
+function managedDevOrigin(cardId: string): string | undefined {
+  const run = runs.get(cardId);
+  if (!run?.url || run.exited || run.idleStopped) return undefined;
+  try {
+    const url = new URL(run.url);
+    if ((url.protocol === "http:" || url.protocol === "https:") && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+      return url.origin;
+    }
+  } catch {
+    // A run without a usable origin has no preview hint.
+  }
+  return undefined;
 }
 
 /**
@@ -93,7 +113,7 @@ export function turnEnv(cardId: string, text: string, now: Date = new Date()): s
   if (text.startsWith("/")) return "";
   const card = getCard(cardId);
   const client = noted ?? impliedClient(card, card?.parentId ? getCard(card.parentId)?.title : undefined);
-  return envBlock({ facts: hostFacts(), client, now, userTz: client.tz ?? lastUserTz(), hostTz: hostTz(), ...(isAsk(card) ? { mode: ASK_LINE } : {}) });
+  return envBlock({ facts: hostFacts(), client, now, userTz: client.tz ?? lastUserTz(), hostTz: hostTz(), devOrigin: managedDevOrigin(cardId), ...(isAsk(card) ? { mode: ASK_LINE } : {}) });
 }
 
 /** The local routes' sender: the board in this Mac's window (it carries the launch token), else a thread's or script's call. */
