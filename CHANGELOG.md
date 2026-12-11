@@ -12,6 +12,7 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 - Team invitations include a checkbox for every shared project vault. Teammates can accept the selected vaults on their Mac once they have project access and a holder delivers the keys.
 - Confirm a new Mac by email in Settings → Devices to receive your own shared vaults. Project intake pulls the team’s encrypted values before suggesting provider setup.
+- **Threads do GitHub work through Weft.** A thread can now open, comment on, merge and close pull requests and issues, make releases, and call any GitHub API, through five new tools — `mcp__github__pr`, `mcp__github__issue`, `mcp__github__release`, `mcp__github__api` and `mcp__github__repo`. Weft runs the GitHub CLI itself, so the tools work in a sandbox with no network and no keychain (which is why a Codex thread could not use `gh` at all), and no sign-in token ever enters the thread: the credential-printing subcommands stay refused, exactly as they are in Bash. Every backend gets the tools, and a thread on a Weft Worker is pointed at its own connector instead. Files: `lib/github-tools.ts`, `lib/github-cli.ts`, `lib/github-cli-views.ts`, `lib/weft-mcp.ts`, `lib/weft-prompts.ts`.
 
 ### Changed
 
@@ -21,6 +22,7 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 ### Fixed
 
 - **🔧 The remote release build stops failing with a dead-machine error.** The reachability check ran `ssh` in batch mode, but the sync and build steps used a plain `ssh`, which cannot ask the ssh agent for a key passphrase in a non-interactive shell. The connect failed with "Undefined error: 0" — a message that reads like the build machine was unreachable, right after the check had just talked to it. Every `ssh` and `rsync` in the release script now shares one set of options with batch mode and a connect timeout. (`scripts/package-remote.sh`)
+- **Large screenshots fit inside teammate card thumbnails.** The board shows a 52 × 52 px preview beside the card title.
 
 ## [0.9.7] - 2026-12-06
 
