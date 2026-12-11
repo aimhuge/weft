@@ -15,6 +15,11 @@ describe("auditSentence", () => {
     expect(auditSentence(entry({ kind: "keychain", action: "seal", by: "weft" }))).toBe("Weft sealed the Keychain in the Keychain");
   });
 
+  it("reads a run the database folded into one row as how many times in all", () => {
+    expect(auditSentence(entry({ kind: "keychain", action: "open", by: "weft", what: "Weft sign-in", count: 412, seq: 3, seqLast: 500 }))).toBe("Weft opened the Weft sign-in 412 times in a row");
+    expect(auditSentence(entry({ kind: "keychain", action: "peek", by: "weft", count: 2, seq: 3, seqLast: 4 }))).toBe("Weft peek the Keychain item 2 times in a row");
+  });
+
   it("counts repeats: once more, and many more", () => {
     expect(auditSentence(entry({ kind: "keychain", action: "open", by: "weft", what: "vault key", count: 1 }))).toBe("Weft opened the vault key 1 more time");
     expect(auditSentence(entry({ kind: "keychain", action: "open", by: "weft", what: "vault key", count: 4 }))).toBe("Weft opened the vault key 4 more times");
@@ -152,6 +157,16 @@ describe("mergeLog", () => {
 });
 
 describe("seqGaps", () => {
+  it("counts a folded run's numbers as there, so only a real gap after it shows", () => {
+    const lines = [
+      entry({ id: "vault-2", device: "m1", seq: 2 }),
+      entry({ id: "run-3", device: "m1", seq: 3, seqLast: 40 }),
+      entry({ id: "vault-41", device: "m1", seq: 41 }),
+      entry({ id: "vault-44", device: "m1", seq: 44 }),
+    ];
+    expect([...seqGaps(lines)]).toEqual([["vault-44", 2]]);
+  });
+
   it("finds numbers a Mac skipped, per Mac, under the line after the gap", () => {
     const lines = [
       entry({ id: "m1-5", device: "m1", seq: 5 }),

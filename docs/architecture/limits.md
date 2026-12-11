@@ -114,6 +114,16 @@ caller falls back to "wait an hour" rather than pretending to know.
   warn-coloured status line.
 - `components/ReplyBox.tsx`, `components/ThreadFooter.tsx` — the thread's own gate.
 - `components/ModelSelect.tsx` — a used-up model reads "— at its limit".
+- `lib/codex-usage.ts` — Codex's own windows, read over ACP (`account/rateLimits/read`).
+  - `codexLimits(snapshot)` → the strip's two windows, each read by its length rather than by its
+    slot (300 minutes is the 5-hour one, 10080 the weekly one).
+  - `pollCodexUsage(now)` → reads the account bucket and records it in the plan log.
+- `lib/limit-hit.ts` — `isLimitHit(card, now)`: whether a card is at its plan's limit *right now*.
+  A hit stands until the window it named resets, and no longer; a hit Weft could not date is held
+  for the default age (5 hours) or the longest window a plan limit can last (the weekly one).
+  Every reader of `card.rateLimitHit` goes through it.
+- `lib/rate-limit.ts` — `hitRateLimit` (a spent plan: park the card) and `hitTransientLimit` (the
+  provider's own 429: keep the error, don't park). `lib/usage.ts`'s `isPlanLimit` tells them apart.
 
 The stores themselves are documented in `docs/architecture/limits-burndown.md` (the plan log, the
 chart, the status strip) and in `lib/model-limit.ts` (the per-model store, written when a turn
@@ -191,6 +201,45 @@ then (`lib/runner.ts`).
 
 The route's answer is the truth the client drew: `{ started, at }`.
 
+## Reading Codex's own windows
+
+Codex reads its account's limits itself, over ACP: `lib/codex-usage.ts` starts
+`codex app-server --listen stdio://` and asks `account/rateLimits/read`. The 15-minute poll
+(`lib/limit-poll.ts`) calls it on every tick, so a Codex card's windows come from Codex and not
+from a guess.
+
+**A window is identified by how long it runs, not by which slot it arrived in.** Codex reports a
+plan's windows as `primary` and `secondary`, and which one is which depends on the plan: a plan
+with both windows puts the 5-hour one in `primary`, and a plan with only a weekly window also
+puts its weekly window in `primary` and leaves `secondary` null. Reading by slot therefore threw
+away the weekly window of every plan that had no 5-hour window — and a plan Weft read nothing
+from looks exactly like a plan Weft knows nothing about. `codexLimits` reads the length instead:
+300 minutes is the 5-hour window, 10080 the weekly one.
+
+## A card parked at its limit, and when it comes free
+
+A turn that comes back with a **spent plan** parks its card in Needs you with `rateLimitHit` set,
+so the card menu can offer a one-click escape to the other CLI (`lib/rate-limit.ts`).
+
+**A spent plan is not a provider's refusal.** `lib/usage.ts`'s `isPlanLimit` tells them apart: a
+spent plan names its window ("hit your limit", "usage limit", "weekly limit reached"), while the
+provider's own 429 names no window and no reset ("rate limit reached", "429 Too Many Requests"). The
+two need opposite handling — a spent plan parks the card, a 429 is an ordinary failed turn that
+should simply be retried — so the runner's two failure paths (`lib/runner-turn.ts`,
+`lib/runner-session.ts`) branch on it, and a 429 leaves the card with its error and no parked flag.
+
+**A parked hit expires.** `lib/limit-hit.ts` is how a card asks "am I at my limit *right now*?".
+A hit is dated when it happens (`card.rateLimitHitAt`), and it stands until the window it named
+resets — or, for a hit Weft could not date, until the default age (5 hours) or the longest window a
+plan limit can plausibly last (the weekly one) has passed. Every reader goes through `isLimitHit`:
+the board's "Switch all" (`lib/board-view.ts`), the card's rate-limit button
+(`components/CardView.tsx`), the card menu (`lib/card-menu.ts`), the reply box's "continue"
+(`lib/reply-mode.ts`), the auto-resume on a window reset (`lib/limit-resume.ts`) and the switch
+endpoints (`lib/switch-cards.ts`, `app/api/cards/switch-backend/route.ts`).
+
+Before this, a hit only cleared on a manual backend switch, so a card parked against a plan that
+has since changed said "hit its limit" forever, against an account with hours of room left.
+
 ## The reply box's gate
 
 The reply box reads the same gate, so a model's own cap and the plan's weekly window reach it too
@@ -227,4 +276,3 @@ The mode table and the rest of the reply box are in `docs/architecture/composer.
 - **The copilot** can't be scheduled either: `scheduleMessage` refuses the copilot
   (`lib/scheduler.ts`). It falls back to the backup model when its own model is spent
   (`lib/copilot.ts`).
-- **Codex** has no plan limit to read (`lib/limit-poll.ts`), so it never gates.

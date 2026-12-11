@@ -5,10 +5,12 @@
 import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { accountClient } from "./account";
+import { watchCardChanges } from "./card-change-live";
 import { readApprovalAuth, type ApprovalAuth } from "./approval-sig";
 import { encodeAttachments } from "./attachment-transfer";
 import { signPageAssets } from "./blob-page-sign";
 import { createBlobStore } from "./blob-store";
+import { siteBlobs } from "./blob-site-put";
 import { switchQa } from "./qa-switch";
 import { answerCommand, replyCommand, stopCommand, type GrantScope, type NewCommand } from "./cloud-commands";
 import { syncOrgId } from "./cloud-sync";
@@ -115,6 +117,7 @@ export const SINCE_OVERLAP_MS = 2_000;
 export async function readWorkerBoard(client: SupabaseClient = accountClient(), now = Date.now(), presence: PresenceWatch = presenceWatch(), since?: string): Promise<WorkerBoard> {
   const who = await session(client);
   if (!who) return EMPTY_WORKER_BOARD;
+  watchCardChanges(client, who.org, now);
   const workers = await myWorkers(client, who);
   if (!workers.length) return { ...EMPTY_WORKER_BOARD, signedIn: true };
   const ids = workers.map((w) => w.id);
@@ -190,7 +193,7 @@ async function commandTarget(client: SupabaseClient, cardId: string) {
 // card, they go up sealed when its row came sealed (lib/worker-board-open.ts cardBlobSeal); for a brand-new thread, with
 // the newest version its worker was granted (workerBlobSeal). Asked once there's a file.
 export async function withAttachments(client: SupabaseClient, row: NewCommand, text: string, dir: string, cardId?: string, workerId?: string): Promise<NewCommand> {
-  const blobs = createBlobStore({ client });
+  const blobs = createBlobStore({ client, ...siteBlobs(client) });
   let seal: Promise<BlobSeal | null> | null = null;
   const upload = async (file: string) => {
     seal ??= cardId ? cardBlobSeal(client, row.org_id, cardId) : workerId ? workerBlobSeal(client, row.org_id, workerId) : Promise.resolve(null);

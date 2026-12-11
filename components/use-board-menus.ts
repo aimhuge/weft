@@ -4,6 +4,7 @@ import { patchNow, stopNow } from "@/lib/optimistic-cards";
 import { hostOf } from "@/lib/project-host";
 import { cardMenu, columnMenu, resumeCommand, translateMenuItems, withAccelerators, type CardAction, type ColumnAction, type MenuItem } from "@/lib/card-menu";
 import { toAccelerator, useShortcutList } from "@/lib/hotkeys";
+import { isLimitHit } from "@/lib/limit-hit";
 import { BACKEND_LABELS, type Backend, type Card, type Column, type DevServerStatus, type PermissionMode } from "@/lib/types";
 import { useUiText } from "@/lib/ui-language";
 import { useDeleteDialog } from "@/lib/use-delete-dialog";
@@ -105,7 +106,7 @@ export function useBoardMenus(deps: BoardMenuDeps) {
   async function runSwitchAction(card: Card, action: CardAction) {
     if (!action.startsWith("switch:")) return false;
     const backend = action.slice(7) as Backend;
-    const replay = Boolean(card.rateLimitHit);
+    const replay = isLimitHit(card);
     await hostOf(card).act("card.switchBackend", { id: card.id, backend, replay });
     deps.toast(`Switched to ${BACKEND_LABELS[backend]}${replay ? " · replaying last message" : ""}.`);
     return true;

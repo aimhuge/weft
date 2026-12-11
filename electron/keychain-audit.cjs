@@ -182,25 +182,27 @@ const auditStatus = () => (shared ? shared.status() : { waiting: 0, syncedAt: nu
 // Electron's safeStorage with every open (decryptString) and seal (encryptString) recorded under what, the
 // thing kept in the Keychain ("vault key", "Vercel token"). A failure is recorded too, then thrown as before.
 // The first open in REPEAT_MS is a line right away; the repeats after it are one more line with their count
-// when that window ends.
+// when that window ends. The windows are keyed by what and action, and keychainFor() hands every wrapper the one
+// shared map: most callers build a wrapper per read (`safeStorage: () => keychainFor("Weft sign-in")`), and with a
+// map per wrapper every read was its own line, 365k rows of "opened the Weft sign-in" in a month.
 /**
  * @param {{ isEncryptionAvailable(): boolean, encryptString(text: string): Buffer, decryptString(buf: Buffer): string }} safeStorage
  * @param {string} what
  */
-function auditedKeychain(safeStorage, what, { record = audit, now = Date.now, setTimer = setTimeout, repeatMs = REPEAT_MS } = {}) {
-  const windows = new Map(); // action -> { until, repeats }
+function auditedKeychain(safeStorage, what, { record = audit, now = Date.now, setTimer = setTimeout, repeatMs = REPEAT_MS, windows = new Map() } = {}) {
   function ok(action) {
-    const open = windows.get(action);
+    const key = `${what}\u0000${action}`;
+    const open = windows.get(key);
     if (open && now() < open.until) {
       open.repeats += 1;
       return;
     }
     const window = { until: now() + repeatMs, repeats: 0 };
-    windows.set(action, window);
+    windows.set(key, window);
     record({ kind: "keychain", action, what, by: "weft", outcome: "ok" });
     const timer = setTimer(() => {
       if (window.repeats) record({ kind: "keychain", action, what, by: "weft", outcome: "ok", count: window.repeats });
-      if (windows.get(action) === window) windows.delete(action);
+      if (windows.get(key) === window) windows.delete(key);
     }, repeatMs);
     timer?.unref?.();
   }
@@ -221,13 +223,17 @@ function auditedKeychain(safeStorage, what, { record = audit, now = Date.now, se
   };
 }
 
+// The repeat windows every keychainFor() wrapper shares, keyed by what and action.
+const sharedWindows = new Map();
+
 // Electron's own safeStorage, audited: what main's setups use in place of require("electron").safeStorage.
-const keychainFor = (what) => auditedKeychain(require("electron").safeStorage, what);
+const keychainFor = (what) => auditedKeychain(require("electron").safeStorage, what, { windows: sharedWindows });
 
 // For tests: forget the shared log and anything waiting.
 function resetAudit() {
   shared = null;
   early.length = 0;
+  sharedWindows.clear();
 }
 
 module.exports = { createAuditLog, configureAudit, audit, readAudit, auditOutbox, markAuditSynced, auditStatus, auditedKeychain, keychainFor, resetAudit, MAX_ENTRIES, KEEP_ENTRIES, READ_LIMIT, REPEAT_MS, OUTBOX_LIMIT };

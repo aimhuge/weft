@@ -65,13 +65,35 @@ describe("createUpdater", () => {
   it("hands a newer release to Squirrel and offers a restart once it's downloaded", async () => {
     const { updater, squirrel, notify } = make();
     await updater.check();
-    expect(squirrel.setFeedURL).toHaveBeenCalledWith({ url: "https://github.com/aimhuge/weft/releases/latest/download/update.json", serverType: "json" });
+    // The zip is downloaded here and served to Squirrel over localhost, so Squirrel reads its feed from there.
+    expect(squirrel.setFeedURL).toHaveBeenCalledWith({ url: "http://127.0.0.1:1234", headers: { Authorization: "Basic dGVzdA==" } });
     expect(squirrel.checkForUpdates).toHaveBeenCalled();
     expect(updater.state()).toMatchObject({ phase: "downloading", version: "0.4.0" });
     squirrel.emit("update-downloaded");
     expect(updater.state()).toMatchObject({ phase: "ready", version: "0.4.0" });
     expect(notify.mock.calls[0]?.slice(0, 2)).toEqual(["Weft 0.4.0 is ready", expect.any(String)]);
     expect(updater.menuItem().label).toBe("Restart to Update to 0.4.0");
+  });
+
+  it("reports the download's progress as the bytes arrive", async () => {
+    const { updater, downloadZip } = make();
+    await updater.check();
+    const [url, opts] = downloadZip.mock.calls[0] as [string, { onProgress: (p: { received: number; total: number }) => void }];
+    expect(url).toBe("https://example.test/Weft-0.4.0-arm64.zip");
+    expect(typeof opts.onProgress).toBe("function");
+    expect(updater.state()).toMatchObject({ phase: "downloading", received: 512, total: 1024 });
+  });
+
+  it("serves the downloaded zip to Squirrel from localhost", async () => {
+    const { updater, proxy } = make();
+    await updater.check();
+    expect(proxy).toHaveBeenCalledWith(expect.objectContaining({ version: "0.4.0", size: 1024 }));
+  });
+
+  it("hands Squirrel the hash the feed gave, so it checks what it installs", async () => {
+    const { updater, proxy } = make({ fetchJson: () => Promise.resolve({ ...feed("0.4.0"), releases: [{ version: "0.4.0", updateTo: { ...feed("0.4.0").releases[0]?.updateTo, sha256: "c".repeat(64) } }] }) });
+    await updater.check();
+    expect(proxy).toHaveBeenCalledWith(expect.objectContaining({ sha256: "c".repeat(64) }));
   });
 
   it("with a window, the menu item opens it, and checks when idle", async () => {
@@ -104,14 +126,25 @@ describe("createUpdater", () => {
     expect(current.updater.state()).toMatchObject({ phase: "idle", upToDate: true });
   });
 
-  it("sets Squirrel's feed and listeners only once", async () => {
+  it("listens to Squirrel once, and points it at a proxy per download", async () => {
     const { updater, squirrel } = make();
     await updater.check();
     squirrel.emit("error", new Error("Could not get code signature"));
     await updater.check();
-    expect(squirrel.setFeedURL).toHaveBeenCalledTimes(1);
+    // Each download gets its own proxy, so Squirrel is pointed at a new one each time.
+    expect(squirrel.setFeedURL).toHaveBeenCalledTimes(2);
     expect(squirrel.checkForUpdates).toHaveBeenCalledTimes(2);
+    // But it is only listened to once.
     expect(squirrel.listenerCount("update-downloaded")).toBe(1);
+  });
+
+  it("falls back to the release page when the download fails", async () => {
+    const downloadZip = vi.fn(() => Promise.reject(new Error("no network")));
+    const { updater, openExternal } = make({ downloadZip });
+    await updater.check();
+    expect(updater.state()).toMatchObject({ phase: "available", version: "0.4.0" });
+    (updater.menuItem() as { click: () => void }).click();
+    expect(openExternal).toHaveBeenCalledWith("https://example.test/releases/tag/v0.4.0");
   });
 
   it("falls back to the download page when Squirrel fails (an unsigned build)", async () => {

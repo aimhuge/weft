@@ -82,9 +82,15 @@ function grantSentence(e: AuditEntry): string {
   return e.action === "grant" ? `${who(e)} gave ${thread} an hour of access to ${vault}` : `${who(e)} took back ${thread}'s access to ${vault}`;
 }
 
+// Weft's own repeats: a Mac's count line ("4 more times") or a run the database folded into one row ("412 times in a row").
+function repeatSentence(e: AuditEntry, count: number): string {
+  const head = `Weft ${VERBS[e.action] ?? e.action} the ${e.what ?? "Keychain item"} ${String(count)}`;
+  return e.seqLast ? `${head} times in a row` : `${head} more time${count === 1 ? "" : "s"}`;
+}
+
 /** One line of the log as a sentence: "Alex's thread “Fix login” typed STRIPE_KEY (o/r) into dashboard.stripe.com". */
 export function auditSentence(e: AuditEntry): string {
-  if (e.count) return `Weft ${VERBS[e.action] ?? e.action} the ${e.what ?? "Keychain item"} ${String(e.count)} more time${e.count === 1 ? "" : "s"}`;
+  if (e.count) return repeatSentence(e, e.count);
   const verb = VERBS[e.action] ?? e.action;
   const grant = e.action === "grant" || e.action === "revoke";
   const sentence = grant ? grantSentence(e) : `${who(e)} ${verb} ${objectOf(e)}${whereOf(e)}`;
@@ -133,19 +139,20 @@ export function mergeLog(saved: AuditEntry[], waiting: AuditEntry[], owner: stri
  * before it on its Mac. Keyed by the line's id, so Settings shows the gap under it (the list is newest first).
  */
 export function seqGaps(entries: AuditEntry[]): Map<string, number> {
-  const byDevice = new Map<string, { id: string; seq: number }[]>();
-  for (const { id, seq, device } of entries) {
+  const byDevice = new Map<string, { id: string; seq: number; last: number }[]>();
+  for (const { id, seq, seqLast, device } of entries) {
     if (!device || !seq) continue;
-    byDevice.set(device, [...(byDevice.get(device) ?? []), { id, seq }]);
+    byDevice.set(device, [...(byDevice.get(device) ?? []), { id, seq, last: seqLast ?? seq }]);
   }
   const gaps = new Map<string, number>();
   for (const lines of byDevice.values()) {
     lines.sort((a, b) => a.seq - b.seq);
     // The first line's number is where the window starts, not a gap.
-    let last = Infinity;
+    let last: number | null = null;
     for (const line of lines) {
-      if (line.seq - last > 1) gaps.set(line.id, line.seq - last - 1);
-      last = line.seq;
+      if (last !== null && line.seq - last > 1) gaps.set(line.id, line.seq - last - 1);
+      // A folded run covers seq..seqLast; the lines it folded in aren't gaps.
+      last = Math.max(last ?? 0, line.last);
     }
   }
   return gaps;

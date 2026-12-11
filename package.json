@@ -46,6 +46,8 @@
     "league:test-mail": "jiti scripts/league-mail-test.ts",
     "infra:probe": "jiti scripts/probe-infra-live.ts",
     "r2:backfill": "jiti scripts/r2-backfill.ts",
+    "blobs:drain": "jiti scripts/blob-drain.ts",
+    "blobs:drain:apply": "jiti scripts/blob-drain.ts --apply",
     "changelog:release": "jiti scripts/changelog-release.ts",
     "check:worker-engine": "node scripts/check-worker-engine.mjs",
     "dist:win": "node scripts/dist-win.mjs",

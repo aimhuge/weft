@@ -2,8 +2,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
-const { mirrorPending, serviceClient, sweepAllResults } = vi.hoisted(() => ({ mirrorPending: vi.fn(), serviceClient: vi.fn(), sweepAllResults: vi.fn() }));
+const { mirrorPending, serviceClient, sweepAllResults, drainMirrored } = vi.hoisted(() => ({ mirrorPending: vi.fn(), serviceClient: vi.fn(), sweepAllResults: vi.fn(), drainMirrored: vi.fn() }));
 vi.mock("@/lib/r2-mirror", () => ({ mirrorPending }));
+vi.mock("@/lib/blob-drain", () => ({ drainMirrored }));
 vi.mock("@/lib/host-result-sweep", () => ({ sweepAllResults }));
 vi.mock("@/lib/web-session", () => ({ serviceClient }));
 
@@ -20,6 +21,7 @@ beforeEach(() => {
   serviceClient.mockReturnValue({ service: true });
   mirrorPending.mockResolvedValue({ copied: 3, bytes: 30, failed: [], more: false });
   sweepAllResults.mockResolvedValue({ orgs: 2, removed: 4, failed: [] });
+  drainMirrored.mockResolvedValue({ verified: 2, verifiedBytes: 20, removed: 2, removedBytes: 20, skipped: ["k: not in R2"], failed: [], more: false });
 });
 
 describe("GET /api/cron/r2-mirror", () => {
@@ -41,9 +43,22 @@ describe("GET /api/cron/r2-mirror", () => {
 
   it("runs the mirror and answers its counts", async () => {
     const res = await GET(req("Bearer cron"));
-    expect(await res.json()).toEqual({ copied: 3, bytes: 30, failed: 0, more: false, results: 4 });
+    expect(await res.json()).toEqual({ copied: 3, bytes: 30, failed: 0, more: false, results: 4, drain: { removed: 2, bytes: 20, skipped: 1, failed: 0, more: false } });
     expect(sweepAllResults).toHaveBeenCalledWith({ service: true });
-    expect(mirrorPending).toHaveBeenCalledWith({ service: true }, expect.objectContaining({ accountId: "acc", bucket: "weft-blobs" }));
+    expect(mirrorPending).toHaveBeenCalledWith({ service: true }, expect.objectContaining({ accountId: "acc", bucket: "weft-blobs" }), { budgetMs: 150_000 });
+    expect(drainMirrored).toHaveBeenCalledWith({ service: true }, expect.objectContaining({ accountId: "acc" }), { budgetMs: 100_000 });
+  });
+
+  it("logs a drain that fails or throws, and still answers the mirror", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    drainMirrored.mockResolvedValueOnce({ verified: 0, verifiedBytes: 0, removed: 0, removedBytes: 0, skipped: [], failed: ["remove: restricted"], more: true });
+    expect(((await (await GET(req("Bearer cron"))).json()) as { drain: { failed: number } }).drain.failed).toBe(1);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("restricted"));
+    drainMirrored.mockRejectedValueOnce(new Error("blob_drain_candidates: down"));
+    const res = await GET(req("Bearer cron"));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { drain: unknown }).drain).toBeNull();
+    error.mockRestore();
   });
 
   it("logs failures and counts them", async () => {

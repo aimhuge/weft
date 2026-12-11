@@ -9,7 +9,7 @@ const { COPILOT_ENABLED } = require("./features.cjs");
 const { READ_HEADERS } = require("./server-read.cjs");
 const { createKeepWorking } = require("./keep-working.cjs");
 const { armRestart } = require("./restart-when-idle.cjs");
-const { createAppUpdater } = require("./updater.cjs");
+const { createAppUpdater } = require("./updater-app.cjs");
 const { devGit, withDevUpdates } = require("./dev-update.cjs");
 const { cardsEditingFrom } = require("./dev-update-merge.cjs");
 const { pushUpdateState, registerUpdateBridge, showUpdateWindow } = require("./update-window.cjs");
@@ -22,7 +22,7 @@ function createMenus({ APP_NAME, ASSETS, COPILOT_SHORTCUT, mac, pane, getWin, ge
   let lastWaiting = [];
   // Keep Working (keep-working.cjs): awake with the lid shut, from the menu bar icon.
   const keepWorking = mac ? createKeepWorking({ getServer, onChange: () => updateTray() }) : null;
-  // Updates (updater.cjs): its state is an item in the app menu, which opens the Software Update window.
+  // Updates (updater-app.cjs): its state is an item in the app menu, which opens the Software Update window.
   const onUpdate = () => {
     buildMenu();
     pushUpdateState();

@@ -137,6 +137,24 @@ describe("the CLI a codex or goose thread drives", () => {
     const state = await import("./runner-state");
     await vi.waitFor(() => expect(state.sessions.has("c1")).toBe(false), { timeout: 5000 });
   });
+
+  // "Send now" on a queued reply stops the running turn and sends the message as the next one
+  // (components/ReplyBox.tsx). The stop waits for the thread's CLI to end, so a drive that
+  // never ended left the message in the queue for good.
+  it("sends the next message after a Codex thread is stopped", async () => {
+    addCard({ id: "c1", backend: "codex" });
+    runner.sendMessage("c1", "go");
+    await flush();
+    expect(drives.codex).toBe(1);
+    await runner.stop("c1");
+    const state = await import("./runner-state");
+    await vi.waitFor(() => expect(state.sessions.has("c1")).toBe(false), { timeout: 5000 });
+    // The message goes out on a fresh session, which resumes the card's own conversation.
+    runner.sendMessage("c1", "and now this");
+    await flush();
+    expect(drives.codex).toBe(2);
+    expect(card("c1").column).toBe("running");
+  });
 });
 
 describe("a spare CLI", () => {

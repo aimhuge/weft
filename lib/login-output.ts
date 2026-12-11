@@ -49,6 +49,12 @@ export function isNotLoggedInError(text: string): boolean {
 
 // Distinct from a transient error or a not-logged-in: when the CLI's last turn hit the
 // plan's rate limit, the card menu offers a one-click switch to the other backend.
+//
+// This asks "is this a limit condition at all". Whether the PLAN is spent (and the card should
+// park until a window resets) or the provider merely refused one request (and the card should
+// retry) is a separate question, answered by isPlanLimit in lib/usage.ts. A bare "rate limit
+// reached" with no window named is the provider's: the plan is fine and the next request goes
+// through, so parking the card on it would leave it stuck until someone switched CLIs by hand.
 export function isRateLimitError(text: string): boolean {
   return /rate.?limit|hit your limit|usage limit|limit reached|limit exceeded/i.test(text);
 }

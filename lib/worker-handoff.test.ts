@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import type { WorkerView } from "./workers-account";
 
 vi.mock("./account", () => ({ accountClient: () => ({}) }));
@@ -18,7 +18,9 @@ vi.mock("./store", () => ({ appendThread: (id: string, item: unknown) => appendT
 const { handOffToWorker, pickWorker, requireWorker, runsOnWorker } = await import("./worker-handoff");
 
 const worker = (over: Partial<WorkerView>): WorkerView => ({ id: "w", name: "box", platform: "linux", arch: "x64", status: "online", lastSeenAt: null, mine: true, kind: "headless", device: null, here: false, githubAccount: null, githubState: null, cloneError: null, build: null, updateNote: null, ...over });
-const client = {} as SupabaseClient;
+const client = createClient("https://example.invalid", "test-key", {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
 const card = { id: "c1", cwd: "/dev/app/.wt/one", prompt: "fix it" } as Parameters<typeof handOffToWorker>[0];
 
 beforeEach(() => vi.clearAllMocks());

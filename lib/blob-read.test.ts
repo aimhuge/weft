@@ -47,6 +47,15 @@ describe("readBlob", () => {
     expect(await readBlob(client(null).client, ORG, SHA)).toBeNull();
     vi.unstubAllEnvs();
   });
+
+  it("on a Mac, reads through weft.zip when the bucket hasn't got it", async () => {
+    const page = new TextEncoder().encode("<!doctype html><p>hi").buffer;
+    const site = vi.fn().mockResolvedValue({ bytes: page, type: "text/plain" });
+    const got = await readBlob(client(null).client, ORG, SHA, { r2: null, site });
+    expect(site).toHaveBeenCalledWith(ORG, SHA);
+    expect(got).toMatchObject({ from: "site", type: "text/html; charset=utf-8" });
+    expect(await readBlob(client(null).client, ORG, SHA, { r2: null, site: vi.fn().mockResolvedValue(null) })).toBeNull();
+  });
 });
 
 describe("restoreHtmlType", () => {

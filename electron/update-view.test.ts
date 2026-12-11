@@ -43,6 +43,23 @@ describe("updateView", () => {
     expect(actions(v)).toEqual(["close"]);
   });
 
+  it("downloading shows how far it has got", () => {
+    const v = view({ phase: "downloading", version: "0.4.0", received: 512 * 1024, total: 1024 * 1024 });
+    expect(v.progress).toEqual({ received: 512 * 1024, total: 1024 * 1024, percent: 50 });
+    expect(v.detail).toMatch(/512 KB of 1\.0 MB/);
+  });
+
+  it("downloading without a known size has no percentage, but still has a bar", () => {
+    const v = view({ phase: "downloading", version: "0.4.0", received: 1024 });
+    expect(v.progress).toEqual({ received: 1024, total: 0, percent: null });
+    expect(v.detail).toMatch(/downloads in the background/);
+  });
+
+  it("no progress bar outside a download", () => {
+    expect(view({ phase: "idle" }).progress).toBeNull();
+    expect(view({ phase: "ready", version: "0.4.0" }).progress).toBeNull();
+  });
+
   it("ready offers the restart", () => {
     const v = view({ phase: "ready", version: "0.4.0" });
     expect(v).toMatchObject({ tone: "new", title: "Weft 0.4.0 is ready" });

@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 import { firstLine } from "./format";
+import { isLimitHit } from "./limit-hit";
 import type { Card, LimitWindow, Question } from "./types";
 
 // What the copilot's chips are made from, tier 1: everything the cards themselves already say (lib/copilot-suggest.ts
@@ -56,7 +57,7 @@ export function cardLines(cards: readonly Card[], now: number): string[] {
       if (c.pending?.questions?.length) for (const q of c.pending.questions) lines.push(`  asks: ${questionText(q)}`);
       else if (c.pending) lines.push(`  asks permission: ${firstLine(c.pending.title, 120)}`);
       if (c.error) lines.push(`  error: ${firstLine(c.error, 160)}`);
-      if (c.rateLimitHit) lines.push("  stopped by the plan's rate limit");
+      if (isLimitHit(c, now)) lines.push("  stopped by the plan's rate limit");
       return lines.join("\n");
     });
 }

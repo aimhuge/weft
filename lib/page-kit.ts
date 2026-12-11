@@ -18,10 +18,10 @@ export function installPageKit(src = KIT_SRC, dest = KIT_DIR) {
   try {
     fs.mkdirSync(dest, { recursive: true });
     for (const name of FILES) {
-      const from = path.join(src, name);
-      if (!fs.existsSync(from)) continue;
-      const body = fs.readFileSync(from);
-      writeIfChanged(path.join(dest, name), body);
+      const from = path.join(/*turbopackIgnore: true*/ src, name);
+      if (!fs.existsSync(/*turbopackIgnore: true*/ from)) continue;
+      const body = fs.readFileSync(/*turbopackIgnore: true*/ from);
+      writeIfChanged(path.join(/*turbopackIgnore: true*/ dest, name), body);
     }
     writeIfChanged(path.join(dest, "README.md"), Buffer.from(PAGE_KIT_README));
     if (src === KIT_SRC && dest === KIT_DIR) installed = true;

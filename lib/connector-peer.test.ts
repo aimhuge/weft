@@ -55,8 +55,8 @@ describe("peerPid", () => {
   it("needs the connection's fd, a platform it knows and tools that answer", async () => {
     expect(fdOf(conn(7))).toBe(7);
     expect(fdOf(conn(-1))).toBeNull();
-    expect(fdOf({} as net.Socket)).toBeNull();
-    expect(await peerPid({} as net.Socket)).toBeNull();
+    expect(fdOf(new net.Socket())).toBeNull();
+    expect(await peerPid(new net.Socket())).toBeNull();
     expect(await peerPid(conn(7), { platform: "win32" })).toBeNull();
     expect(await peerPid(conn(7), { platform: "darwin", run: () => Promise.reject(new Error("no lsof")) })).toBeNull();
     expect(await peerPid(conn(7), { platform: "linux", run: () => Promise.reject(new Error("no ss")) })).toBeNull();

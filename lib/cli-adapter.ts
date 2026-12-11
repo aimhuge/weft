@@ -35,6 +35,10 @@ export function cancelTurn(session: Session): boolean {
 export async function driveAdapter<State>(session: Session, adapter: CliAdapter<State>): Promise<void> {
   const state = (adapter.start ? await adapter.start(session) : undefined) as State;
   if (adapter.cancel) cancels.set(session, () => adapter.cancel?.(session, state));
+  // An abort ends the drive even when the inbox is empty: the loop would otherwise wait on the
+  // inbox for a message that never comes, and lib/runner.ts's stop() waits on the drive promise.
+  const onAbort = () => session.inbox.close();
+  session.abort.signal.addEventListener("abort", onAbort, { once: true });
   try {
     for await (const message of session.inbox) {
       if (session.abort.signal.aborted) break;
@@ -42,6 +46,7 @@ export async function driveAdapter<State>(session: Session, adapter: CliAdapter<
       await adapter.runTurn(session, message, state);
     }
   } finally {
+    session.abort.signal.removeEventListener("abort", onAbort);
     cancels.delete(session);
     await adapter.close?.(session, state);
   }

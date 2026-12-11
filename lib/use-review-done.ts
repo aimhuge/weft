@@ -7,6 +7,8 @@
 import { useState, type RefObject } from "react";
 import type { ComposerHandle } from "./composer-handle";
 import type { ScheduledMessage } from "./types";
+import { canSendNow } from "./schedule";
+import { useThreadTransport } from "./thread-transport";
 import { useReplySchedule } from "./use-reply-schedule";
 
 export const DONE = "/weft:done";
@@ -28,7 +30,10 @@ export function useReviewDone({
   fail: (err: unknown) => void;
 }) {
   const [finishing, setFinishing] = useState(false);
-  const held = useReplySchedule(cardId, composer, saveDraft, fail, scheduled, { live: false, onStop: () => Promise.resolve(), onSend, onSent: () => {} });
+  // A turn can still be running after the card moves to Review. Its after-turn row records that hold.
+  const live = scheduled?.some(canSendNow) ?? false;
+  const transport = useThreadTransport();
+  const held = useReplySchedule(cardId, composer, saveDraft, fail, scheduled, { live, onStop: () => transport.stop(cardId), onSend, onSent: () => {} });
   const doneWaits = finishing || held.scheduled.some((m) => m.text.trim() === DONE);
 
   async function finish() {
@@ -43,5 +48,5 @@ export function useReviewDone({
     }
   }
 
-  return { held, doneWaits, finish };
+  return { held, live, doneWaits, finish };
 }

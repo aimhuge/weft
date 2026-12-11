@@ -27,7 +27,7 @@ function deps(over: Partial<SocketDeps> = {}): SocketDeps {
 
 const CLI_PID = 777;
 // A stand-in for the accepted connection; the peer checks are stubbed in deps().
-const CONN = {} as net.Socket;
+const CONN = new net.Socket();
 
 // A capability for card c1, as a running session's env would carry it (bound to its CLI's pid unless `bound` is false).
 function capFor(card: string | null = "c1", bound = true) {

@@ -8,6 +8,7 @@
 // now; and the rest of cards changing hands (your taken cards, asks for a handover) is lib/team-board-side.ts.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { accountClient } from "./account";
+import { watchCardChangesFor } from "./card-change-live";
 import { teamOrgsFor } from "./cloud-sync-route";
 import { threadPageIn, toolOutputIn } from "./cloud-thread-read";
 import { githubRepoOf } from "./repos";
@@ -108,6 +109,7 @@ export async function readTeamBoard(client: SupabaseClient = accountClient(), si
   const mine = local(now);
   if (!mine.size) return { signedIn: true, cards: [] };
   const teams = byTeam(await teamOrgsFor(client, [...mine.keys()], now));
+  watchCardChangesFor(client, teams.keys(), now);
   const from = since && Number.isFinite(Date.parse(since)) ? new Date(Date.parse(since) - SINCE_OVERLAP_MS).toISOString() : null;
   const reads = await Promise.all([...teams].map(async ([org, repos]) => {
     const [rows, taken] = await Promise.all([teamRows(client, org, repos, uid, from), takeoversOf(client, org)]);

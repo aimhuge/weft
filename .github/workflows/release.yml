@@ -31,7 +31,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
-      - run: node scripts/release-feed.mjs "$VERSION" dist
 
       - name: Write the notarization key
         env:
@@ -60,6 +59,11 @@ jobs:
           app="$(ls -d dist/mac-arm64/*.app)"
           codesign --verify --deep --strict --verbose=2 "$app"
           spctl --assess --type execute --verbose "$app"
+
+      # After the build, so the feed can carry the zip's sha256 and size: Squirrel checks both when the feed
+      # names them, which is what proves the app installs the bytes that were published.
+      - name: Write the update feed
+        run: node scripts/release-feed.mjs "$VERSION" dist --zip "dist/Weft-$VERSION-arm64.zip"
 
       - name: Publish the release
         env:

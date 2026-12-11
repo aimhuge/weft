@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distinctHits, hitFrom, limitKind, readLine, resetOf, shortTokens, usageDays, WINDOW_MS, type LimitHit } from "./usage";
+import { distinctHits, hitFrom, isPlanLimit, limitKind, readLine, resetOf, shortTokens, usageDays, WINDOW_MS, type LimitHit } from "./usage";
 
 const at = new Date(2026, 9, 17, 12).getTime();
 const HOUR = 60 * 60 * 1000;
@@ -37,8 +37,33 @@ describe("resetOf and hitFrom", () => {
   });
 });
 
-describe("readLine", () => {
-  it("counts a request's input, cache writes and output, not cache reads", () => {
+describe("isPlanLimit", () => {
+  it("is true for a message that names a spent window", () => {
+    expect(isPlanLimit("You've hit your session limit · resets 4:10am")).toBe(true);
+    expect(isPlanLimit("You've hit your limit")).toBe(true);
+    expect(isPlanLimit("Claude AI usage limit reached")).toBe(true);
+    expect(isPlanLimit("You've hit your weekly limit")).toBe(true);
+    expect(isPlanLimit("5-hour limit reached")).toBe(true);
+    expect(isPlanLimit("Opus limit reached")).toBe(true);
+  });
+
+  it("is false for the provider's own refusal, which names no window", () => {
+    // A transient 429: the plan is fine and the next request goes through, so the card should
+    // keep its error and wait rather than park as "at its limit".
+    expect(isPlanLimit("API Error: Rate limit reached")).toBe(false);
+    expect(isPlanLimit("429 Too Many Requests")).toBe(false);
+    expect(isPlanLimit("Rate limit exceeded")).toBe(false);
+    expect(isPlanLimit("rate_limit_error")).toBe(false);
+  });
+
+  it("is false for an ordinary failure", () => {
+    expect(isPlanLimit("API Error: ENOTFOUND")).toBe(false);
+    expect(isPlanLimit("Connection reset by peer")).toBe(false);
+    expect(isPlanLimit("")).toBe(false);
+  });
+});
+
+describe("readLine", () => {  it("counts a request's input, cache writes and output, not cache reads", () => {
     const line = assistant({ requestId: "req_1" }, { usage: { input_tokens: 10, cache_creation_input_tokens: 90, cache_read_input_tokens: 5000, output_tokens: 7 } });
     expect(readLine(line)).toEqual({ type: "tokens", at, key: "req_1", input: 100, output: 7 });
   });

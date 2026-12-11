@@ -15,7 +15,7 @@ import { recordModelLimit } from "./model-limit";
 import { isNotLoggedInError, isRateLimitError } from "./login";
 import { isLostSessionError, resumeLostSession } from "./lost-session";
 import { editedPath, touchFile } from "./overlap";
-import { hitRateLimit } from "./rate-limit";
+import { hitRateLimit, hitTransientLimit } from "./rate-limit";
 import { extractReview } from "./review";
 import { archiveAfter, hooks, queued, safeUpdate, scheduleIdle, type Session } from "./runner-state";
 import { handleTaskEvent } from "./runner-tasks";
@@ -26,6 +26,7 @@ import { secretAskOf } from "./vault-view";
 import { recordTask } from "./task-ledger";
 import { readFileEdit } from "./tool-file";
 import { extractStatus, type BoardStatus } from "./status";
+import { isPlanLimit } from "./usage";
 import { askColumn, isAsk } from "./ask-mode";
 import { appendThread, getCard, getThread, replaceThreadItem } from "./store";
 import { adoptLocalMedia, liveToolResult, type ToolResult } from "./thread-media";
@@ -219,6 +220,12 @@ function recoverFrom(id: string, session: Session, summary: string): boolean {
   if (!isNotLoggedInError(summary) && !isRateLimitError(summary)) return false;
   appendThread(id, { kind: "result", text: summary, isError: true, at: Date.now() });
   if (isRateLimitError(summary)) {
+    // The provider's own 429 is not a spent plan: the account is fine and the next request goes
+    // through, so the card keeps its error and waits instead of parking as "at its limit".
+    if (!isPlanLimit(summary)) {
+      hitTransientLimit(id, summary);
+      return true;
+    }
     hitRateLimit(id, session.spec.backend, summary);
     // The model that ran out is now known, so the thread moves to the backup model and picks the
     // turn up again there (lib/backend-switch.ts switchToBackup). The card goes on running instead

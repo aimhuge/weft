@@ -231,7 +231,7 @@ export default function Board() {
   const terminal = useTerminalDrawer({ cwd: terminalCwd, openWorker: workerThread?.worker, project, projects: workers.projects, cardOpen: Boolean(selectedId) });
   const counts = headerCounts(boardCards);
   // "Switch all" only shows once a thread hit its plan limit.
-  const limitHit = hitPlanLimit(boardCards);
+  const limitHit = hitPlanLimit(boardCards, now);
 
   // Shortcuts that act on the board stand down while a dialog or the project menu is up.
 

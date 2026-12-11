@@ -8,6 +8,9 @@ export type AuditEntry = {
   id: string;
   // This Mac's number for the line (a gap is a line that never reached your account).
   seq?: number;
+  // On a run of the same Keychain open the database folded into one row (private.compact_keychain_opens): the
+  // run's last number, so seq..seqLast are all accounted for and count is how many times in all.
+  seqLast?: number;
   at: string;
   kind: "keychain" | "vault";
   action: string;

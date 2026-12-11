@@ -19,6 +19,22 @@ function errorDetail(error) {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+// How far the download has got, as the numbers a bar is drawn from: how much has arrived, how much there is in all,
+// and the percentage (null when the size is unknown, so the bar can run without a number on it).
+function progress(state) {
+  if (state.phase !== "downloading") return null;
+  const received = Number(state.received) || 0;
+  const total = Number(state.total) || 0;
+  const percent = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : null;
+  return { received, total, percent };
+}
+
+// The size of the download, in words: "12.4 MB of 98.1 MB".
+function sizeLabel(bytes) {
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+}
+
 // Dev mode follows origin/main (dev-update.cjs): commits, a fast-forward and a restart, not release downloads.
 function devHeadline(state, currentVersion) {
   const n = state.commits || 0;
@@ -64,8 +80,13 @@ function headline(state, currentVersion, packaged) {
   switch (state.phase) {
     case "checking":
       return { tone: "busy", title: "Checking for updates…", detail: "Asking GitHub Releases for the newest Weft." };
-    case "downloading":
-      return { tone: "busy", title: `Downloading Weft ${v}…`, detail: "It downloads in the background. You can close this window." };
+    case "downloading": {
+      const p = progress(state);
+      const detail = p?.total
+        ? `${sizeLabel(p.received)} of ${sizeLabel(p.total)} downloaded. You can close this window; it keeps going.`
+        : "It downloads in the background. You can close this window.";
+      return { tone: "busy", title: `Downloading Weft ${v}…`, detail };
+    }
     case "ready":
       return { tone: "new", title: `Weft ${v} is ready`, detail: "Weft restarts into it on its own once no threads are running and you've been away for 10 minutes. Or restart now: with threads running, Weft asks whether to wait for them." };
     case "available":
@@ -118,7 +139,9 @@ function updateView({ state, currentVersion, packaged, running = null, dev = fal
     notes: state.notes || "",
     checked: state.checkedAt ? `Checked ${ago(state.checkedAt, now)}` : "Not checked yet",
     buttons: dev ? devButtons(state) : buttons(state),
+    // What the progress bar draws: null unless a download is running.
+    progress: progress(state),
   };
 }
 
-module.exports = { updateView, errorDetail, ago };
+module.exports = { updateView, errorDetail, ago, progress, sizeLabel };

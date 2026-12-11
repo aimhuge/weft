@@ -2,6 +2,7 @@
 // box (left out for a plain reply) and on the primary button, with everything else in the button's ▾ menu.
 // Pure, so a test can pin every state (components/ReplyBox.tsx draws it; docs/architecture/composer.md).
 import { cacheMinutesLeft, folderName, formatTokens } from "./format";
+import { isLimitHit } from "./limit-hit";
 import { formatAt } from "./schedule";
 import type { CacheState, Card, LimitWindow } from "./types";
 
@@ -226,8 +227,9 @@ export function limitResetAt(window: LimitWindow | undefined, planReset: number 
 
 // The last turn stopped short, so "continue" makes sense: you stopped it, it failed, it hit the plan limit, or the
 // app closed in the middle of it (lib/card-resume.ts CLOSED_LINE starts with "Stopped" too).
-export function turnCutOff(card: Pick<Card, "error" | "lastLine" | "rateLimitHit" | "interrupted">): boolean {
-  return Boolean(card.error) || Boolean(card.lastLine?.startsWith("Stopped")) || Boolean(card.rateLimitHit) || Boolean(card.interrupted);
+// A limit hit that has since expired doesn't cut the turn off (lib/limit-hit.ts): the plan has room again.
+export function turnCutOff(card: Pick<Card, "error" | "lastLine" | "rateLimitHit" | "rateLimitHitAt" | "stats" | "interrupted">): boolean {
+  return Boolean(card.error) || Boolean(card.lastLine?.startsWith("Stopped")) || isLimitHit(card) || Boolean(card.interrupted);
 }
 
 // The reply box's own props and state, read into replyMode's inputs: the cache counts as cold only while idle, the

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api } from "@/lib/client";
 import { isLive } from "@/lib/format";
+import { isLimitHit } from "@/lib/limit-hit";
 import { BACKEND_LABELS, type Backend, type Card } from "@/lib/types";
 import { useRegularMode } from "@/lib/use-regular-mode";
 import { patchNow } from "@/lib/optimistic-cards";
@@ -58,7 +59,7 @@ function Summary({ card }: { card: Card }) {
 // "Run on <other CLI>" — the one-click escape from a rate-limit error. Sits under the error line
 // on a rate-limited card; flips the card's backend and replays the last user message.
 function RateLimitSwitch({ card }: { card: Card }) {
-  if (!card.rateLimitHit) return null;
+  if (!isLimitHit(card)) return null;
   const other: Backend = card.backend === "puku" ? "claude" : "puku";
   return (
     <button

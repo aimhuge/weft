@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeCard } from "./test-utils";
 import ReviewPanel from "./ReviewPanel";
 
+const stop = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const unschedule = vi.hoisted(() => vi.fn(() => Promise.resolve({})));
-vi.mock("@/lib/client", () => ({ api: { devAction: vi.fn(() => Promise.resolve({ status: {} })), unschedule } }));
+vi.mock("@/lib/client", () => ({ api: { devAction: vi.fn(() => Promise.resolve({ status: {} })), unschedule, stop } }));
 vi.mock("./Composer", () => import("./composer-mock"));
 
 const review = { steps: [{ title: "First", look: "a" }, { title: "Second", look: "b" }] };
@@ -176,6 +177,22 @@ describe("ReviewPanel held messages and Done", () => {
     await userEvent.click(screen.getByText("also fix the footer"));
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("also fix the footer");
     expect(unschedule).toHaveBeenCalledWith("c1", "m1");
+  });
+
+  it("stops a still-running Codex turn before sending queued review feedback", async () => {
+    const text = "Review feedback on step 1";
+    const held = makeCard({ id: "c1", backend: "codex", column: "review", review, scheduled: [{ id: "m1", text, at: 1, afterTurn: true }] });
+    let stopped!: () => void;
+    stop.mockImplementationOnce(() => new Promise<void>((resolve) => { stopped = resolve; }));
+    const onSend = vi.fn(() => Promise.resolve());
+    render(<ReviewPanel card={held} items={[]} onSend={onSend} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Send now" }));
+    expect(unschedule).toHaveBeenCalledWith("c1", "m1");
+    expect(stop).toHaveBeenCalledWith("c1");
+    expect(onSend).not.toHaveBeenCalled();
+    stopped();
+    await waitFor(() => expect(onSend).toHaveBeenCalledExactlyOnceWith(text));
   });
 
   it("sends Done once while it's on its way", async () => {

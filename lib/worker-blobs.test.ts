@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { BLOB_BUCKET } from "./cloud-sync-types";
-import { workerBlobClient, workerBlobReader, workerMayUpload, workerResults } from "./worker-blobs";
+import { workerBlobClient, workerBlobReader, workerMayUpload, workerPut, workerResults } from "./worker-blobs";
 
 // A worker's home laid out as a real one: the secrets beside the folders pages come from.
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "worker-home-")));
@@ -75,6 +75,20 @@ function client(answer: { status?: number; body?: unknown; bad?: boolean }, sign
 }
 
 const bytes = Buffer.from("<html>");
+
+describe("workerPut", () => {
+  it("puts through the worker route with the key as a bearer", async () => {
+    const sha = "e".repeat(64);
+    const fetcher = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") return Promise.resolve(new Response(null, { status: 200 }));
+      const action = (JSON.parse(init?.body as string) as { action: string }).action;
+      return Promise.resolve(new Response(JSON.stringify(action === "put" ? { blobs: { [sha]: { url: "https://r2.example/p" } } } : { confirmed: [sha] })));
+    });
+    expect(await workerPut("wwk_k", "https://weft.example", fetcher as unknown as typeof fetch)("org", sha, new Uint8Array([1]), "image/png")).toBe(true);
+    expect(fetcher.mock.calls[0]?.[0]).toBe("https://weft.example/api/worker-blob");
+    expect(fetcher.mock.calls[0]?.[1]?.headers).toMatchObject({ authorization: "Bearer wwk_k" });
+  });
+});
 
 describe("workerBlobClient", () => {
   it("asks the route with its key, then uploads to the path the route names", async () => {

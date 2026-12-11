@@ -8,6 +8,13 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 
 const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 vi.mock("./api-client", () => ({ API_HEADERS: {}, apiFetch: (url: string, init?: RequestInit) => fetchMock(url, init) }));
+// The event stream: the test holds the handler the hook gives it, and fires a change through it.
+const stream = vi.hoisted(() => ({ onEvent: undefined as ((event: { type: string }) => void) | undefined }));
+vi.mock("./use-events", () => ({
+  useBoardEvents: (onEvent: (event: { type: string }) => void) => {
+    stream.onEvent = onEvent;
+  },
+}));
 // Teammates' cards have their own hook and tests (lib/use-team-board.test.ts); here they're whatever the test sets.
 const teamCards = vi.hoisted(() => ({ cards: [] as Card[], error: undefined as string | undefined }));
 vi.mock("./use-team-board", () => ({ useTeamBoard: () => ({ signedIn: true, cards: teamCards.cards, error: teamCards.error }) }));
@@ -25,6 +32,13 @@ const { forget, patchNow } = await import("./optimistic-cards");
 const { dropPending, drawPending, pendingSnapshot } = await import("./worker-pending-cards");
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+// Fires an event at the hook, and lets the read it starts settle.
+const fire = (event: { type: string }) =>
+  act(async () => {
+    stream.onEvent?.(event);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
 
 const board = (over: Record<string, unknown> = {}) => ({ signedIn: true, projects: [], cards: [], ...over });
 
@@ -189,18 +203,13 @@ describe("a worker card's change, drawn at once", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     act(() => void patchNow("c1", { title: "Renamed" }, () => Promise.resolve()));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(BOARD_POLL_MS);
-    });
+    // The change lands in the cloud and its event reads the board (the overlay lasts until a read shows it).
+    await fire({ type: "cards_changed" });
     expect(result.current.cards[0]!.title).toBe("Renamed");
     fetchMock.mockImplementation(() => Promise.resolve(json(board({ projects: [project()], cards: [card({ title: "Renamed" })] }))));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(BOARD_POLL_MS);
-    });
+    await fire({ type: "cards_changed" });
     fetchMock.mockImplementation(() => Promise.resolve(json(board({ projects: [project()], cards: [card({ title: "Changed on the worker" })] }))));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(BOARD_POLL_MS);
-    });
+    await fire({ type: "cards_changed" });
     expect(result.current.cards[0]!.title).toBe("Changed on the worker");
   });
 });

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { apiFetch } from "./api-client";
+import { useBoardEvents } from "./use-events";
 import type { ProjectWorker } from "./board-view";
 import type { Card, PermissionMode, QuestionReply } from "./types";
 import { EMPTY_WORKER_BOARD, type WorkerBoard } from "./worker-project";
@@ -30,14 +31,14 @@ export function withLineEvent(cards: Card[], event: LineEvent): Card[] {
   return cards.map((c) => (c.id === event.card.id ? { ...event.card, cwd: c.cwd } : c));
 }
 
-// Your workers' projects and cards on the desktop board, read through the local server every few seconds (only the cards changed since the last read, a whole read every
-// FULL_READ_EVERY_MS). They stay
-// in this hook's state, never in the board's cards or the local store. With no worker of yours it looks once a
-// minute, so a signed-out or worker-less Mac does next to nothing. While every worker shown has a live session line,
-// its events carry the changes and the read slows to once a minute too; a line coming up brings a whole snapshot of
-// that worker's cards over it (card.list, lib/worker-board-line.ts), and one going down reads at once.
-export const BOARD_POLL_MS = 5_000;
-export const IDLE_POLL_MS = 60_000;
+// Your workers' projects and cards on the desktop board, read through the local server (only the cards changed since
+// the last read, a whole read every FULL_READ_EVERY_MS). They stay in this hook's state, never in the board's cards or
+// the local store. A change in the cloud (lib/card-change-live.ts) reads them at once, as does each reconnect of the
+// event stream. The timer is only a slow fallback for a dropped event stream: while a worker's session line is down,
+// and once an hour when every worker is live or there's none. A line coming up brings a whole snapshot of that
+// worker's cards over (card.list, lib/worker-board-line.ts), and one going down reads at once.
+export const BOARD_POLL_MS = 10 * 60_000;
+export const IDLE_POLL_MS = 60 * 60_000;
 
 // With `since`, only the cards changed after it (lib/worker-board-merge.ts).
 async function load(since?: string): Promise<WorkerBoard | null> {
@@ -55,6 +56,14 @@ export function useWorkerBoard(): WorkerBoard {
   const [board, setBoard] = useState<WorkerBoard>(EMPTY_WORKER_BOARD);
   // Folders kept in sync with a worker ride its line while this board is open (lib/use-tree-sync.ts).
   useTreeSync();
+  // Set by the effect below: a change event or a reconnect reads the board now.
+  const kick = useRef<() => void>(() => {});
+  useBoardEvents(
+    (event) => {
+      if (event.type === "cards_changed") kick.current();
+    },
+    () => kick.current(),
+  );
 
   useEffect(() => {
     let alive = true;
@@ -119,9 +128,11 @@ export function useWorkerBoard(): WorkerBoard {
       }
       setBoard((b) => ({ ...b, cards: overlayAll(withLineEvent(b.cards, event)) }));
     });
+    kick.current = () => void tick();
     void tick();
     return () => {
       alive = false;
+      kick.current = () => {};
       clearTimeout(timer);
       clearActiveCards();
       off();

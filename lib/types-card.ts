@@ -240,6 +240,8 @@ export type BoardEvent =
   | { type: "crons" }
   // A Weft Worker wrote a project's snapshot (lib/worker-project-live.ts): the header badges read that worker:// path again.
   | { type: "worker_project"; project: string }
+  // A card or Weft Worker row changed in the cloud (lib/card-change-live.ts): the boards read what's changed since.
+  | { type: "cards_changed" }
   // A restart was armed, cancelled, or the turns it waits on changed (lib/restart-when-idle.ts).
   | { type: "restart"; restart: RestartStatus };
 

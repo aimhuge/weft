@@ -80,7 +80,7 @@ describe("startAccountCloudSync", () => {
     await passed!.uploadPage?.("/p.html", "org");
     expect(await passed!.rewriteItem(item, "org")).toBe(item);
     expect(createBlobStore).toHaveBeenCalledTimes(1);
-    expect(createBlobStore).toHaveBeenCalledWith({ client: { fake: "client" } });
+    expect(createBlobStore).toHaveBeenCalledWith({ client: { fake: "client" }, put: expect.any(Function) as unknown, read: expect.any(Function) as unknown });
     expect(bundle.refFor).toHaveBeenCalledWith("/a.png");
     expect(bundle.upload).toHaveBeenCalledWith("/a.png", "org");
     expect(bundle.uploadPage).toHaveBeenCalledWith("/p.html", "org");

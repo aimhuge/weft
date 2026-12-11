@@ -89,7 +89,16 @@ export function presignPut(cfg: R2Config, key: string, now = Date.now()): string
   return presign("PUT", cfg, key, now);
 }
 
-function presign(method: "GET" | "PUT", cfg: R2Config, key: string, now: number): string {
+// The header a blob upload must send with its presigned PUT: signed in, so the URL can only create the object, never
+// replace the bytes already behind a sha (R2 answers 412 when it exists). What Supabase's upsert: false did.
+export const CREATE_ONLY = { "if-none-match": "*" } as const;
+
+/** A presigned PUT that only creates: the uploader must send CREATE_ONLY's header, and R2 refuses an existing key. */
+export function presignCreate(cfg: R2Config, key: string, now = Date.now()): string {
+  return presign("PUT", cfg, key, now, CREATE_ONLY);
+}
+
+function presign(method: "GET" | "PUT", cfg: R2Config, key: string, now: number, signed: Record<string, string> = {}): string {
   const signedAt = new Date(Math.floor(now / 1000 / SIGN_WINDOW_S) * SIGN_WINDOW_S * 1000);
   const { amzDate, day } = stamps(signedAt);
   const host = r2Host(cfg);
@@ -99,13 +108,16 @@ function presign(method: "GET" | "PUT", cfg: R2Config, key: string, now: number)
     ["X-Amz-Credential", `${cfg.accessKeyId}/${scopeOf(day)}`],
     ["X-Amz-Date", amzDate],
     ["X-Amz-Expires", String(PRESIGN_TTL_S)],
-    ["X-Amz-SignedHeaders", "host"],
+    ["X-Amz-SignedHeaders", ["host", ...Object.keys(signed)].sort().join(";")],
   ];
   const query = params
     .map(([k, v]) => `${rfc3986(k)}=${rfc3986(v)}`)
     .sort()
     .join("&");
-  const canonical = [method, path, query, `host:${host}`, "", "host", UNSIGNED].join("\n");
+  const headers: Record<string, string> = { host, ...signed };
+  const names = Object.keys(headers).sort();
+  const canonicalHeaders = names.map((n) => `${n}:${headers[n]}\n`).join("");
+  const canonical = [method, path, query, canonicalHeaders, names.join(";"), UNSIGNED].join("\n");
   const sig = signature(cfg, day, stringToSign(amzDate, day, canonical));
   return `https://${host}${path}?${query}&X-Amz-Signature=${sig}`;
 }
@@ -145,4 +157,18 @@ export async function r2Get(cfg: R2Config, key: string, fetchImpl: typeof fetch 
   } catch {
     return null;
   }
+}
+
+/** An object's size, or null when it isn't there. Throws when R2 can't be asked, so a caller never reads "gone" from "down". */
+export async function r2Head(cfg: R2Config, key: string, fetchImpl: typeof fetch = fetch): Promise<{ bytes: number } | null> {
+  const res = await fetchImpl(objectUrl(cfg, key), { method: "HEAD", headers: signedHeaders(cfg, "HEAD", key) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`R2 answered ${res.status} for ${key}.`);
+  return { bytes: Number(res.headers.get("content-length") ?? "-1") };
+}
+
+/** Removes one object; one that's already gone counts as removed (S3 answers 204 either way). */
+export async function r2Delete(cfg: R2Config, key: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+  const res = await fetchImpl(objectUrl(cfg, key), { method: "DELETE", headers: signedHeaders(cfg, "DELETE", key) });
+  if (!res.ok && res.status !== 404) throw new Error(`R2 answered ${res.status} removing ${key}.`);
 }

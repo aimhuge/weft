@@ -62,6 +62,13 @@
       }
       .spacer { flex: 1; }
       .notes-wrap:not([hidden]) + .spacer { display: none; }
+      .progress { display: flex; flex-direction: column; gap: 6px; }
+      .progress-track { height: 6px; border-radius: 3px; background: var(--well); border: 1px solid var(--line); overflow: hidden; }
+      .progress-fill { height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width 0.2s ease-out; }
+      /* Without a total to measure against, the bar runs on its own, so the download still reads as moving. */
+      .progress.indeterminate .progress-fill { width: 35%; animation: slide 1.2s ease-in-out infinite; }
+      @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+      .progress-label { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
       footer { display: flex; justify-content: flex-end; gap: 8px; }
       footer button {
         font: inherit; font-weight: 600; cursor: pointer; border: 1px solid var(--line); border-radius: 6px;
@@ -86,6 +93,10 @@
         <div class="row" id="latest-row" hidden><dt>Newest</dt><dd id="latest"></dd></div>
         <div class="row"><dt>Last check</dt><dd id="checked"></dd></div>
       </dl>
+      <section class="progress" id="progress" hidden>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+        <div class="progress-label" id="progress-label"></div>
+      </section>
       <section class="notes-wrap" id="notes-wrap" hidden>
         <h2>What's new</h2>
         <pre id="notes"></pre>

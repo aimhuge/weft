@@ -1,5 +1,5 @@
 // lib/blob-page-sign.ts: the blob refs a synced page names are swapped for signed URLs where it's served.
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const resolveBlobUrls = vi.fn<(...a: unknown[]) => Promise<Record<string, string>>>();
@@ -11,7 +11,9 @@ const { MAX_PAGE_REFS, pageBlobRefs, signPageAssets, signPageRefs } = await impo
 
 const A = `blob:sha256:${"a".repeat(64)}`;
 const B = `blob:sha256:${"b".repeat(64)}`;
-const client = {} as SupabaseClient;
+const client = createClient("https://example.invalid", "test-key", {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
 
 beforeEach(() => vi.clearAllMocks());
 

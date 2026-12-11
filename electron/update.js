@@ -14,6 +14,7 @@
     $("checked").textContent = v.checked;
     $("notes").textContent = v.notes;
     $("notes-wrap").hidden = !v.notes;
+    drawProgress(v.progress);
     var bar = $("buttons");
     bar.textContent = "";
     v.buttons.forEach(function (b) {
@@ -25,6 +26,24 @@
       el.addEventListener("click", function () { api.act(b.action); });
       bar.appendChild(el);
     });
+  }
+
+  // The download bar: a filled track when the size is known, a running one when it isn't.
+  function drawProgress(p) {
+    var wrap = $("progress");
+    wrap.hidden = !p;
+    if (!p) return;
+    var fill = $("progress-fill");
+    var label = $("progress-label");
+    if (p.percent === null || p.percent === undefined) {
+      wrap.classList.add("indeterminate");
+      fill.style.width = "";
+      label.textContent = "Downloading…";
+      return;
+    }
+    wrap.classList.remove("indeterminate");
+    fill.style.width = p.percent + "%";
+    label.textContent = p.percent + "%";
   }
 
   api.onChange(draw);

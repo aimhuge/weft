@@ -11,6 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { accountClient } from "./account";
 import { resolvePage } from "./blob-paths";
 import { createBlobStore, sha256Of } from "./blob-store";
+import { siteBlobs } from "./blob-site-put";
 import { syncOrgId } from "./cloud-sync";
 import { globalSingleton } from "./global-singleton";
 import { isWorkerAppFolder, type MiniApp } from "./mini-apps";
@@ -116,7 +117,7 @@ async function writeOne(client: SupabaseClient, app: MiniApp, orgId: string): Pr
   // matches a file on disk; upload is content-addressed and treats a 409 as success. A site has no
   // local page to upload.
   if (payload.local && payload.row.page !== existing.data?.page) {
-    const ref = await createBlobStore({ client }).upload(payload.local, orgId);
+    const ref = await createBlobStore({ client, ...siteBlobs(client) }).upload(payload.local, orgId);
     if (!ref) return; // file gone by the time we read it
   }
   // deleted is in the update grant only: a new row starts false by default.
@@ -164,7 +165,7 @@ async function pullOne(client: SupabaseClient, row: CloudRow, orgId: string) {
     return;
   }
   if (!row.page) return;
-  const file = await createBlobStore({ client }).fetchBlob(row.page as `blob:sha256:${string}`, orgId);
+  const file = await createBlobStore({ client, ...siteBlobs(client) }).fetchBlob(row.page as `blob:sha256:${string}`, orgId);
   if (!file) return;
   const appDir = path.join(APPS_DIR(), row.app_id);
   fs.mkdirSync(appDir, { recursive: true });

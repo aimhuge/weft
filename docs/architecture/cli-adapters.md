@@ -43,6 +43,12 @@ is. Codex exposes active-turn controls on the session so a steer addresses the e
   noise, and the "exited without finishing the turn" error with the stderr tail.
 - **The loop** (`driveAdapter`): one message at a time, a turn's tool index cleared before it, the adapter closed when
   the inbox ends or the session is aborted.
+- **The abort closes the inbox**: `driveAdapter` listens for the session's abort and closes the inbox, so the loop ends
+  even when no message was waiting. Without it the loop parked on the inbox's wait forever, and `lib/runner.ts`'s
+  `stop()` — which awaits the drive promise for a per-turn CLI — never returned. That is what made a Codex thread's
+  **Send now** do nothing: `lib/use-reply-schedule.ts` `sendNow` awaits the stop before it sends, so the queued reply
+  stayed queued for good. The per-turn CLIs' process dies on the abort anyway (`lib/cli-process.ts`); this is the loop
+  letting go of the inbox.
 
 ## Adding a CLI
 

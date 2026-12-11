@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { presignGet, r2Config, r2Get, r2Key, r2Put, signedHeaders, type R2Config } from "./r2";
+import { CREATE_ONLY, presignCreate, presignGet, r2Config, r2Delete, r2Get, r2Head, r2Key, r2Put, signedHeaders, type R2Config } from "./r2";
 
 const CFG: R2Config = { accountId: "0123456789abcdef0123456789abcdef", accessKeyId: "AKIDEXAMPLE", secretAccessKey: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", bucket: "weft-blobs" };
 const ORG = "11111111-2222-3333-4444-555555555555";
@@ -10,6 +10,18 @@ const AT = Date.UTC(2026, 9, 29, 16, 0, 0);
 // The signatures the aws4 package (the reference SigV4 signer) makes for the same requests at AT, worked out once.
 const AWS4_GET = "40f64e4eca8058cc037abaf968de2e93f4d5f691110dce129a68640f61e58d01";
 const AWS4_PUT = "3e1fc193b18b795efb1fa51a1ccc1f0b045afc967c2219f44391072bdf778192";
+
+// aws4's signature for the create-only PUT, signing host and If-None-Match: *.
+const AWS4_CREATE = "ad2f324033d24a5883363cbfe59cfb7a152ea651ca7618a3f67c43897e1f2beb";
+
+describe("presignCreate", () => {
+  it("signs If-None-Match in, matching the aws4 reference signer", () => {
+    const url = new URL(presignCreate(CFG, KEY, AT));
+    expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("host;if-none-match");
+    expect(url.searchParams.get("X-Amz-Signature")).toBe(AWS4_CREATE);
+    expect(CREATE_ONLY).toEqual({ "if-none-match": "*" });
+  });
+});
 
 describe("r2Config", () => {
   it("reads the three keys and defaults the bucket", () => {
@@ -84,5 +96,24 @@ describe("r2Put / r2Get", () => {
     const res = new Response(new Uint8Array([1]), { status: 200 });
     res.headers.delete("content-type");
     expect((await r2Get(CFG, KEY, vi.fn().mockResolvedValue(res)))?.type).toBe("");
+  });
+});
+
+describe("r2Head / r2Delete", () => {
+  const CFG2: R2Config = { accountId: "0123456789abcdef0123456789abcdef", accessKeyId: "k", secretAccessKey: "s", bucket: "weft-blobs" };
+  it("answers the size, null on 404, and throws on other failures", async () => {
+    const hit = vi.fn().mockResolvedValue(new Response(null, { status: 200, headers: { "content-length": "42" } }));
+    expect(await r2Head(CFG2, "o/s", hit)).toEqual({ bytes: 42 });
+    expect(hit.mock.calls[0]?.[1]).toMatchObject({ method: "HEAD" });
+    expect(await r2Head(CFG2, "o/s", vi.fn().mockResolvedValue(new Response(null, { status: 404 })))).toBeNull();
+    await expect(r2Head(CFG2, "o/s", vi.fn().mockResolvedValue(new Response(null, { status: 500 })))).rejects.toThrow("500");
+    expect(await r2Head(CFG2, "o/s", vi.fn().mockResolvedValue(new Response(null, { status: 200 })))).toEqual({ bytes: -1 });
+  });
+  it("deletes, treating 404 as done", async () => {
+    const del = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    await r2Delete(CFG2, "o/s", del);
+    expect(del.mock.calls[0]?.[1]).toMatchObject({ method: "DELETE" });
+    await r2Delete(CFG2, "o/s", vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+    await expect(r2Delete(CFG2, "o/s", vi.fn().mockResolvedValue(new Response(null, { status: 403 })))).rejects.toThrow("403");
   });
 });

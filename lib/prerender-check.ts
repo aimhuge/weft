@@ -22,7 +22,7 @@ import { RUNTIME_PROPS, type UngatedRead, ungatedMessage, ungatedMetadata } from
 // lib/prerender-check.test.ts runs it over the real tree; lib/route-import-guard.ts runs it on each edit to a route
 // file. The TypeScript parser, so comments and strings that mention these never count. Only node: imports and
 // typescript: scripts/import-check-hook.mjs loads this file with Node's type stripping.
-// See node_modules/next/dist/docs/01-app/02-guides/migrating-to-cache-components.md.
+// See node_modules/next/dist/docs/app/guides/migrating-to-cache-components.md.
 
 const SEGMENT_CONFIGS = new Set(["dynamic", "revalidate", "fetchCache", "dynamicParams"]);
 // Not connection(): app/(admin)/admin/settings/page.tsx awaits it at the top and builds (it marks a route dynamic on purpose).

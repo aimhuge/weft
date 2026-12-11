@@ -1,5 +1,6 @@
 import { sendMessage, isBusy } from "./runner";
 import { getThread, listCards, updateCard } from "./store";
+import { isLimitHit } from "./limit-hit";
 import { samePool } from "./plan-pools";
 import type { Backend } from "./types";
 import type { LimitKind } from "./limit-chart";
@@ -31,7 +32,7 @@ function lastUserText(cardId: string): string | undefined {
 // message. Skips busy cards (the user started a turn manually between the poll and now)
 // so we don't double-send. Returns how many cards were resumed.
 export function resumeParkedCards(backend: Backend, kind: LimitKind, now: number): number {
-  const parked = listCards().filter((c) => !c.archived && c.column === "needs_you" && c.rateLimitHit && samePool(c.backend, backend));
+  const parked = listCards().filter((c) => !c.archived && c.column === "needs_you" && isLimitHit(c, now) && samePool(c.backend, backend));
   return resumeAll(parked, `Auto-resumed after ${KIND_LABEL[kind]} reset`, "reset", now);
 }
 
@@ -45,7 +46,7 @@ export function resumeParkedOnModels(models: string[], now: number, backend: Bac
   if (!models.length) return 0;
   const wanted = models.map((m) => m.toLowerCase());
   const parked = listCards().filter(
-    (c) => !c.archived && c.column === "needs_you" && c.rateLimitHit && c.backend === backend && c.model && wanted.includes(c.model.toLowerCase()),
+    (c) => !c.archived && c.column === "needs_you" && isLimitHit(c, now) && c.backend === backend && c.model && wanted.includes(c.model.toLowerCase()),
   );
   return resumeAll(parked, "Auto-resumed after a plan upgrade", "upgrade", now);
 }

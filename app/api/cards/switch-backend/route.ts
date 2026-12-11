@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { fail, guard } from "@/lib/guard";
 import { runVerb } from "@/lib/host-api";
+import { isLimitHit } from "@/lib/limit-hit";
 import { isBusy } from "@/lib/runner";
 import { getCard } from "@/lib/store";
 import { BACKEND_IDS } from "@/lib/new-thread";
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
       if (!card) { failed.push({ id, error: "no such card" }); continue; }
       if (isBusy(id)) { pending.push(id); continue; }
       try {
-        await runVerb("card.switchBackend", { id, backend, replay: Boolean(card.rateLimitHit) });
+        await runVerb("card.switchBackend", { id, backend, replay: isLimitHit(card) });
         switched.push(id);
       } catch (err) {
         failed.push({ id, error: err instanceof Error ? err.message : String(err) });

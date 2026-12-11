@@ -21,7 +21,7 @@ import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "../lib/supabase-project";
 import { readWorkerConfig, workerDataDir, workerHome, workerSealKeys, workRoot, writeWorkerConfig, writeWorkerEnv } from "../lib/worker-config";
 import { MAX_TRAVEL_BYTES, attachmentsOf, receiveAttachments } from "../lib/attachment-transfer";
-import { workerBlobClient, workerBlobReader, workerMayUpload, workerResults } from "../lib/worker-blobs";
+import { workerBlobClient, workerBlobReader, workerMayUpload, workerPut, workerResults } from "../lib/worker-blobs";
 import { enrol, registry, type Rpc } from "../lib/worker-registry";
 import { isPairCode, newSignKeys } from "../lib/host-pairing";
 import { pairWorker, workerSignKeys } from "../lib/worker-pair";
@@ -154,7 +154,7 @@ async function startCommand() {
   // Pages go up through the key-checked route, and only from the show folder, the checkouts and the files pasted into
   // its cards (lib/worker-blobs.ts), so a thread's pasted picture shows on weft.zip too.
   const attachments = path.join(store.DATA_DIR, "attachments");
-  const blobs = createBlobStore({ client: workerBlobClient(config.key, client.storage), mayUpload: (file) => workerMayUpload(file, [SHOW_DIR, root, attachments]) });
+  const blobs = createBlobStore({ client: workerBlobClient(config.key, client.storage), put: workerPut(config.key), mayUpload: (file) => workerMayUpload(file, [SHOW_DIR, root, attachments]) });
   // The workspace keys its Mac granted it, in memory only: rows, pages and pasted files go sealed when it holds one
   // (lib/worker-sealing-wire.ts, docs/architecture/mobile-security.md#sealing-on-a-weft-worker).
   const sealing = await (await import("../lib/worker-sealing-wire")).startWorkerSealing({ home, config, rpc, keys, isShared: (id) => Boolean(store.getCard(id)?.share?.id), readBlob: workerBlobReader(config.key, MAX_TRAVEL_BYTES), listen: (hooks) => listenForKeyGrants(client, config.key, hooks, console.log), log: console.log });

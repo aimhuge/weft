@@ -35,19 +35,9 @@ are on their way to a page that is already subscribed.
 
 ## Fix
 
-`scripts/patch-next-hmr.mjs` (run from `postinstall`, idempotent, tested in `scripts/patch-next-hmr.test.ts`) changes
-the check in both Next copies (CJS and ESM) to reload only on a version *newer* than the server's:
-
-```js
-// before
-parsedData.hmrVersion !== undefined && parsedData.hmrVersion !== String(clientHmrVersion)
-// after
-parsedData.hmrVersion !== undefined && Number(parsedData.hmrVersion) > clientHmrVersion
-```
-
-If a Next upgrade changes that line, the script warns instead of failing the install. The test "finds the check in the
-installed Next" fails then too, which is the cue to check whether upstream fixed it and delete the patch. The 16.4.3
-patch release keeps the line byte-identical, so the patch still applies there and the check is still needed.
+Next.js 16.5.0 checks the HMR version on the first versioned subscription per connection. A stale page can
+still reload on connect. Later chunk subscriptions skip that check, so a lazy import can subscribe while
+an update is in flight. This upstream fix replaces Weft’s 16.4.x postinstall patch.
 
 ## Fixed upstream in Next 16.5.0
 

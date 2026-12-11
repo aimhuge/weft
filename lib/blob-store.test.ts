@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ThreadItem } from "./types";
 import { BLOB_BUCKET, BLOB_REF_PREFIX } from "./cloud-sync-types";
 import { createBlobStore, isLocalUploadPath, sha256Of } from "./blob-store";
@@ -32,6 +32,34 @@ describe("createBlobStore", () => {
       expect(await store(m).refFor(path.join(HOME, "nope.png"))).toBeNull();
       const bytes = Buffer.from("the quick brown fox");
       expect(await store(m).refFor(file("a.bin", bytes))).toBe(`${BLOB_REF_PREFIX}${sha(bytes)}`);
+    });
+  });
+
+  describe("upload straight to R2", () => {
+    it("skips the bucket when the put confirms, and uses it when the put says no", async () => {
+      const bytes = Buffer.from("PNGbytes");
+      const p = file("shot.png", bytes);
+      const m = makeClient();
+      const put = vi.fn().mockResolvedValue(true);
+      const viaR2 = createBlobStore({ client: m.client, cacheDir: path.join(DATA, "c1"), put });
+      expect(await viaR2.upload(p, "orgA")).toBe(`${BLOB_REF_PREFIX}${sha(bytes)}`);
+      expect(put).toHaveBeenCalledWith("orgA", sha(bytes), bytes, "image/png");
+      expect(m.uploadCalls).toEqual([]);
+      m.uploads.push({ error: null });
+      const fallback = createBlobStore({ client: m.client, cacheDir: path.join(DATA, "c2"), put: vi.fn().mockResolvedValue(false) });
+      await fallback.upload(p, "orgA");
+      expect(m.uploadCalls).toHaveLength(1);
+    });
+  });
+
+  describe("fetchBlob through weft.zip", () => {
+    it("reads a blob the bucket hasn't got through `read`, and is null when that can't either", async () => {
+      const m = makeClient();
+      const read = vi.fn().mockResolvedValueOnce({ bytes: new TextEncoder().encode("hello").buffer, type: "text/plain" }).mockResolvedValueOnce(null);
+      const s = createBlobStore({ client: m.client, cacheDir: path.join(DATA, "c3"), read });
+      const got = await s.fetchBlob(`${BLOB_REF_PREFIX}${"c".repeat(64)}`, "orgA");
+      expect(got && fs.readFileSync(got, "utf8")).toBe("hello");
+      expect(await s.fetchBlob(`${BLOB_REF_PREFIX}${"d".repeat(64)}`, "orgA")).toBeNull();
     });
   });
 

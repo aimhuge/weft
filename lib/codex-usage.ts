@@ -14,6 +14,16 @@ const USAGE_TIMEOUT_MS = 15_000;
 const FIVE_HOURS_MINS = 300;
 const SEVEN_DAYS_MINS = 10_080;
 
+// How long a window runs, in minutes, and which of the strip's two windows it is. Codex reports a
+// plan's windows by their length, not their slot: a plan with only a weekly window puts it in
+// `primary` and leaves `secondary` null, and a plan with both puts the 5-hour one in `primary`.
+// Keying off the slot instead of the length missed every plan that isn't shaped exactly like that,
+// so a weekly-only plan recorded nothing at all and the strip had no Codex line to show.
+const WINDOW_BY_MINS: Record<number, "fiveHour" | "sevenDay"> = {
+  [FIVE_HOURS_MINS]: "fiveHour",
+  [SEVEN_DAYS_MINS]: "sevenDay",
+};
+
 async function readUsage(bin: string, env: NodeJS.ProcessEnv): Promise<Usage | undefined> {
   const abort = new AbortController();
   const proc = spawnCli({ command: bin, args: ["app-server", "--listen", "stdio://"], cwd: os.tmpdir(), env, signal: abort.signal });
@@ -55,6 +65,28 @@ function codexSnapshot(usage: Usage | undefined): Snapshot | undefined {
   return snapshot;
 }
 
+/**
+ * The strip's two windows from a Codex snapshot, each read from whichever slot holds it.
+ *
+ * A window is identified by how long it runs (300 minutes for the 5-hour one, 10080 for the
+ * weekly one), not by whether it arrived first: a plan with only a weekly window reports it as
+ * `primary` and leaves `secondary` null, and a plan with both reports the 5-hour one as
+ * `primary`. Reading by slot therefore dropped the weekly window of every plan that has no
+ * 5-hour window, which recorded nothing at all — and a plan with no reading looks exactly like a
+ * plan Weft knows nothing about.
+ */
+export function codexLimits(snapshot: Snapshot | undefined): { fiveHour?: LimitWindow; sevenDay?: LimitWindow } {
+  const limits: { fiveHour?: LimitWindow; sevenDay?: LimitWindow } = {};
+  for (const window of [snapshot?.primary, snapshot?.secondary]) {
+    const mins = window?.windowDurationMins;
+    const kind: "fiveHour" | "sevenDay" | undefined = typeof mins === "number" ? WINDOW_BY_MINS[mins] : undefined;
+    if (!kind || limits[kind]) continue;
+    const reading = readingOf(window);
+    if (reading) limits[kind] = reading;
+  }
+  return limits;
+}
+
 /** Record the shared Codex bucket. Additional model buckets don't represent the account's plan. */
 export async function pollCodexUsage(now = Date.now()): Promise<void> {
   try {
@@ -62,13 +94,7 @@ export async function pollCodexUsage(now = Date.now()): Promise<void> {
     if (!bin) return;
     const env = cliEnv();
     delete env.CLAUDE_CODE_ENTRYPOINT;
-    const snapshot = codexSnapshot(await readUsage(bin, env));
-    if (!snapshot) return;
-    const fiveHour = snapshot.primary?.windowDurationMins === FIVE_HOURS_MINS ? readingOf(snapshot.primary) : undefined;
-    const sevenDay = snapshot.secondary?.windowDurationMins === SEVEN_DAYS_MINS ? readingOf(snapshot.secondary) : undefined;
-    const limits: { fiveHour?: LimitWindow; sevenDay?: LimitWindow } = {};
-    if (fiveHour) limits.fiveHour = fiveHour;
-    if (sevenDay) limits.sevenDay = sevenDay;
+    const limits = codexLimits(codexSnapshot(await readUsage(bin, env)));
     if (limits.fiveHour || limits.sevenDay) recordLimits("codex", limits, now);
   } catch {
     // Signed out, an older CLI, or the usage endpoint is unavailable. Keep the last good reading.

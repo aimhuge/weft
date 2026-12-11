@@ -108,6 +108,8 @@ describe("isNotLoggedInError", () => {
 });
 
 describe("startLogin", () => {
+  const fileStats = fs.statSync(new URL(import.meta.url));
+
   it("spawns `<cli> auth login` with the CLI env and publishes a running login", () => {
     const view = login.startLogin("claude");
 
@@ -131,7 +133,7 @@ describe("startLogin", () => {
     setPlatform("win32");
     vi.stubEnv("PATH", "C:\\Tools");
     vi.stubEnv("PATHEXT", ".EXE");
-    vi.spyOn(fs, "statSync").mockReturnValueOnce({ isFile: () => true } as fs.Stats);
+    vi.spyOn(fs, "statSync").mockReturnValueOnce(fileStats);
     const onDone = vi.fn();
     expect(login.startLogin("codex", onDone).state).toBe("running");
     expect(cp.spawn).toHaveBeenCalledWith(bin, ["login"], expect.objectContaining({ stdio: ["pipe", "pipe", "pipe"] }));
@@ -147,7 +149,7 @@ describe("startLogin", () => {
     vi.stubEnv("PATH", "C:\\Program Files\\Weft");
     vi.stubEnv("PATHEXT", ".CMD");
     vi.stubEnv("COMSPEC", "C:\\Windows\\System32\\cmd.exe");
-    vi.spyOn(fs, "statSync").mockReturnValueOnce({ isFile: () => true } as fs.Stats);
+    vi.spyOn(fs, "statSync").mockReturnValueOnce(fileStats);
     expect(login.startLogin("puku").state).toBe("running");
     expect(cp.spawn).toHaveBeenCalledWith(
       "C:\\Windows\\System32\\cmd.exe",

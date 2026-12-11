@@ -30,6 +30,7 @@ const ROW = {
   detail: null,
   via: "touch-id",
   repeat_count: 0,
+  seq_last: null,
 };
 
 type Options = { meta?: Record<string, string>; email?: string; signedIn?: boolean; rows?: unknown[]; error?: { message: string } | null };
@@ -48,6 +49,11 @@ function fake({ meta = { full_name: "Alex Miller" }, email = "alex@example.com",
 }
 
 describe("entryOf", () => {
+  it("keeps the last number of a run the database folded into one row", () => {
+    const line = entryOf({ ...ROW, kind: "keychain", action: "open", what: "Weft sign-in", repeat_count: 412, seq_last: 415 }, null);
+    expect(line).toMatchObject({ seq: 4, seqLast: 415, count: 412 });
+  });
+
   it("reads a row back as a log line with whose it is, its Mac and when it was saved", () => {
     expect(entryOf(ROW, "Alex Miller")).toEqual({
       id: "a",

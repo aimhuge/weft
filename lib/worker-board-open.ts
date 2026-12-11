@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { blobSealer, openBlob } from "./blob-seal";
 import { pageBlobRefs, signPageRefs } from "./blob-page-sign";
 import { readBlob, restoreHtmlType } from "./blob-read";
+import { accountRead } from "./blob-site-read";
 import { resolveBlobUrls } from "./blob-urls";
 import { shell } from "./browser-shell";
 import { BLOB_REF_PREFIX, type BlobSeal } from "./cloud-sync-types";
@@ -76,7 +77,7 @@ export async function openOutput(orgId: string, cardId: string, toolId: string, 
 
 // A blob's bytes and type, opened when sealed; null when it's sealed and won't open here.
 export async function openedBlob(client: SupabaseClient, orgId: string, sha: string): Promise<{ bytes: Uint8Array; type: string; sealed: boolean } | null | undefined> {
-  const got = await readBlob(client, orgId, sha, { r2: null });
+  const got = await readBlob(client, orgId, sha, { r2: null, site: accountRead(client) });
   if (!got) return undefined;
   const bytes = new Uint8Array(got.bytes);
   if (!isSealedBytes(bytes)) return { bytes, type: got.type, sealed: false };

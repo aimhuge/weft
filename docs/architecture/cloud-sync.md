@@ -506,6 +506,20 @@ migrations do, so the result caches for the row.
 the owner's outbox posts it. `cloud_tool_outputs` is left out: outputs are big and fetched only when a row is
 opened.
 
+## Retention
+
+The cloud copy of a thread is for the screens that can't read the Mac's own `~/.weft/threads`: the web board, the
+phone, share links and worker cards. Kept forever, `cloud_thread_items` reached 479 MB of the free plan's 500, three
+quarters of it from cards nobody had opened in a month. Every night at 03:37 UTC pg_cron's `trim-idle-threads` runs
+`private.trim_idle_threads()`, which deletes the thread rows and cut-out tool outputs of any card that's had no item and
+no card change for 30 days (`supabase/migrations/20261210102429_thread_items_retention.sql`; its dry run is
+`private.idle_thread_cards('30 days')`). It never touches a worker's card (the desktop board reads those threads from
+these rows) or a shared one (its link reads from here). When a trimmed card wakes up, it sends its new items as usual, so
+weft.zip shows the thread from that point on. Growth history stays: the trim sets `weft.thread_retention`, and the
+`growth_card_item_days` delete trigger then leaves the counts alone. The admin per-user calendar's items-per-day counts
+rows live, so trimmed days lose their counts there. Its first run, 2026-12-10, removed 1,421 cards' threads (170,531
+rows, 20,195 outputs).
+
 ## Gaps
 
 - Item bodies go up as plain JSON unless Settings → Sync's **Seal synced threads** is on; then items, card text and long tool

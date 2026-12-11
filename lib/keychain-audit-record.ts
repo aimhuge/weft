@@ -20,6 +20,7 @@ type Row = {
   id: string;
   device_id: string;
   seq: number;
+  seq_last: number | null;
   occurred_at: string;
   created_at: string;
   kind: AuditEntry["kind"];
@@ -66,6 +67,7 @@ export function entryOf(row: Row, owner: string | null): AuditEntry {
   for (const [key, value] of Object.entries(optional)) if (value) Object.assign(entry, { [key]: value });
   if (row.names?.length) entry.names = row.names;
   if (row.repeat_count) entry.count = row.repeat_count;
+  if (row.seq_last) entry.seqLast = row.seq_last;
   if (owner) entry.owner = owner;
   return entry;
 }

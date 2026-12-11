@@ -38,6 +38,17 @@ export function resetOf(text: string): string | undefined {
 // A plan limit, not a transient 429 ("API Error: Rate limit reached" is the API's, and passes).
 const PLAN_LIMIT = /hit your (?:[\w-]+ )?limit|usage limit|(?:session|weekly|5-hour|opus|sonnet) limit reached/i;
 
+// Whether the text says the plan's allowance is spent, as opposed to the provider refusing one
+// request. A provider's own 429 names no window and no reset ("rate limit reached", "429 Too Many
+// Requests"): the plan is fine and the next request will go through. A spent plan names its window
+// ("hit your limit", "usage limit", "weekly limit reached") and usually when it resets.
+//
+// The two are told apart because they need opposite handling: a spent plan parks a card until the
+// window resets, while a provider's 429 is an ordinary failed turn that the card should retry.
+export function isPlanLimit(text: string): boolean {
+  return PLAN_LIMIT.test(text);
+}
+
 export function hitFrom(text: string, at: number): LimitHit | null {
   if (!PLAN_LIMIT.test(text)) return null;
   const reset = resetOf(text);

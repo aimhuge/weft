@@ -5,6 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const serviceClient = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/web-session", () => ({ serviceClient }));
+// R2 off unless a test turns it on; its HEAD answers what `r2Has` says.
+const r2 = vi.hoisted(() => ({ on: false, has: false }));
+vi.mock("@/lib/r2", () => ({
+  r2Config: () => (r2.on ? { accountId: "a", accessKeyId: "k", secretAccessKey: "s", bucket: "weft-blobs" } : null),
+  r2Key: (org: string, sha: string) => `${org}/${sha}`,
+  r2Head: () => Promise.resolve(r2.has ? { bytes: 3 } : null),
+  presignGet: (_c: unknown, key: string) => `https://r2.example/${key}`,
+}));
+const puts = vi.hoisted(() => ({ planPuts: vi.fn(), confirmPuts: vi.fn() }));
+vi.mock("@/lib/blob-put", async (orig) => ({ ...(await orig<typeof import("@/lib/blob-put")>()), ...puts }));
 
 const { POST } = await import("./route");
 
@@ -25,7 +35,32 @@ function setup(worker: { org_id: string } | null, signed: { data: unknown; error
 const post = (body: unknown = { sha: SHA }, auth: string | null = `Bearer ${KEY}`) =>
   POST(new Request("https://weft.zip/api/worker-blob", { method: "POST", headers: auth ? { authorization: auth } : {}, body: JSON.stringify(body) }));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  r2.on = false;
+  r2.has = false;
+});
+
+describe("POST /api/worker-blob, straight to R2", () => {
+  it("plans and confirms PUTs under the worker's own org", async () => {
+    setup({ org_id: ORG });
+    r2.on = true;
+    puts.planPuts.mockResolvedValue({ [SHA]: { url: "u" } });
+    puts.confirmPuts.mockResolvedValue({ confirmed: [SHA], missing: [] });
+    expect(await (await post({ action: "put", blobs: [{ sha: SHA, type: "image/png" }], org: "x" })).json()).toEqual({ blobs: { [SHA]: { url: "u" } } });
+    expect(puts.planPuts).toHaveBeenCalledWith(expect.anything(), expect.anything(), ORG, [{ sha: SHA, type: "image/png" }]);
+    expect(await (await post({ action: "done", blobs: [{ sha: SHA }] })).json()).toEqual({ confirmed: [SHA], missing: [] });
+  });
+
+  it("refuses no blobs, says 503 with R2 off and 502 when it fails", async () => {
+    setup({ org_id: ORG });
+    expect((await post({ action: "put", blobs: [] })).status).toBe(400);
+    expect((await post({ action: "put", blobs: [{ sha: SHA }] })).status).toBe(503);
+    r2.on = true;
+    puts.planPuts.mockRejectedValue(new Error("down"));
+    expect((await post({ action: "put", blobs: [{ sha: SHA }] })).status).toBe(502);
+  });
+});
 
 describe("POST /api/worker-blob", () => {
   it("signs an upload under the worker's own org", async () => {
@@ -109,6 +144,16 @@ describe("POST /api/worker-blob with read", () => {
     setupRead(null);
     expect((await post({ sha: SHA, read: true })).status).toBe(403);
     expect(createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("signs R2's copy when R2 has it, without asking the bucket", async () => {
+    const { createSignedUrl } = setupRead([{ id: "cmd-1" }]);
+    r2.on = true;
+    r2.has = true;
+    expect(await (await post({ sha: SHA, read: true })).json()).toEqual({ url: `https://r2.example/${ORG}/${SHA}` });
+    expect(createSignedUrl).not.toHaveBeenCalled();
+    r2.has = false;
+    expect(await (await post({ sha: SHA, read: true })).json()).toEqual({ url: "https://s/x" });
   });
 
   it("says when the blob isn't there", async () => {

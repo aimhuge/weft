@@ -53,7 +53,8 @@ Open a plan page in the pane first (one card per step below) and tick them off a
 
 ## 6. Publish (the OTA)
 
-- `node scripts/release-feed.mjs X.Y.Z dist` writes `dist/update.json` and `dist/release-notes.md`.
+- `node scripts/release-feed.mjs X.Y.Z dist --zip dist/Weft-X.Y.Z-arm64.zip` writes `dist/update.json` and `dist/release-notes.md`.
+  The zip's sha256 and size go into the feed, which Squirrel checks: it's what proves the installed app is the published one.
 - `gh release create vX.Y.Z -R aimhuge/weft --title "Weft X.Y.Z" --notes-file dist/release-notes.md dist/Weft-X.Y.Z-arm64.dmg dist/Weft-X.Y.Z-arm64.zip dist/update.json`
 - Publishing starts `.github/workflows/windows.yml` (the Windows installer, ~20 minutes): `gh run list -R aimhuge/weft -w windows.yml -L 1`.
   Don't cancel it with release.yml's run. When it's green the release carries `Weft-Setup-X.Y.Z-x64.exe` and `-arm64.exe`, their `.blockmap`s

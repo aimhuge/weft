@@ -113,6 +113,10 @@ export interface Card {
   // Set when the thread's last turn hit the plan's rate limit, so the card menu and banner can
   // offer a one-click "Run on <other>" escape. Cleared by switchBackend on a successful switch.
   rateLimitHit?: boolean;
+  // When the thread last hit the plan's limit. The hit only means something while the window it
+  // names is still spent: a card parked against a plan that has since changed, or a hit Weft could
+  // not date, would otherwise stay parked forever. Read through lib/limit-hit.ts, which expires it.
+  rateLimitHitAt?: number;
   // When lib/limit-resume.ts auto-replayed the last user message because the 15-min poll saw
   // the limit reset (5-hour or weekly). Drives the "Auto-resumed" chip on the card; cleared the
   // next time the user-driven turn starts.

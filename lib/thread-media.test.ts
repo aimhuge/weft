@@ -196,10 +196,7 @@ describe("adoptLocalMedia", () => {
   });
 
   it("leaves a file over 200 MB alone", async () => {
-    file("huge.mov", "small really");
-    const stat = fs.statSync;
-    vi.spyOn(fs, "statSync").mockImplementation(((p: fs.PathLike) =>
-      String(p).endsWith("huge.mov") ? { isFile: () => true, size: 201 * 1024 ** 2, mtimeMs: 1 } : stat(p)) as typeof fs.statSync);
+    fs.truncateSync(file("huge.mov"), 201 * 1024 ** 2);
     const { adoptLocalMedia } = await load();
     expect(adoptLocalMedia("![h](huge.mov)", dir)).toBe("![h](huge.mov)");
   });

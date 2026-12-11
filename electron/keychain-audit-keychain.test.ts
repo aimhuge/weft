@@ -132,4 +132,34 @@ describe("auditedKeychain", () => {
     expect(record).toHaveBeenCalledTimes(3);
     timers[2]!();
   });
+
+  it("coalesces repeats across wrappers that share one windows map, as keychainFor's do", () => {
+    const record = vi.fn();
+    const timers: (() => void)[] = [];
+    const windows = new Map();
+    const options = { record, now: () => 0, setTimer: ((fn: () => void) => timers.push(fn)) as unknown as typeof setTimeout, windows };
+    // A fresh wrapper per read, the way the sign-in store builds one.
+    for (let i = 0; i < 5; i++) wrap(safeStorage, "Weft sign-in", options).decryptString(Buffer.from("s:a"));
+    expect(record).toHaveBeenCalledTimes(1);
+    timers[0]!();
+    expect(record).toHaveBeenLastCalledWith({ kind: "keychain", action: "open", what: "Weft sign-in", by: "weft", outcome: "ok", count: 4 });
+  });
+
+  it("keeps a separate window per item and per action in a shared map", () => {
+    const record = vi.fn();
+    const windows = new Map();
+    const options = { record, now: () => 0, setTimer: (() => undefined) as unknown as typeof setTimeout, windows };
+    wrap(safeStorage, "Weft sign-in", options).decryptString(Buffer.from("s:a"));
+    wrap(safeStorage, "vault key", options).decryptString(Buffer.from("s:a"));
+    wrap(safeStorage, "vault key", options).encryptString("a");
+    expect(record).toHaveBeenCalledTimes(3);
+  });
+
+  it("gives each wrapper its own windows when none are passed", () => {
+    const record = vi.fn();
+    const options = { record, now: () => 0, setTimer: (() => undefined) as unknown as typeof setTimeout };
+    wrap(safeStorage, "vault key", options).decryptString(Buffer.from("s:a"));
+    wrap(safeStorage, "vault key", options).decryptString(Buffer.from("s:a"));
+    expect(record).toHaveBeenCalledTimes(2);
+  });
 });

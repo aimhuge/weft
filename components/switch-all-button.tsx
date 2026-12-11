@@ -70,7 +70,7 @@ function PendingDialog({ count, onClose }: PendingDialogProps) {
 export function useSwitchAll({ byColumn, setToast, notify }: { byColumn: Map<Column, Card[]>; setToast: (msg: string) => void; notify: (err: unknown) => void }) {
   const [pending, setPending] = useState<{ ids: string[]; target: Backend; targetLabel: string } | null>(null);
   const send = useCallback(
-    async (cards: readonly Pick<Card, "id" | "cwd" | "column" | "rateLimitHit">[], target: Backend, targetLabel: string) =>
+    async (cards: readonly Pick<Card, "id" | "cwd" | "column" | "rateLimitHit" | "rateLimitHitAt" | "stats">[], target: Backend, targetLabel: string) =>
       switchCards(cards, target).then(
         (r) => {
           const ok = r.switched.length;

@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { attachmentsOf, receiveAttachments } from "./attachment-transfer";
 import { openBlob, sealedVersion } from "./blob-seal";
 import { readBlob } from "./blob-read";
+import { accountRead } from "./blob-site-read";
 import { syncOrgId } from "./cloud-sync";
 import { sodium } from "./sodium";
 import { macKeyring } from "./sync-seal-upload";
@@ -38,7 +39,7 @@ export function macReceive(client: SupabaseClient, uid: string, { dir = () => pa
     const org = orgId ?? (await syncOrgId(client, uid));
     if (!org) throw new Error("This Mac doesn't sync to a workspace, so it can't bring the files over.");
     return receiveAttachments(text, refs, dir(), async (sha) => {
-      const got = await read(client, org, sha);
+      const got = await read(client, org, sha, { site: accountRead(client) });
       return got ? plainBytes(new Uint8Array(got.bytes), org, sha, keyring) : null;
     });
   };

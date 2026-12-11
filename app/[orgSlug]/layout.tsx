@@ -82,7 +82,7 @@ export default function WorkspaceLayout({
 }: {
   children: React.ReactNode;
   // Next 16 hands route params as a Promise; see the use-cache / page docs in
-  // node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache.md.
+  // node_modules/next/dist/docs/app/api-reference/directives/use-cache.md.
   params: Promise<{ orgSlug: string }>;
 }) {
   return (

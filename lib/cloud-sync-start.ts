@@ -6,6 +6,7 @@
 import { accountClient } from "./account";
 import { startAccountSettingsPush } from "./account-settings";
 import { startPreviewRefresh } from "./app-preview-refresh";
+import { siteBlobs } from "./blob-site-put";
 import { createBlobStore, type BlobStoreBundle } from "./blob-store";
 import type { BlobStore } from "./cloud-sync-types";
 import { startCloudInbox } from "./cloud-inbox";
@@ -17,7 +18,7 @@ import { startTeamAgentsSync } from "./team-agents";
 
 export function startAccountCloudSync(): () => void {
   let store: BlobStoreBundle | null = null;
-  const blobs = (): BlobStoreBundle => (store ??= createBlobStore({ client: accountClient() }));
+  const blobs = (): BlobStoreBundle => (store ??= createBlobStore({ client: accountClient(), ...siteBlobs(accountClient()) }));
   const lazy: BlobStore = {
     refFor: (localPath) => blobs().refFor(localPath),
     upload: (localPath, orgId) => blobs().upload(localPath, orgId),

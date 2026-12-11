@@ -88,7 +88,8 @@ export async function main(args) {
   }
   // The report's numbers print to the terminal; its folder is this run's alone and goes once vitest exits.
   const dir = wantsScopedCoverage(args) ? makeScopedCoverageDir() : null;
-  const vitest = [vitestBin(), "run", ...scopedCoverageArgs(args, dir)];
+  // This script's own flags go to Vitest too on a named-file run, and Vitest refuses them as unknown options.
+  const vitest = [vitestBin(), "run", ...scopedCoverageArgs(vitestArgs(args), dir)];
   const child = spawn(process.execPath, vitest, { stdio: "inherit" });
   const forward = (signal) => child.kill(signal);
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, forward);

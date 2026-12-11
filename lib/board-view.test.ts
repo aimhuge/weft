@@ -146,15 +146,15 @@ describe("topMatches", () => {
 
 describe("hitPlanLimit", () => {
   it("is false when no card hit its plan limit", () => {
-    expect(hitPlanLimit([card(), card({ rateLimitHit: false })])).toBe(false);
+    expect(hitPlanLimit([card(), card({ rateLimitHit: false })], Date.now())).toBe(false);
   });
 
   it("is true when a card on the board hit its plan limit", () => {
-    expect(hitPlanLimit([card(), card({ rateLimitHit: true })])).toBe(true);
+    expect(hitPlanLimit([card(), card({ rateLimitHit: true })], Date.now())).toBe(true);
   });
 
   it("ignores archived cards", () => {
-    expect(hitPlanLimit([card({ rateLimitHit: true, archived: true })])).toBe(false);
+    expect(hitPlanLimit([card({ rateLimitHit: true, archived: true })], Date.now())).toBe(false);
   });
 });
 

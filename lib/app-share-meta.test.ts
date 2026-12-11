@@ -164,7 +164,7 @@ describe("appMetadataBySlug", () => {
   });
 
   it("shows the share's card under its public address", async () => {
-    serviceClientMock.mockReturnValue({} as SupabaseClient);
+    serviceClientMock.mockReturnValue({});
     loadAppShareBySlugMock.mockResolvedValue(share({ preview: PREVIEW }));
     const meta = await appMetadataBySlug({ owner: "user", ownerSlug: "alice", slug: "growth" });
     expect(meta.title).toBe("Growth Dashboard · Weft");
@@ -173,14 +173,14 @@ describe("appMetadataBySlug", () => {
   });
 
   it("shows a workspace app under the workspace's address", async () => {
-    serviceClientMock.mockReturnValue({} as SupabaseClient);
+    serviceClientMock.mockReturnValue({});
     loadAppShareBySlugMock.mockResolvedValue(share({ owner: "org", preview: PREVIEW }));
     const meta = await appMetadataBySlug({ owner: "org", ownerSlug: "aimhuge", slug: "growth" });
     expect(meta.alternates?.canonical).toBe(`${SITE}/aimhuge/apps/growth`);
   });
 
   it("shows the generic card for a share that isn't there", async () => {
-    serviceClientMock.mockReturnValue({} as SupabaseClient);
+    serviceClientMock.mockReturnValue({});
     loadAppShareBySlugMock.mockResolvedValue(null);
     expect(await appMetadataBySlug({ owner: "user", ownerSlug: "alice", slug: "growth" })).toEqual(GENERIC_APP_METADATA);
   });
@@ -194,7 +194,7 @@ describe("appMetadataById", () => {
   });
 
   it("shows the share's card under its /a/<id> address", async () => {
-    serviceClientMock.mockReturnValue({} as SupabaseClient);
+    serviceClientMock.mockReturnValue({});
     loadAppShareMock.mockResolvedValue(share({ preview: PREVIEW }));
     const meta = await appMetadataById("s1");
     expect(meta.title).toBe("Growth Dashboard · Weft");
@@ -203,7 +203,7 @@ describe("appMetadataById", () => {
   });
 
   it("shows the generic card for a share that isn't there", async () => {
-    serviceClientMock.mockReturnValue({} as SupabaseClient);
+    serviceClientMock.mockReturnValue({});
     loadAppShareMock.mockResolvedValue(null);
     expect(await appMetadataById("s1")).toEqual(GENERIC_APP_METADATA);
   });

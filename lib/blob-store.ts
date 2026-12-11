@@ -11,6 +11,8 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { rewritePageHtml } from "./blob-page-assets";
+import type { BlobPut } from "./blob-site-put";
+import type { BlobSiteRead } from "./blob-site-read";
 import { contentTypeFor, findMarkdownLocalPaths, resolveLocalPath, resolvePage } from "./blob-paths";
 import {
   BLOB_BUCKET,
@@ -60,6 +62,10 @@ export interface CreateBlobStoreOptions {
   cacheDir?: string;
   // A veto over every file that would go up, page assets included: a Weft Worker's narrower rule (lib/worker-blobs.ts).
   mayUpload?: (localPath: string) => boolean;
+  // Puts a blob straight into R2 through weft.zip (lib/blob-site-put.ts); on false the upload goes to Supabase as before.
+  put?: BlobPut;
+  // Reads a blob the bucket hasn't got through weft.zip (lib/blob-site-read.ts): once drained, R2 is its only home.
+  read?: BlobSiteRead;
 }
 
 // `seal` on an upload puts the bytes up sealed (lib/blob-seal.ts); the ref is the plaintext's sha either way.
@@ -96,6 +102,10 @@ export function createBlobStore(opts: CreateBlobStoreOptions): BlobStoreBundle {
     const ref = blobRefFor(sha);
     if (uploaded.has(ref)) return ref;
     const bytes = seal ? Buffer.from(seal(orgId, sha, body)) : body;
+    if (opts.put && (await opts.put(orgId, sha, bytes, type))) {
+      uploaded.add(ref);
+      return ref;
+    }
     const { error } = await bucket().upload(objectPath(orgId, sha), bytes, { contentType: type, upsert: false });
     if (error && !isAlreadyExists(error)) throw error;
     uploaded.add(ref);
@@ -203,10 +213,16 @@ export function createBlobStore(opts: CreateBlobStoreOptions): BlobStoreBundle {
     const file = path.join(cacheDir, sha);
     if (fs.existsSync(file) && fs.statSync(file).isFile()) return file;
     const { data, error } = await bucket().download(objectPath(orgId, sha));
-    if (error) return null;
-    // The storage client returns a Blob; write it to the cache file. A non-Blob falls back to
-    // the ArrayBuffer path.
-    const bytes = data instanceof Blob ? Buffer.from(await data.arrayBuffer()) : Buffer.from(new Uint8Array(data).buffer);
+    let bytes: Buffer;
+    if (error) {
+      const viaSite = await opts.read?.(orgId, sha);
+      if (!viaSite) return null;
+      bytes = Buffer.from(viaSite.bytes);
+    } else {
+      // The storage client returns a Blob; write it to the cache file. A non-Blob falls back to
+      // the ArrayBuffer path.
+      bytes = data instanceof Blob ? Buffer.from(await data.arrayBuffer()) : Buffer.from(new Uint8Array(data).buffer);
+    }
     const temp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(temp, bytes);
     fs.renameSync(temp, file);

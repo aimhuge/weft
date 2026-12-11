@@ -9,6 +9,7 @@ import type { WorkerBoard, WorkerProject } from "./worker-project";
 
 const fetchMock = vi.fn<(url: string) => Promise<Response>>();
 vi.mock("./api-client", () => ({ API_HEADERS: {}, apiFetch: (url: string) => fetchMock(url) }));
+vi.mock("./use-events", () => ({ useBoardEvents: () => {} }));
 vi.mock("./worker-transport", () => ({ sendWorkerAction: vi.fn() }));
 vi.mock("./project-host", () => ({ hostOf: () => ({ act: vi.fn() }) }));
 

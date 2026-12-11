@@ -7,6 +7,15 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 
 const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 vi.mock("./api-client", () => ({ API_HEADERS: {}, apiFetch: (url: string, init?: RequestInit) => fetchMock(url, init) }));
+// The event stream: the test holds the handler the hook gives it, and fires a change through it.
+const stream = vi.hoisted(() => ({ onEvent: undefined as ((event: { type: string }) => void) | undefined }));
+vi.mock("./use-events", () => ({
+  useBoardEvents: (onEvent: (event: { type: string }) => void) => {
+    stream.onEvent = onEvent;
+  },
+}));
+// A change in the cloud reads the board now (the event is all the timer's job used to be).
+
 
 const sendWorkerAction = vi.fn<(body: unknown) => Promise<{ commandId: string }>>();
 vi.mock("./worker-transport", () => ({ sendWorkerAction: (body: unknown) => sendWorkerAction(body) }));
@@ -14,12 +23,19 @@ vi.mock("./worker-transport", () => ({ sendWorkerAction: (body: unknown) => send
 const hostAct = vi.fn<(verb: string, args: unknown) => Promise<void>>(() => Promise.resolve());
 vi.mock("./project-host", () => ({ hostOf: () => ({ act: (verb: string, args: unknown) => hostAct(verb, args) }) }));
 
-const { BOARD_POLL_MS, useWorkerBoard } = await import("./use-worker-board");
+const { useWorkerBoard } = await import("./use-worker-board");
 const { forget, patchNow } = await import("./optimistic-cards");
 const { FULL_READ_EVERY_MS } = await import("./worker-board-merge");
 const { isActiveCard } = await import("./worker-poll");
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+// Fires an event at the hook, and lets the read it starts settle.
+const fire = (event: { type: string }) =>
+  act(async () => {
+    stream.onEvent?.(event);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
 
 const board = (over: Record<string, unknown> = {}) => ({ signedIn: true, projects: [], cards: [], ...over });
 
@@ -49,15 +65,11 @@ describe("useWorkerBoard changed-cards reads", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     fetchMock.mockResolvedValueOnce(json(dated({ delta: true, asOf: "2026-11-02T10:00:09.000Z", cards: [card({ id: "b", title: "B2" })] })));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(BOARD_POLL_MS);
-    });
+    await fire({ type: "cards_changed" });
     expect(fetchMock.mock.calls[1]![0]).toBe("/api/worker-board?since=2026-11-02T10%3A00%3A00.000Z");
     expect(result.current.cards.map((c) => c.title)).toEqual(["B2", "A"]);
     fetchMock.mockResolvedValueOnce(json(dated({ delta: true, asOf: "2026-11-02T10:00:09.000Z", cards: [] })));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(BOARD_POLL_MS);
-    });
+    await fire({ type: "cards_changed" });
     expect(fetchMock.mock.calls[2]![0]).toBe("/api/worker-board?since=2026-11-02T10%3A00%3A09.000Z");
     expect(result.current.cards).toHaveLength(2);
   });
@@ -71,13 +83,19 @@ describe("useWorkerBoard changed-cards reads", () => {
     });
     fetchMock.mockResolvedValue(json(dated({ delta: true, cards: [] })));
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(FULL_READ_EVERY_MS - BOARD_POLL_MS);
+      await vi.advanceTimersByTimeAsync(FULL_READ_EVERY_MS - 1);
+    });
+    await fire({ type: "cards_changed" });
+    await act(async () => {
     });
     expect(fetchMock.mock.calls.every((c, i) => i === 0 || c[0].includes("since="))).toBe(true);
     expect(result.current.cards).toHaveLength(1);
     fetchMock.mockResolvedValue(json(dated({ cards: [] })));
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(BOARD_POLL_MS * 2);
+      await vi.advanceTimersByTimeAsync(FULL_READ_EVERY_MS);
+    });
+    await fire({ type: "cards_changed" });
+    await act(async () => {
     });
     expect(fetchMock.mock.calls.some((c, i) => i > 0 && c[0] === "/api/worker-board")).toBe(true);
     expect(result.current.cards).toHaveLength(0);

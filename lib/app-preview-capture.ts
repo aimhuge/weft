@@ -16,6 +16,7 @@ import type { AppShareKind } from "./app-share-types";
 import type { Ready } from "./app-share-row";
 import { shell } from "./browser-tools";
 import { createBlobStore } from "./blob-store";
+import { siteBlobs } from "./blob-site-put";
 import { BLOB_REF_PREFIX } from "./cloud-sync-types";
 import { complete } from "./haiku";
 import { DATA_DIR } from "./store";
@@ -132,7 +133,7 @@ async function captureShot(t: Ready, orgId: string): Promise<string | undefined>
     const file = shotPath(t.app.id);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, Buffer.from(png, "base64"));
-    return (await createBlobStore({ client: t.client }).upload(file, orgId)) ?? undefined;
+    return (await createBlobStore({ client: t.client, ...siteBlobs(t.client) }).upload(file, orgId)) ?? undefined;
   } catch {
     return undefined; // no desktop app (next dev alone), or the page wouldn't load: the card draws without it
   }

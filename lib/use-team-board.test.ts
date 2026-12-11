@@ -5,6 +5,17 @@ import type { Card } from "./types";
 
 const fetchMock = vi.hoisted(() => vi.fn<(url: string) => Promise<Response>>());
 vi.mock("./api-client", () => ({ apiFetch: (url: string) => fetchMock(url) }));
+// The event stream: the test holds the handlers the hook gives it, and fires them.
+const stream = vi.hoisted(() => ({
+  onEvent: undefined as ((event: { type: string }) => void) | undefined,
+  onOpen: undefined as (() => void) | undefined,
+}));
+vi.mock("./use-events", () => ({
+  useBoardEvents: (onEvent: (event: { type: string }) => void, onOpen: () => void) => {
+    stream.onEvent = onEvent;
+    stream.onOpen = onOpen;
+  },
+}));
 
 import { loadTeamBoard, TEAM_IDLE_POLL_MS, TEAM_POLL_MS, teamPollDelay, useTeamBoard } from "./use-team-board";
 import { FULL_READ_EVERY_MS } from "./worker-board-merge";
@@ -22,12 +33,64 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const settle = () => act(async () => vi.advanceTimersByTimeAsync(0));
+// Fires an event at the hook, and lets the read it starts settle.
+const fire = (event: { type: string }) =>
+  act(async () => {
+    stream.onEvent?.(event);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
 
 describe("teamPollDelay", () => {
   it("is fast only with cards and the board on screen", () => {
     expect(teamPollDelay({ signedIn: true, cards: [card("a")] }, false)).toBe(TEAM_POLL_MS);
     expect(teamPollDelay({ signedIn: true, cards: [card("a")] }, true)).toBe(TEAM_IDLE_POLL_MS);
     expect(teamPollDelay({ signedIn: true, cards: [] }, false)).toBe(TEAM_IDLE_POLL_MS);
+  });
+});
+
+describe("useTeamBoard, read on events", () => {
+  it("reads at once on a cards_changed event, not on a timer", async () => {
+    fetchMock.mockReturnValueOnce(json({ signedIn: true, cards: [card("a")], asOf: "t1" }));
+    const { result, unmount } = renderHook(() => useTeamBoard());
+    await settle();
+    fetchMock.mockClear();
+    fetchMock.mockReturnValueOnce(json({ signedIn: true, cards: [card("b")], delta: true, removed: [], asOf: "t2" }));
+    await fire({ type: "cards_changed" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/team-board?since=t1");
+    expect(result.current.cards.map((c) => c.id)).toEqual(["a", "b"]);
+    unmount();
+  });
+
+  it("ignores other events, and reads again when the stream reconnects", async () => {
+    fetchMock.mockReturnValueOnce(json({ signedIn: true, cards: [card("a")], asOf: "t1" }));
+    const { unmount } = renderHook(() => useTeamBoard());
+    await settle();
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(() => json({ signedIn: true, cards: [card("a")], asOf: "t1" }));
+    await fire({ type: "account" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await act(async () => {
+      stream.onOpen?.();
+      await settle();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  it("keeps one polling chain when reads overlap (an event while one is out)", async () => {
+    fetchMock.mockReturnValueOnce(json({ signedIn: true, cards: [card("a")], asOf: "t1" }));
+    const { unmount } = renderHook(() => useTeamBoard());
+    await settle();
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(() => json({ signedIn: true, cards: [card("a")], asOf: "t1" }));
+    await fire({ type: "cards_changed" });
+    await fire({ type: "cards_changed" });
+    fetchMock.mockClear();
+    await act(async () => vi.advanceTimersByTimeAsync(TEAM_POLL_MS));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    unmount();
   });
 });
 
@@ -39,7 +102,7 @@ describe("useTeamBoard", () => {
     expect(fetchMock).toHaveBeenLastCalledWith("/api/team-board");
     expect(result.current.cards.map((c) => c.id)).toEqual(["a", "b"]);
     fetchMock.mockReturnValueOnce(json({ signedIn: true, cards: [card("c")], delta: true, removed: ["a"], asOf: "t2" }));
-    await act(async () => vi.advanceTimersByTimeAsync(TEAM_POLL_MS));
+    await fire({ type: "cards_changed" });
     expect(fetchMock).toHaveBeenLastCalledWith("/api/team-board?since=t1");
     expect(result.current.cards.map((c) => c.id)).toEqual(["b", "c"]);
     unmount();
@@ -82,11 +145,11 @@ describe("useTeamBoard", () => {
     unmount();
   });
 
-  it("looks once a minute with nothing to show, and at once when the board comes back on screen", async () => {
+  it("falls back to an hourly read with nothing to show, and reads at once when the board comes back on screen", async () => {
     fetchMock.mockReturnValue(json({ signedIn: false, cards: [] }));
     const { unmount } = renderHook(() => useTeamBoard());
     await settle();
-    await act(async () => vi.advanceTimersByTimeAsync(TEAM_POLL_MS * 2));
+    await act(async () => vi.advanceTimersByTimeAsync(TEAM_IDLE_POLL_MS - 1));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     hidden = true;
     act(() => void document.dispatchEvent(new Event("visibilitychange")));

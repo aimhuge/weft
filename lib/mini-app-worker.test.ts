@@ -59,7 +59,7 @@ describe("saveWorkerPageApp", () => {
   it("reads the page with the account's session by default", async () => {
     const app = await saveWorkerPageApp(pageOf(STORE_BODY), undefined);
     expect(app.name).toBe("From store");
-    expect(reads.readBlob).toHaveBeenCalledWith({ client: true }, "org-1", shaOf(STORE_BODY), { r2: null });
+    expect(reads.readBlob).toHaveBeenCalledWith({ client: true }, "org-1", shaOf(STORE_BODY), { r2: null, site: expect.any(Function) as unknown });
   });
 
   it("refuses bytes that aren't the page its address names, and a page too big to be one", async () => {

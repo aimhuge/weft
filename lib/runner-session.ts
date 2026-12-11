@@ -14,7 +14,7 @@ import { withConnectorEnv } from "./connector-env";
 import { guardedCli } from "./env";
 import { isNotLoggedInError, isRateLimitError } from "./login";
 import { isLostSessionError, resumeLostSession } from "./lost-session";
-import { hitRateLimit } from "./rate-limit";
+import { hitRateLimit, hitTransientLimit } from "./rate-limit";
 import { askUser } from "./runner-ask";
 import { settle } from "./runner-pending";
 import { archiveAfter, close, hooks, Inbox, queued, safeUpdate, scheduleIdle, sessions, spares, specFor, type Session, type Spec } from "./runner-state";
@@ -39,6 +39,7 @@ import { driveAdapter } from "./cli-adapter";
 import { getCard, updateCard } from "./store";
 import { loseTasks } from "./task-ledger";
 import * as turnRules from "./turn";
+import { isPlanLimit } from "./usage";
 import type { Backend, Card } from "./types";
 import { awaitingWorktree, workDir } from "./work-dir";
 
@@ -296,8 +297,12 @@ function failed(session: Session, err: unknown) {
   if (!cardId || session.abort.signal.aborted) return;
   const message = withStderr(err instanceof Error ? err.message : String(err), session.process?.stderrTail());
   if (isLostSessionError(message) && resumeLostSession(cardId, session.spec.sessionId)) return;
-  if (isRateLimitError(message)) hitRateLimit(cardId, session.spec.backend, message);
-  else if (isNotLoggedInError(message)) hooks.needLogin(cardId, session.spec.backend, message);
+  if (isRateLimitError(message)) {
+    // The provider's own 429 is not a spent plan: the account is fine and the next request goes
+    // through, so the card keeps its error and waits instead of parking as "at its limit".
+    if (!isPlanLimit(message)) hitTransientLimit(cardId, message);
+    else hitRateLimit(cardId, session.spec.backend, message);
+  } else if (isNotLoggedInError(message)) hooks.needLogin(cardId, session.spec.backend, message);
   else safeUpdate(cardId, { error: message });
 }
 

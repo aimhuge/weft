@@ -51,7 +51,8 @@ The whole run, as it works today (commit, bump, splash, tag, build on a mini, pu
 
 - refuses a tag that doesn't match `package.json`, runs the tests;
 - `scripts/release-feed.mjs` writes `dist/update.json` and `dist/release-notes.md` from that version's CHANGELOG section
-  (and fails when the section is missing);
+  (and fails when the section is missing). It runs after the build, with `--zip dist/Weft-X.Y.Z-arm64.zip`, so the feed
+  carries that zip's `sha256` and `size` and Squirrel checks what it installs;
 - `pnpm dist:release` builds the dmg and zip (`Weft-X.Y.Z-arm64.*`), signed with the Developer ID certificate,
   hardened runtime with `build/entitlements.mac.plist`, and notarized;
 - `pnpm dist:linux` (on a Linux box) builds `Weft-X.Y.Z-<arch>.AppImage` and `.deb`: unsigned, no auto-update feed yet. `bundle-toolchain.mjs` writes wrappers that find `resources/` and the `weft` binary instead of `Contents/`; `node-pty` has no Linux prebuild, so it is taken from `build/Release` after `pnpm install` compiles it;
@@ -98,16 +99,34 @@ from Alex Miller's individual membership, not Flexbike Inc's.
 
 weft.zip's download button and `weft.zip/download` (`app/download/route.ts`, a 302 to the newest dmg; the link to
 share) both read the release feed through `latestRelease()` in `lib/home-release.ts`, cached for minutes (Next's "minutes" profile: re-read at most once a minute), so a new release
-reaches the site without a deploy. When the `/releases/latest/download/` path fails or times out (it answered 504 for minutes on 2026-11-09 while the API was fine), `latestRelease()` and `latestWindowsInstaller()` fall back to `api.github.com/repos/aimhuge/weft/releases/latest` and read the tag and the dmg / `-<arch>.exe` assets from it. The installed apps' updaters have no such fallback: Squirrel downloads the zip from the same failing path, so they retry on their next check.
+reaches the site without a deploy. When the `/releases/latest/download/` path fails or times out (it answered 504 for minutes on 2026-11-09 while the API was fine), `latestRelease()` and `latestWindowsInstaller()` fall back to `api.github.com/repos/aimhuge/weft/releases/latest` and read the tag and the dmg / `-<arch>.exe` assets from it. The installed apps' updaters have no such fallback: Weft downloads the zip from the same failing path, so they retry on their next check.
 
 ## How an installed Weft updates (`electron/updater.cjs`)
+
+The update's own logic is in `electron/updater.cjs`; `electron/updater-app.cjs` is the wiring around it (Squirrel,
+the dialogs, the notification, the board's running count), so the logic file stays readable on its own.
 
 - A packaged Weft fetches `https://github.com/aimhuge/weft/releases/latest/download/update.json` 30s after launch and
   every 4 hours (`WEFT_UPDATE_FEED` overrides it). Dev mode follows origin/main instead (below, #dev-mode).
 - `update.json` is Squirrel.Mac's static JSON feed (`currentRelease`, `releases[].updateTo.url` → the zip), plus
-  `page` and `download` for the fallback.
-- When the feed's version is newer, the feed goes to Electron's built-in `autoUpdater` (Squirrel.Mac), which downloads
-  the zip in the background. No npm dependency: the app bundle ships no `node_modules`.
+  `page` and `download` for the fallback. The zip's `sha256` and `size` go in `updateTo` too, which Squirrel checks
+  when the feed names them: `scripts/release-feed.mjs` hashes the built zip, and the release workflow writes the feed
+  after the build so the hash is of the file that was published.
+- When the feed's version is newer, **Weft downloads the zip itself** and hands it to Squirrel over a localhost proxy
+  (`electron/update-download.cjs`):
+  - Electron's built-in `autoUpdater` (Squirrel.Mac) emits no download-progress events, so a bar drawn from it would sit
+    at zero and jump to full. Weft streams the zip with `fetch` instead, so every chunk updates the byte count, and
+    reports at most every 256 KB so the window isn't redrawn hundreds of times a second.
+  - The finished file is served to Squirrel by a `127.0.0.1` HTTP server that speaks Squirrel's feed format: it answers
+    `/` with `{ currentRelease, releases[] }` whose `updateTo.url` points at its own zip path, and answers that path
+    with the bytes. Squirrel fetches the feed and the zip from there, so the bytes cross the network exactly once, and
+    Squirrel still does the signed install and the atomic bundle swap. The server needs a password in the
+    `Authorization` header (a random one per download, given to Squirrel with `setFeedURL`), and answers only its own
+    two paths.
+  - This is the shape `electron-updater`'s `MacUpdater` uses. Weft doesn't use electron-updater on macOS because that
+    would need a different feed (`latest-mac.yml`) and a different release pipeline. Windows uses electron-updater
+    already, and it reports progress itself, so it isn't routed through here.
+  - No npm dependency: the app bundle ships no `node_modules`.
 - Once downloaded: a notification, and the Weft menu's item becomes **Restart to Update to X**. The update also
   installs on the next quit. With threads running, restarting asks first: **Restart When Idle** (the default) arms the
   server's drain (`lib/restart-when-idle.ts`) with `then: "update"`, and once the last turn ends the server calls the
@@ -140,6 +159,10 @@ reaches the site without a deploy. When the `/releases/latest/download/` path fa
   idle checks right away. `electron/update-view.cjs` words each state (a feed 404 reads as "no release published yet");
   the updater keeps `notes`, `checkedAt`, `error` and `upToDate` in its state for it, and `updater.info()` hands it over.
   Without a window (`openWindow` unset) **Check for Updates…** falls back to message boxes.
+- **The download's progress is shown in that window.** While the zip downloads, a bar sits under the version rows with
+  the percentage and the sizes ("512 KB of 1.0 MB downloaded"), because Weft downloads the zip itself and knows how far
+  it has got. When the server sends no content-length, the bar runs without a number on it. The bar is gone in every
+  other state.
 
 ## Dev mode (`electron/dev-update.cjs`)
 

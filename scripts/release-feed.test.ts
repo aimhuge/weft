@@ -1,7 +1,9 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { assetName, changelogSection, feedFor } from "./release-feed.mjs";
+import { assetName, changelogSection, feedFor, zipDigest } from "./release-feed.mjs";
 
 const CHANGELOG = `# Changelog
 
@@ -65,9 +67,23 @@ describe("feedFor", () => {
     });
   });
 
+  it("names the zip's hash and size when it has them, so Squirrel checks them", () => {
+    const feed = feedFor("0.4.0", "notes", new Date("2026-10-20T00:00:00Z"), { sha256: "a".repeat(64), size: 1234 });
+    expect(feed.releases[0]?.updateTo).toMatchObject({ sha256: "a".repeat(64), size: 1234 });
+  });
+
   it("names assets the way package.json's artifactName does", () => {
     expect(assetName("1.2.3", "zip")).toBe("Weft-1.2.3-arm64.zip");
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")) as { build: { mac: { artifactName: string } } };
     expect(pkg.build.mac.artifactName).toBe("Weft-${version}-${arch}.${ext}");
+  });
+});
+
+describe("zipDigest", () => {
+  it("hashes the zip and measures it", () => {
+    const file = path.join(os.tmpdir(), `weft-feed-test-${process.pid}.zip`);
+    fs.writeFileSync(file, "zip-bytes");
+    expect(zipDigest(file)).toEqual({ sha256: crypto.createHash("sha256").update("zip-bytes").digest("hex"), size: 9 });
+    fs.rmSync(file, { force: true });
   });
 });

@@ -436,6 +436,20 @@ that model restarts on its own. The card says why — its chip reads "Resumed ·
 rather than "Auto-resumed", which is a window resetting on its own. The check rides the same
 15-minute poll that watches the plan's windows, and runs again whenever a thread starts.
 
+**A card parked at its limit comes free, and a busy moment isn't a spent plan.** A turn that comes
+back with a spent plan parks its card in Needs you, with a one-click escape to the other CLI. But
+the provider refusing one request (its own "rate limit reached") is not a spent plan — the account
+is fine and the next request goes through, so that card keeps its error and waits instead of
+claiming the account is out of room. And a parked card is dated: it stands only until the window it
+named resets, so a card parked against a plan that has since changed stops saying "hit its limit"
+forever.
+
+**Codex reads its own limits.** Codex's account windows come from Codex itself, over its
+`account/rateLimits/read` call, so the status strip's Codex line is the account's real reading. A
+window is told by how long it runs rather than by which slot it arrives in — a plan with only a
+weekly window puts it in the first slot and leaves the second empty, which is exactly the shape a
+weekly-only plan has, so reading by slot lost that window and the strip showed no Codex line at all.
+
 Pick **Codex** in the New thread dialog to run the OpenAI Codex CLI. Install `codex` on your PATH and sign in with `codex login` first; Weft can open Codex's device login in Terminal from Settings → Accounts. Codex uses its own tools and saved sessions. Weft's browser, board, secrets and webhook MCP tools reach Codex over HTTP, and a folder's `CLAUDE.md` and `.claude/skills` are passed along (Codex reads neither); and every tool call goes through Weft's guards first, the same ones Claude Code threads run behind ([thread guards](docs/architecture/thread-guards.md)). Weft keeps one Codex app-server open for the card. **Stop** interrupts its active turn, **Restart** repeats the last request, and a message sent while Codex is working can steer that turn. You can change the sandbox mode between turns. This integration requires a Codex CLI with app-server hook inspection and trust support (verified with 0.173.0).
 
 **Continue** gives Codex the card's recent conversation so it can pick up unfinished work. If the saved Codex
@@ -1419,11 +1433,12 @@ its account, address (custom domain, else `pages.dev` or `workers.dev`; click to
 deploy (Ready, Building, Failed for Pages; Deployed and by what for Workers), where it deploys from, and links to its
 deploys, logs, settings, domains and dashboard. More in [docs/architecture/cloudflare.md](docs/architecture/cloudflare.md).
 
-**R2 for synced blobs.** On weft.zip, screenshots, pasted images and mini app pages are read from a Cloudflare R2 copy of
-the `weft-blobs` bucket, where egress is free, instead of Supabase Storage, whose free plan allows 5 GB a month. Supabase
-stays where the desktop uploads. The server copies each blob to R2 once and signs R2 URLs after the same membership and
-share checks, and anything not copied yet still loads from Supabase. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and
-`R2_SECRET_ACCESS_KEY` on the deployment, run `pnpm r2:backfill` once, and `WEFT_BLOBS_R2=off` turns it off again. More in
+**R2 for synced blobs.** Screenshots, pasted images, videos and mini app pages live in Cloudflare R2, where egress is
+free, instead of Supabase Storage, whose free plan allows 1 GB stored and 5 GB of egress a month. A Mac or a Weft
+Worker uploads straight to R2 through a create-only link weft.zip signs after checking you're in the workspace, and
+falls back to Supabase when it can't. A daily drain then removes from Supabase every blob R2 holds at the same size.
+Readers get R2 URLs after the same membership and share checks. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and
+`R2_SECRET_ACCESS_KEY` on the deployment, and run `pnpm blobs:drain` for a dry run of the drain. More in
 [docs/architecture/r2.md](docs/architecture/r2.md).
 
 ## BlastCP

@@ -1,5 +1,6 @@
 import { agentLabel, agentOf, BUILT_IN_AGENTS, isBuiltIn, type AgentInfo, type ThreadAgent } from "./agents";
 import { codexTurnRunning, isLive } from "./format";
+import { isLimitHit } from "./limit-hit";
 import { permissionOptions, type Backend, type Card, type Column, type DevServerStatus, type PermissionMode } from "./types";
 import { BACKENDS } from "./new-thread";
 
@@ -195,9 +196,10 @@ function vaultItems(access: boolean | undefined): MenuItem[] {
 
 // The "Run on <other>" menu item. Extracted to keep cardMenu's complexity in check.
 function switchItems(card: Card, live: boolean): MenuItem[] {
+  const atLimit = isLimitHit(card);
   return BACKENDS.filter((backend) => backend.id !== card.backend).map((backend) => ({
     id: `switch:${backend.id}`,
-    label: `Run on ${backend.label}${card.rateLimitHit ? " (hit plan limit)" : ""}`,
+    label: `Run on ${backend.label}${atLimit ? " (hit plan limit)" : ""}`,
     enabled: !live,
   }));
 }

@@ -18,10 +18,10 @@ export type ReadPage = (sha: string) => Promise<PageBytes | null>;
 
 // The page's bytes as the signed-in account reads them; RLS keeps it to your workspace's blobs.
 async function readWorkerPage(sha: string): Promise<PageBytes | null> {
-  const [{ accountClient }, { requireSession }, { readBlob }] = await Promise.all([import("./account"), import("./worker-board"), import("./blob-read")]);
+  const [{ accountClient }, { requireSession }, { readBlob }, { accountRead }] = await Promise.all([import("./account"), import("./worker-board"), import("./blob-read"), import("./blob-site-read")]);
   const client = accountClient();
   const who = await requireSession(client);
-  return readBlob(client, who.org, sha, { r2: null });
+  return readBlob(client, who.org, sha, { r2: null, site: accountRead(client) });
 }
 
 // A worker page is one HTML file; anything bigger than this isn't one a card wrote for a pane.

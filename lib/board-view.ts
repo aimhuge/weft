@@ -2,6 +2,7 @@
 // card's move should set off. Pure, so Board.tsx keeps only state and rendering.
 import type { ChimeKind } from "./chimes";
 import type { FilterMatch as ClientFilterMatch, ListGroup as ClientListGroup, ListRow as ClientListRow } from "@weft/client";
+import { isLimitHit } from "./limit-hit";
 import type { Card, CardStats, Column } from "./types";
 
 // The grouping (sorts, filters, columns, the list view, project summaries) lives in @weft/client
@@ -45,8 +46,10 @@ export function latestLimits(cards: Card[]): (CardStats & { cwd: string; backend
 
 // Whether a thread on the board hit its CLI's plan limit, so the Running and Needs you columns
 // offer "Switch all" to the other CLI only when there's a reason to switch.
-export function hitPlanLimit(cards: Card[]): boolean {
-  return cards.some((c) => c.rateLimitHit && !c.archived);
+// A hit that has since expired doesn't count (lib/limit-hit.ts): the plan has room again.
+// `now` comes from the board's useNow(): reading Date.now() in render breaks the prerender.
+export function hitPlanLimit(cards: Card[], now: number): boolean {
+  return cards.some((c) => isLimitHit(c, now) && !c.archived);
 }
 
 // The item `by` steps away from `current`, wrapping at both ends; an unknown current counts as the first.

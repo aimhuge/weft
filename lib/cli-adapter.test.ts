@@ -72,6 +72,21 @@ describe("driveAdapter", () => {
     expect(adapter.close).toHaveBeenCalledTimes(1);
   });
 
+  // A stop that ends the turn while the inbox is empty used to park the loop on the inbox's
+  // wait forever: the abort never closed the inbox, so the drive promise never settled and
+  // lib/runner.ts's stop() waited on it for good (a Codex thread's "Send now" never went out).
+  it("ends when the session is aborted while the inbox is empty", async () => {
+    const session = makeSession();
+    const adapter = { name: "x", runTurn: vi.fn(() => {
+        session.abort.abort();
+        return Promise.resolve();
+      }), close: vi.fn() };
+    session.inbox.push("one");
+    await expect(driveAdapter(session, adapter)).resolves.toBeUndefined();
+    expect(texts(adapter)).toEqual(["one"]);
+    expect(adapter.close).toHaveBeenCalledTimes(1);
+  });
+
   it("closes the adapter when a turn throws, and passes the error on", async () => {
     const session = makeSession();
     const adapter = { name: "x", runTurn: vi.fn().mockRejectedValue(new Error("boom")), cancel: vi.fn(), close: vi.fn(() => Promise.resolve()) };

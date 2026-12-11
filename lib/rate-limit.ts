@@ -23,5 +23,16 @@ export function hitRateLimit(cardId: string, backend: Backend, message: string) 
   // CLI's default, which Weft doesn't name, so there's nothing to record against.
   const model = card.model;
   if (model && hit) recordModelLimit(model, now, resetTimeOf(message, now), backend);
-  updateCard(cardId, { column: "needs_you", pending: null, error: message, rateLimitHit: true, lastLine: `${BACKEND_LABELS[backend]} hit its plan limit` });
+  updateCard(cardId, { column: "needs_you", pending: null, error: message, rateLimitHit: true, rateLimitHitAt: now, lastLine: `${BACKEND_LABELS[backend]} hit its plan limit` });
+}
+
+// The provider refused one request; the plan itself is fine. This is an ordinary failed turn, so
+// the card keeps its error and waits for the user or the next message — it is NOT parked as "at
+// its limit", because nothing about the account changed and the next request would go through.
+//
+// Parking it was the bug: a card flagged rateLimitHit only clears on a manual backend switch
+// (lib/backend-switch.ts), so one 429 from a busy provider left the card sitting in needs_you
+// claiming the plan was spent, against an account with hours of room left.
+export function hitTransientLimit(cardId: string, message: string) {
+  updateCard(cardId, { error: message, rateLimitHit: false });
 }

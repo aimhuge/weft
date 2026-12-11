@@ -333,7 +333,7 @@ and the OS binds it to one site. That site is **not weft.zip**: an XSS anywhere 
 Next's own `/_next` files included. On every other host, weft.zip included, `/sign/*` is a 404. The pages are static
 HTML with no inline script or style; `app.js` is `sign/main.ts` bundled by `scripts/build-sign.mjs` (run by
 `pnpm build`; gitignored). Why not Next pages: `cacheComponents` (PPR) prerenders a shell whose inline scripts carry no
-nonce, and Next's CSP guide (`node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md`) says nonces and
+nonce, and Next's CSP guide (`node_modules/next/dist/docs/app/guides/content-security-policy.md`) says nonces and
 PPR don't mix and there's no per-route opt-out. Every response on the host carries (`signCsp`):
 
 ```

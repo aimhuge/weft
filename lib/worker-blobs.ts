@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hasWebType, isLocalUploadPath } from "./blob-paths";
+import { sitePut, type BlobPut } from "./blob-site-put";
 import { BLOB_BUCKET } from "./cloud-sync-types";
 import { SITE } from "./site";
 
@@ -67,6 +68,12 @@ export function workerBlobClient(key: string, storage: SignedStorage, site = SIT
   // Pages only go up, so download stays out; a pasted file comes down through workerBlobReader.
   const bucket = { upload, download: () => Promise.resolve({ data: null, error: { message: "A worker doesn't read blobs." } }) };
   return { storage: { from: () => bucket } } as unknown as SupabaseClient;
+}
+
+// Straight into R2 through the same key-checked route (lib/blob-site-put.ts), for the blob store's `put`: on false the
+// store falls back to the signed Supabase upload above.
+export function workerPut(key: string, site = SITE, fetcher: typeof fetch = fetch): BlobPut {
+  return sitePut({ endpoint: () => `${site}/api/worker-blob`, headers: () => Promise.resolve({ authorization: `Bearer ${key}` }), fetchImpl: fetcher });
 }
 
 // The other way: a file pasted on your Mac into a worker card's message (lib/attachment-transfer.ts). The route signs

@@ -1,7 +1,9 @@
 // A blob's bytes for the server's own page routes (a share page's iframe, a mini app's files, the web board's
 // pane, a share's preview image): from Cloudflare R2 when it's copied there, else from Supabase Storage, where
-// every blob lives. The caller has already decided the reader may see it. docs/architecture/r2.md.
+// blobs lived before the drain, and on a Mac (no R2 key) through weft.zip (`site`). The caller has already decided
+// the reader may see it. docs/architecture/r2.md.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { BlobSiteRead } from "./blob-site-read";
 import { BLOB_BUCKET } from "./cloud-sync-types";
 import { r2Config, r2Get, r2Key, type R2Config } from "./r2";
 
@@ -9,7 +11,7 @@ export interface BlobBytes {
   bytes: ArrayBuffer;
   /** The stored content type, or "" when the store didn't say. */
   type: string;
-  from: "r2" | "supabase";
+  from: "r2" | "supabase" | "site";
 }
 
 export interface BlobReadOptions {
@@ -17,6 +19,8 @@ export interface BlobReadOptions {
   /** Called when the bytes came from Supabase with R2 on, so the caller can queue the copy. */
   onUnmirrored?: (sha: string) => void;
   fetchImpl?: typeof fetch;
+  /** A Mac's last resort when the bucket hasn't got it: weft.zip as the account (lib/blob-site-read.ts). */
+  site?: BlobSiteRead;
 }
 
 // Supabase Storage serves HTML as text/plain whatever type it was uploaded with (so a page can't run on its own
@@ -36,7 +40,10 @@ export async function readBlob(client: SupabaseClient, orgId: string, sha: strin
     if (got) return { ...got, type: restoreHtmlType(got.type, got.bytes), from: "r2" };
   }
   const { data, error } = await client.storage.from(BLOB_BUCKET).download(`${orgId}/${sha}`);
-  if (error) return null;
+  if (error) {
+    const viaSite = await opts.site?.(orgId, sha);
+    return viaSite ? { ...viaSite, type: restoreHtmlType(viaSite.type, viaSite.bytes), from: "site" } : null;
+  }
   if (r2) opts.onUnmirrored?.(sha);
   const bytes = await data.arrayBuffer();
   return { bytes, type: restoreHtmlType(data.type, bytes), from: "supabase" };

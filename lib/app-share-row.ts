@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sha256Cached } from "./app-file-sha";
 import { createBlobStore } from "./blob-store";
+import { siteBlobs } from "./blob-site-put";
 import { BLOB_REF_PREFIX } from "./cloud-sync-types";
 import { AppShareError } from "./app-share-errors";
 import { listOwners, publicUrlFor } from "./app-share-owners";
@@ -77,7 +78,7 @@ export async function currentPage(
   if (t.page.kind === "site") return { kind: "site", page: t.page.url, files: null, manifest: null };
   if (t.page.kind === "folder") {
     const files: Record<string, string> = {};
-    const store = createBlobStore({ client: t.client });
+    const store = createBlobStore({ client: t.client, ...siteBlobs(t.client) });
     for (const file of t.page.files) {
       const sha = await sha256Cached(file.absolute);
       if (!sha) throw new AppShareError(`${file.relative} is gone.`, 404);
@@ -88,7 +89,7 @@ export async function currentPage(
   }
   const sha = await sha256Cached(t.page.local);
   if (!sha) throw new AppShareError("This app's page is gone.", 404);
-  if (upload) await createBlobStore({ client: t.client }).upload(t.page.local, orgId);
+  if (upload) await createBlobStore({ client: t.client, ...siteBlobs(t.client) }).upload(t.page.local, orgId);
   return { kind: "blob", page: `${BLOB_REF_PREFIX}${sha}${t.page.hash}`, files: null, manifest: null };
 }
 

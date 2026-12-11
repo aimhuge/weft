@@ -576,7 +576,10 @@ for it. Built 2026-10-26.
   `seq`, this Mac's 1, 2, 3… (counter in `audit-seq.json`). Signed out, the outbox keeps the newest 4,000–5,000 lines;
   what's cut shows as a gap. Weft reading the same Keychain item
   again within 10 minutes (the sign-in is read on every Supabase call) is one more line with a `count` when the window
-  ends, so its own repeats can't push your events out of the outbox.
+  ends, so its own repeats can't push your events out of the outbox. The window is keyed by item and action in one
+  map every `keychainFor()` wrapper shares: most callers build a wrapper per read, and until 2026-12-10 each had its
+  own empty window, so every sign-in read was its own row (365k rows, 209 MB, in a month, and the free plan's 500 MB
+  went over).
 - **Uploaded within seconds.** While you're signed in, `lib/keychain-audit-sync.ts` (started from `lib/copilot.ts`)
   reads the outbox every 5 s (`POST /secrets/audit-outbox`), upserts it into `keychain_events` and has main delete
   what went up (`POST /secrets/audit-synced`). Signed out, the lines wait and go up after the next sign-in. The line
@@ -585,6 +588,13 @@ for it. Built 2026-10-26.
   insert your own rows, no update or delete; `created_at` is set by a trigger to the database's clock; `seq` is unique
   per account and Mac. So what's held back shows how late it came, and what's taken out of the outbox shows as a gap.
   A user can't edit the record, only add to it or stop Weft adding.
+- **Folded every night.** pg_cron (`fold-keychain-opens`, 03:17 UTC) runs `private.compact_keychain_opens` over the
+  past eight days: each run of the same Keychain open (one Mac, one item, by Weft, ok, no other line between, no
+  number missing) becomes its first row with `seq_last`, the run's last number, and `repeat_count`, the opens in all
+  (`supabase/migrations/20261210101318_keychain_events_fold_opens.sql`, `…101328_keychain_events_fold_cron.sql`).
+  Folding, not deleting, keeps every number accounted for: `seqGaps()` counts a folded row as covering
+  `seq..seqLast`, and a run never crosses a missing number, so a fold can't hide a real gap. What goes is each open's
+  own time. The folded row reads "Weft opened the Weft sign-in 412 times in a row".
 - **Where you see it.** Settings → Security → **Keychain access** (`components/KeychainAccess.tsx`,
   `lib/use-keychain-access.ts`, `lib/keychain-audit-view.ts`, the shapes in `lib/keychain-audit-types.ts`): the threads with standing access, each with Revoke,
   then the log as sentences ("Alex Miller's thread “Fix login” typed STRIPE_KEY (o/r) into dashboard.stripe.com ·

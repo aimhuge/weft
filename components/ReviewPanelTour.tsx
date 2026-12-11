@@ -63,7 +63,7 @@ export function ReviewPanelTour({
   const now = useNow();
   const fail = (err: unknown) => setError(err instanceof Error ? err.message : String(err));
   // The card's held messages, shown as the reply box would, and a Done that sends one /weft:done.
-  const { held, doneWaits, finish } = useReviewDone({
+  const { held, live, doneWaits, finish } = useReviewDone({
     cardId,
     composer,
     scheduled: server,
@@ -208,7 +208,7 @@ export function ReviewPanelTour({
               scheduled={held.scheduled}
               queue={[]}
               paused={false}
-              live={false}
+              live={live}
               sending={held.sending}
               now={now}
               onTakeBack={held.takeBackScheduled}

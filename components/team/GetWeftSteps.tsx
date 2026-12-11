@@ -23,12 +23,10 @@ export function GetWeftSteps({ orgName }: { orgName: string }) {
             <strong>Download Weft</strong>
             <div className="wz-getWeftCtas">
               {/* Route handlers that redirect to an installer, not pages: a hard navigation, never <Link>. */}
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-              <a className="wz-btnPrimary" href={MAC_DOWNLOAD}>
+              <a className="wz-btnPrimary" href={MAC_DOWNLOAD} download>
                 Download for Mac
               </a>
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-              <a className="wz-getWeftAlt" href={WINDOWS_DOWNLOAD}>
+              <a className="wz-getWeftAlt" href={WINDOWS_DOWNLOAD} download>
                 Windows
               </a>
             </div>
