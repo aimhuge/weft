@@ -62,6 +62,16 @@ export class CodexAppClient {
     }
   }
 
+  /** A request the thread doesn't wait on (model/list): a slow answer is dropped after timeoutMs, and the connection stays up. */
+  aside<T>(method: string, params: object, timeoutMs = 15_000): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Codex app-server took too long to answer ${method}.`)), timeoutMs);
+      timer.unref();
+    });
+    return Promise.race([this.rpc.request<T>(method, params), late]).finally(() => clearTimeout(timer));
+  }
+
   close(error = new Error("Codex app-server connection closed.")) {
     if (this.ended) return;
     this.ended = true;

@@ -147,3 +147,11 @@ it("drains a complete final reply before a disconnect in the same batch", async 
   expect(r.mocks.handled.map((msg) => msg.type)).toEqual(["assistant", "result"]);
   expect(r.mocks.handled[1]?.result).toBe("Finished.");
 });
+
+it("asks Codex for its model list once the thread is open, without waiting on it", async () => {
+  const r = rig();
+  void r.start();
+  await r.active();
+  expect(r.mocks.refreshModels).toHaveBeenCalledOnce();
+  expect(r.mocks.refreshModels.mock.calls[0]![0]).toHaveProperty("aside");
+});

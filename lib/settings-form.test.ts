@@ -27,6 +27,7 @@ const BASE: SettingsView = {
   gooseBaseUrl: "",
   gooseNamedModels: [],
   antigravityModels: [],
+  codexModels: [],
 };
 
 describe("initialSettingsForm", () => {

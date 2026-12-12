@@ -3,6 +3,7 @@ import { CLI_ADAPTER_CODE, driveAdapter, type CliAdapter } from "./cli-adapter";
 import { CLI_MESSAGES_CODE, keepSessionId, stderrLogger } from "./cli-messages";
 import { spawnCli } from "./cli-process";
 import { CodexAppClient } from "./codex-app-client";
+import { refreshCodexModels } from "./codex-models";
 import { appInput, appServerArgs, assertThreadGuards, CODEX_APP_CONFIG_CODE, guardedThreadOptions } from "./codex-app-config";
 import { CODEX_APP_EVENT_CODE } from "./codex-app-events";
 import { CodexAppTurn } from "./codex-app-turn";
@@ -97,6 +98,8 @@ async function runTurn(session: Session, executable: string, state: State, messa
       const opened = await openThread(session, client);
       state.threadId = opened.threadId;
       recovering = opened.recovering;
+      // Codex's own model list, so a model released after this build shows in the menus (lib/codex-models.ts).
+      void refreshCodexModels(client);
     }
     // Assemble the first prompt before recording the id so it includes this project's instructions.
     const input = appInput(promptFor(session, text, recovering), images);

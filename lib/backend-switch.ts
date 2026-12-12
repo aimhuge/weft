@@ -1,3 +1,4 @@
+import { codexModels } from "./codex-models";
 import { hooks, isBusy } from "./runner-state";
 import { getCard, getThread, updateCard } from "./store";
 import type { Backend, Card } from "./types";
@@ -43,6 +44,7 @@ export async function rerunOnModel(cardId: string, model: string) {
   if (!card) throw new Error("No such card.");
   if (isBusy(cardId)) throw new Error("Stop the thread before rerunning it.");
   await hooks.endSession(cardId);
+  codexModels(); // Folds in a Codex model newer than this build, so it resolves to Codex (lib/codex-live.ts).
   const resolved = resolveModel(model);
   const backend = resolved?.backend;
   if (resolved && backend !== card.backend) {
@@ -103,6 +105,7 @@ function switchPatch(card: Card, backend: Backend, model: string | undefined): P
   if (backend === "puku" && card.permissionMode === "bypassPermissions") patch.permissionMode = "auto";
   const normalized = effortFor(backend, card.effort);
   if (normalized !== card.effort) patch.effort = normalized;
+  if (backend === "codex") codexModels();
   const nextModel = modelOn(backend, model ?? card.model);
   if (nextModel !== card.model) patch.model = nextModel;
   return patch;

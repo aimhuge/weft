@@ -104,6 +104,8 @@ export interface SettingsView {
   gooseNamedModels: { id: string; name: string }[];
   // The models agy last said this Antigravity account may use (lib/antigravity-models.ts), for the model menus.
   antigravityModels: { id: string; label: string }[];
+  // The models Codex last listed (lib/codex-models.ts), folded into the Codex menu.
+  codexModels: { id: string; label: string }[];
   projects: { path: string; lastUsedAt: number }[];
   // Project folders whose cards sync to the cloud (lib/cloud-sync.ts). Off by default; mirrors the
   // saved settings, the same shape /api/settings sends.

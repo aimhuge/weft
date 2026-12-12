@@ -1,5 +1,6 @@
 // The card's CLI and model: switch to another CLI (or model on its own), or rerun the last message on a backup model.
 import { agyModels } from "../antigravity-models";
+import { codexModels } from "../codex-models";
 import { ALL_MODEL_IDS, BACKEND_IDS, MODELS, NO_MODEL, backendFor, bareModel, isAgyValue } from "../new-thread";
 import { rerunOnModel, switchBackend } from "../runner";
 import { getCard } from "../store";
@@ -37,6 +38,7 @@ export async function switchBackendVerb({ id, backend, model, replay }: SwitchAr
 // Whether a CLI serves a model the header's picker sent: one of its own list, or on Antigravity one agy offers this
 // account (lib/antigravity-models.ts), sent bare or as "agy:<id>".
 function servedOn(backend: Backend, model: string): boolean {
+  codexModels(); // Folds in what Codex last listed, so a model newer than this build is one of Codex's.
   if (MODELS[backend].some((m) => m.id === model)) return true;
   if (backend !== "antigravity") return false;
   return isAgyValue(model) || agyModels().some((m) => m.id === bareModel(model));
@@ -52,6 +54,7 @@ export async function rerunModelVerb({ id, model }: { id: string; model: unknown
   if (typeof model !== "string" || !model) {
     throw new Error("model must be a non-empty string.");
   }
+  codexModels();
   const backend = backendFor(model);
   // backendFor skips the Codex default sentinel. The catalog also accepts that picker value.
   const inAnyCli = ALL_MODEL_IDS.has(model);

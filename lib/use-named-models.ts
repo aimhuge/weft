@@ -2,6 +2,8 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { apiFetch } from "./api-client";
+import { adoptCodexModels, isCodexList, type CodexModel } from "./codex-live";
+import { MODELS } from "./new-thread";
 
 // What a model menu needs from Settings → Models: the names the user gave their models, and the
 // Goose provider they set up (so the menu lists that provider's models, not another's).
@@ -30,13 +32,20 @@ export interface AgyModel {
 
 const NO_AGY: AgyModel[] = [];
 
+// The Codex menu's rows: MODELS.codex, with what Codex last listed folded in (lib/codex-live.ts). A new array whenever
+// the list changes, so a menu that reads useCodexModels renders again.
+let codex: readonly CodexModel[] = MODELS.codex.slice();
+
 let named: NamedModel[] = [];
 let agy: AgyModel[] = NO_AGY;
 let goose: GooseChoice = { providerId: "", modelId: "" };
 let loaded = false;
+// When the route was last asked, so a focus doesn't ask again within MODELS_REFRESH_MS.
+let askedAt = 0;
 const listeners = new Set<() => void>();
 
-function publish(models: NamedModel[], choice: GooseChoice, agyModels: AgyModel[] = NO_AGY) {
+function publish(models: NamedModel[], choice: GooseChoice, agyModels: AgyModel[] = NO_AGY, codexModels: unknown = []) {
+  if (isCodexList(codexModels) && adoptCodexModels(codexModels)) codex = MODELS.codex.slice();
   named = models;
   agy = agyModels;
   goose = choice;
@@ -45,13 +54,15 @@ function publish(models: NamedModel[], choice: GooseChoice, agyModels: AgyModel[
 }
 
 export function loadNamedModels(): Promise<void> {
+  askedAt = Date.now();
   return apiFetch("/api/settings")
     .then((res) => (res.ok ? res.json() : null))
-    .then((body: { gooseNamedModels?: NamedModel[]; gooseProviderId?: string; gooseModelId?: string; antigravityModels?: AgyModel[] } | null) => {
+    .then((body: { gooseNamedModels?: NamedModel[]; gooseProviderId?: string; gooseModelId?: string; antigravityModels?: AgyModel[]; codexModels?: CodexModel[] } | null) => {
       publish(
         body?.gooseNamedModels ?? [],
         { providerId: body?.gooseProviderId ?? "", modelId: body?.gooseModelId ?? "" },
         body?.antigravityModels ?? NO_AGY,
+        body?.codexModels,
       );
     })
     .catch(() => {
@@ -60,16 +71,31 @@ export function loadNamedModels(): Promise<void> {
     });
 }
 
+// How long a focus waits before asking again: the lists change when a thread runs, not by the second.
+export const MODELS_REFRESH_MS = 60_000;
+
+/** Asks the route again when the window comes back, so a model Codex or agy started offering shows without a restart. */
+function refreshOnFocus() {
+  if (typeof window === "undefined" || !loaded || Date.now() - askedAt < MODELS_REFRESH_MS) return;
+  void loadNamedModels();
+}
+
+function subscribe(listener: () => void) {
+  if (!listeners.size && typeof window !== "undefined") window.addEventListener("focus", refreshOnFocus);
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size && typeof window !== "undefined") window.removeEventListener("focus", refreshOnFocus);
+  };
+}
+
 // The named models the server last sent, empty until it answers.
 export function useNamedModels(): NamedModel[] {
   useEffect(() => {
     if (!loaded) void loadNamedModels();
   }, []);
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe,
     () => named,
     () => [] as NamedModel[],
   );
@@ -81,10 +107,7 @@ export function useGooseChoice(): GooseChoice {
     if (!loaded) void loadNamedModels();
   }, []);
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe,
     () => goose,
     () => ({ providerId: "", modelId: "" }),
   );
@@ -96,13 +119,18 @@ export function useAgyModels(): AgyModel[] {
     if (!loaded) void loadNamedModels();
   }, []);
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe,
     () => agy,
     () => NO_AGY,
   );
+}
+
+/** The Codex menu's rows: the shipped list plus any model Codex listed that this build doesn't know yet. */
+export function useCodexModels(): readonly CodexModel[] {
+  useEffect(() => {
+    if (!loaded) void loadNamedModels();
+  }, []);
+  return useSyncExternalStore(subscribe, () => codex, () => codex);
 }
 
 // For tests: forget what was loaded, so the next hook asks the route again.
@@ -111,4 +139,5 @@ export function resetNamedModels() {
   agy = NO_AGY;
   goose = { providerId: "", modelId: "" };
   loaded = false;
+  askedAt = 0;
 }

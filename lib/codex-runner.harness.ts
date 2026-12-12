@@ -11,8 +11,10 @@ import type { Card, ThreadItem } from "./types";
 
 const mocks = vi.hoisted(() => {
   const card: Partial<Card> = {};
-  return { card, history: [] as ThreadItem[], handled: [] as Record<string, unknown>[], closeGuards: vi.fn(), spawn: vi.fn<typeof spawnCli>() };
+  return { card, history: [] as ThreadItem[], handled: [] as Record<string, unknown>[], closeGuards: vi.fn(), spawn: vi.fn<typeof spawnCli>(), refreshModels: vi.fn() };
 });
+// The model/list side request has its own tests (lib/codex-models.test.ts); here it would be one more line on the wire.
+vi.mock("./codex-models", () => ({ refreshCodexModels: mocks.refreshModels }));
 vi.mock("./cli-process", async (original) => ({ ...await original<typeof import("./cli-process")>(), spawnCli: mocks.spawn }));
 vi.mock("./weft-mcp", () => ({ weftMcpServers: () => ({ board: { instance: {} } }) }));
 vi.mock("./guards/turn", async (original) => ({ ...await original<typeof import("./guards/turn")>(),

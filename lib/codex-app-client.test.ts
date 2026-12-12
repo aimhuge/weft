@@ -77,6 +77,19 @@ describe("Codex app-server stdio", () => {
     expect(proc.end).toHaveBeenCalledOnce();
   });
 
+  it("answers a side request and drops a slow one without closing the connection", async () => {
+    vi.useFakeTimers();
+    const { client, proc, sent, receive } = rig();
+    const listed = client.aside<{ data: unknown[] }>("model/list", { limit: 100 });
+    expect(sent[0]).toMatchObject({ method: "model/list", params: { limit: 100 } });
+    receive({ id: sent[0]!.id, result: { data: [] } });
+    await expect(listed).resolves.toEqual({ data: [] });
+    const slow = expect(client.aside("model/list", {}, 50)).rejects.toThrow("took too long to answer model/list");
+    await vi.advanceTimersByTimeAsync(50);
+    await slow;
+    expect(proc.end).not.toHaveBeenCalled();
+  });
+
   it("releases inherited pipes after the app-server exits", async () => {
     vi.useFakeTimers();
     const { proc, client } = rig();

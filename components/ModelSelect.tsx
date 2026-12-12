@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ANTIGRAVITY_DEFAULT_MODEL, CODEX_DEFAULT_MODEL, GITHUB_COPILOT_DEFAULT_MODEL, GOOSE_DEFAULT_MODEL, NO_MODEL } from "@/lib/new-thread";
 import { useLimitedModels } from "@/lib/use-plan-limits";
 import { gooseModelsFor } from "@/lib/goose-provider";
-import { useAgyModels, useGooseChoice, useNamedModels, type GooseChoice } from "@/lib/use-named-models";
+import { useAgyModels, useCodexModels, useGooseChoice, useNamedModels, type GooseChoice } from "@/lib/use-named-models";
 import { antigravityList, cliChoiceModel, gooseNamed, modelGroups, type NamedModel } from "@/lib/model-options";
 import type { Backend } from "@/lib/types";
 import { isWorkerProject } from "@/lib/worker-project";
@@ -80,7 +80,9 @@ export default function ModelSelect({
   const names = useNamedModels();
   // The Antigravity group lists what agy last said this account may use (lib/antigravity-models.ts).
   const agy = useAgyModels();
-  const lists = useMemo(() => ({ antigravity: antigravityList(agy) }), [agy]);
+  // The Codex group: the shipped list plus any model Codex itself listed since (lib/codex-live.ts).
+  const codex = useCodexModels();
+  const lists = useMemo(() => ({ antigravity: antigravityList(agy), codex: [...codex] }), [agy, codex]);
 
   // The models the user named, per CLI. A name is a Goose name — the setting is `gooseNamedModels`
   // and the only place a name can be given is the Goose section of Settings — so a named model

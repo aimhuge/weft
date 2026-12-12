@@ -9,7 +9,7 @@ import { antigravityList, agyRowValue } from "@/lib/model-options";
 import { ANTIGRAVITY_DEFAULT_MODEL, BACKENDS, CODEX_DEFAULT_MODEL, GITHUB_COPILOT_DEFAULT_MODEL, MODELS, NO_MODEL, bareModel, runningOn } from "@/lib/new-thread";
 import { BACKEND_LABELS, type Backend, type Card } from "@/lib/types";
 import { useEscape } from "@/lib/use-escape";
-import { useAgyModels } from "@/lib/use-named-models";
+import { useAgyModels, useCodexModels } from "@/lib/use-named-models";
 import { useLimitedModels } from "@/lib/use-plan-limits";
 import { isWorkerCard } from "@/lib/worker-project";
 import { useUiText } from "@/lib/ui-language";
@@ -48,6 +48,8 @@ export default function BackendPicker({ card, up = false }: { card: Card; up?: b
   const backends = pickableBackends(card);
   // Antigravity lists what agy last said this account may use; its ids beyond the fixed list go as "agy:<id>".
   const agy = antigravityList(useAgyModels());
+  // Codex lists the shipped models plus any Codex itself listed since (lib/codex-live.ts).
+  const codex = useCodexModels();
   useEscape(open, () => setOpen(false));
 
   useEffect(() => {
@@ -109,7 +111,7 @@ export default function BackendPicker({ card, up = false }: { card: Card; up?: b
           {backends.map((b) => (
             <div key={b.id} role="group" aria-label={b.label}>
               <p className="px-2 pb-0.5 pt-1.5 text-[11px] font-medium text-faint">{b.label}</p>
-              {(b.id === "antigravity" ? agy : MODELS[b.id]).map((m) => {
+              {(b.id === "antigravity" ? agy : b.id === "codex" ? codex : MODELS[b.id]).map((m) => {
                 const on = card.backend === b.id && selectedModel === m.id;
                 return (
                   <button

@@ -15,6 +15,7 @@ import { getCard, updateCard } from "./store";
 import { hasLiveTasks } from "./task-ledger";
 import type { Backend, CacheState, Card, Effort, PendingElicitation, PendingSql, PermissionMode, PromptReason, Question } from "./types";
 import { globalSingleton } from "./global-singleton";
+import { codexModels } from "./codex-models";
 import { effortFor, modelOn } from "./new-thread";
 import { idleToClose, keepAliveFor } from "./puku-idle";
 import { offFor } from "./skill-sets";
@@ -240,6 +241,7 @@ export function specFor(card: Card): Spec {
   // The card's own model wins, as it does on every CLI: it is what the New thread dialog or a mid-thread
   // switch picked. A Goose card left on "Goose default" falls back to the model the user picked for the
   // provider in Settings → Models, and with neither Goose's provider picks.
+  if (card.backend === "codex") codexModels(); // A Codex model newer than this build is still Codex's (lib/codex-live.ts).
   const cardModel = modelOn(card.backend, card.model);
   const settingsModel = goose ? gooseModelId() : "";
   return {

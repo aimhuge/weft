@@ -85,6 +85,7 @@ export const MODELS: Record<Backend, { id: string; label: string }[]> = {
   ],
   codex: [
     { id: CODEX_DEFAULT_MODEL, label: "Codex’s configured model" },
+    { id: "gpt-6.3-astra", label: "GPT-6.3 Astra" },
     { id: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
     { id: "gpt-6.2-astra", label: "GPT-6.2 Astra" },
     { id: "gpt-6.1-terra", label: "GPT-6.1 Terra" },

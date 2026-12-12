@@ -117,7 +117,7 @@ describe("hostRerunModel", () => {
   });
 
   it("moves Codex's configured model to a named one", () => {
-    expect(hostRerunModel({ backend: "codex", model: "codex-default" })).toBe("gpt-6.2-sol");
+    expect(hostRerunModel({ backend: "codex", model: "codex-default" })).toBe("gpt-6.3-astra");
   });
 
   it("stays on a one-model CLI's own pick", () => {

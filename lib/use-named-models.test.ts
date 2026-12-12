@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadNamedModels, resetNamedModels, useAgyModels, useNamedModels } from "./use-named-models";
+import { act } from "react";
+import { adoptCodexModels } from "./codex-live";
+import { MODELS } from "./new-thread";
+import { MODELS_REFRESH_MS, loadNamedModels, resetNamedModels, useAgyModels, useCodexModels, useNamedModels } from "./use-named-models";
 
 const NAMED = [
   { id: "gpt-5", name: "The one I like" },
@@ -19,6 +22,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+  adoptCodexModels([]);
 });
 
 describe("useNamedModels", () => {
@@ -93,5 +98,44 @@ describe("useAgyModels", () => {
     vi.stubGlobal("fetch", respond({}));
     const { result } = renderHook(() => useAgyModels());
     await waitFor(() => expect(result.current).toEqual([]));
+  });
+});
+
+describe("useCodexModels", () => {
+  it("folds what Codex last listed into the Codex rows", async () => {
+    vi.stubGlobal("fetch", respond({ codexModels: [{ id: "gpt-7-nova", label: "GPT-7 Nova" }] }));
+    const { result } = renderHook(() => useCodexModels());
+    await waitFor(() => expect(result.current.map((m) => m.id)).toContain("gpt-7-nova"));
+    expect(MODELS.codex.some((m) => m.id === "gpt-7-nova")).toBe(true);
+  });
+
+  it("ignores a codexModels that isn't a list of models", async () => {
+    vi.stubGlobal("fetch", respond({ codexModels: "nope" }));
+    const before = MODELS.codex.slice();
+    renderHook(() => useCodexModels());
+    await waitFor(() => expect(MODELS.codex).toEqual(before));
+  });
+
+  it("asks again when the window comes back, at most once a minute", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const fetch = respond({ codexModels: [] });
+    vi.stubGlobal("fetch", fetch);
+    const { result } = renderHook(() => useCodexModels());
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fetch.mockImplementation(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ codexModels: [{ id: "gpt-7-nova", label: "GPT-7 Nova" }] }) } as Response));
+    vi.setSystemTime(Date.now() + MODELS_REFRESH_MS);
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    await waitFor(() => expect(result.current.map((m) => m.id)).toContain("gpt-7-nova"));
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops listening for focus once no menu is on screen", () => {
+    vi.stubGlobal("fetch", respond({}));
+    const remove = vi.spyOn(window, "removeEventListener");
+    const { unmount } = renderHook(() => useCodexModels());
+    unmount();
+    expect(remove).toHaveBeenCalledWith("focus", expect.any(Function));
   });
 });

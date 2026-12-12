@@ -53,6 +53,7 @@ const SETTINGS: SettingsView = {
   gooseBaseUrl: "",
   gooseNamedModels: [],
   antigravityModels: [],
+  codexModels: [],
   projects: [],
   issueFolders: [],
   issueLandings: {},
