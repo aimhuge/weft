@@ -51,6 +51,18 @@ describe("remembered / remember", () => {
   });
 });
 
+describe("GPT-6.3 Astra", () => {
+  it("offers Astra on Codex and preserves the selected model", () => {
+    const id = "gpt-6.3-astra";
+    expect(ALL_MODEL_IDS.has(id)).toBe(true);
+    expect(modelLabel(id)).toBe("GPT-6.3 Astra");
+    expect(modelOn("codex", id)).toBe(id);
+    expect(modelOn("claude", id)).toBeUndefined();
+    setModelFor("codex", id);
+    expect(modelFor("codex")).toBe(id);
+  });
+});
+
 describe("modelFor", () => {
   it("is no model until one is picked — there is no default model", () => {
     expect(modelFor("claude")).toBe("");
