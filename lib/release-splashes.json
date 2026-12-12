@@ -1,4 +1,11 @@
 {
+  "0.9.8": {
+    "lines": [
+      "Your AI now opens, comments on and merges pull requests and issues, so GitHub work stays on your board.",
+      "GPT-6.3 Astra is in your Codex model menu, and new GPT models now appear there without a Weft update.",
+      "Team invitations now share your project vaults, so teammates' Macs get the same keys, safely encrypted."
+    ]
+  },
   "0.9.7": {
     "lines": [
       "Weft pulls your uncommitted work from your other Mac or a Weft Worker, so you pick up where you left off.",
