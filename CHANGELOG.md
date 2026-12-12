@@ -8,6 +8,8 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+## [0.9.8] - 2026-12-12
+
 ### Added
 
 - Team invitations include a checkbox for every shared project vault. Teammates can accept the selected vaults on their Mac once they have project access and a holder delivers the keys.
