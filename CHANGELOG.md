@@ -8,7 +8,7 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
-## [0.9.9] - 2026-12-13
+## [0.9.9] - 2026-12-14
 
 ### Added
 
@@ -17,6 +17,7 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ### Fixed
 
+- **Weft stops pinning your Mac.** The dock badge refetched the whole card list (about 6 MB) every time it updated, about 50 times a minute. Now it updates only when the set of cards that need you changes. The tray and the keep-working check read a short id, title and column list (`GET /api/cards?brief=1`), and callers that ask at the same moment share one fetch. A card's dev server no longer outlives its card: Weft records each server's process group, ends the group when its leader exits, and on launch ends any a crashed or force-quit Weft left running. Search re-reads only the thread files that changed. (`lib/dev-groups.ts`, `lib/card-brief.ts`, `lib/client-api.ts`, `instrumentation.ts`)
 - **Send to… keeps a teammate's Mac ticked, and Share Secrets… is on a project's right-click menu.** Ticking a teammate's Mac in the vault's Send to… list unticked itself a moment later, because each tick re-fetched the list and reset it to your own Macs (`components/VaultSendPicker.tsx`). A project's right-click menu now has Share Secrets…, which opens the share dialog on that project's repo vault, so sharing no longer starts in Settings (`lib/project-menu.ts`, `components/project-menu-handler.ts`).
 - **Team and worker boards stop hammering weft.zip when it refuses them.** When a board's fallback read fails (a spent Supabase quota answers 402), the next read waits twice as long, up to once an hour, instead of retrying every few minutes. A deleted worker card also leaves this Mac's boards at once. (`lib/poll-backoff.ts`, `lib/workers-account.ts`)
 
