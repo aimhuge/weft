@@ -23,6 +23,9 @@ Open a plan page in the pane first (one card per step below) and tick them off a
 
 ## 2. Bump the version
 
+- First `git fetch origin` and `gh release list -R aimhuge/weft -L 1`: another Mac may have released since this one last
+  pulled. If `origin/main` is ahead, put this Mac's commits on top of it (temporary index, as above) and take the next
+  version after the published one; a local tag that already exists on the remote is refused at push.
 - Set `"version"` in `package.json` and commit it alone (`chore(release): X.Y.Z`). Weft then commits that version's
   CHANGELOG section itself (`docs(changelog): X.Y.Z`) and says so in the hook note. Wait for that note; tagging before it
   tags the commit without notes.
@@ -46,6 +49,10 @@ Open a plan page in the pane first (one card per step below) and tick them off a
 ## 5. Build and sign
 
 - `scripts/package-remote.sh --check` (a mini reachable, the Flexbike Developer ID in this keychain).
+- The script rsyncs the **working tree**, so another card's uncommitted edits would ship in the build but not in the tag.
+  If `git status` shows any after your commits, build from a clean checkout of the tag: `git worktree add --detach <dir> vX.Y.Z`,
+  `cp -cR node_modules <dir>/` (APFS clone, ~15 s) and `cp -c .env.local <dir>/`, run `<dir>/scripts/package-remote.sh`,
+  publish from `<dir>/dist`, then `git worktree remove --force <dir>`.
 - `NODE_ENV=production scripts/package-remote.sh` in the background, logging to a file outside the repo (~10 minutes:
   the Next build on m1mini, then electron-builder packs and signs here). Watch it with a Monitor on `^==|error|exit`.
 - It ends with `dist/Weft-X.Y.Z-arm64.dmg` and `.zip`, `codesign` saying "satisfies its Designated Requirement", and
