@@ -18,7 +18,7 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 ### Fixed
 
 - **Send to… keeps a teammate's Mac ticked, and Share Secrets… is on a project's right-click menu.** Ticking a teammate's Mac in the vault's Send to… list unticked itself a moment later, because each tick re-fetched the list and reset it to your own Macs (`components/VaultSendPicker.tsx`). A project's right-click menu now has Share Secrets…, which opens the share dialog on that project's repo vault, so sharing no longer starts in Settings (`lib/project-menu.ts`, `components/project-menu-handler.ts`).
-- **The web board and worker boards back off when weft.zip is slow.** A team or worker board that keeps failing to load now waits longer between tries instead of polling every few seconds. (`lib/poll-backoff.ts`)
+- **Team and worker boards stop hammering weft.zip when it refuses them.** When a board's fallback read fails (a spent Supabase quota answers 402), the next read waits twice as long, up to once an hour, instead of retrying every few minutes. A deleted worker card also leaves this Mac's boards at once. (`lib/poll-backoff.ts`, `lib/workers-account.ts`)
 
 ## [0.9.8] - 2026-12-12
 
