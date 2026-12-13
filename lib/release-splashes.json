@@ -170,5 +170,11 @@
       "A Weft Worker's cards now work like your Mac's: their pages in the pane, the live simulator, the browser and the vault",
       "A shared thread gets your own address and a link preview, and can hide the chat to share it as a mini app"
     ]
+  },
+  "0.9.9": {
+    "lines": [
+      "See who's holding your shared vault keys, and whether they've accepted them.",
+      "A vault sent to a new computer sets that project up for you, ready to run."
+    ]
   }
 }
