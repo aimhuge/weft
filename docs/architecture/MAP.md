@@ -734,6 +734,15 @@ When a new doc lands in this folder, add it here on the same change.
   ("Ana joined Weft on MacBook") and sets `sendable`, the drawer's "MacBook can get it ·
   Send to…". `electron/vault-shared-deps.cjs` holds the vault-file reads the shared API needs, out of `vault.cjs`.
   Schema: `supabase/migrations/20261205091554_vault_send_device.sql`.
+- `electron/vault-arrivals.cjs` + `lib/vault-arrival.ts` + `lib/vault-arrival-client.ts` + `components/VaultArrivals.tsx` + `lib/clone-into.ts` +
+  `lib/repo-welcome.ts` + `lib/repo-welcome-page.ts` + `app/api/repos/welcome`: receiving a vault on a computer that has never cloned the repo
+  (docs/architecture/teams-vault.md#receiving-a-vault-on-a-computer-without-the-repo). The overview's `arrivals` are granted, sent
+  joins whose repo no board project is a clone of; the 🔐 drawer's top line reads "fotoflo/groovenfill was sent to this computer by
+  MacBook-Air-3 · Set it up" (even with no projects yet), and the notice says "A project was sent to this computer". Set it up clones into
+  the folder you pick (`POST /api/repos/clone` with `folder`, `gh repo clone`, a private repo you can't reach said plainly), Accepts
+  (`vault:join`, one Touch ID), writes `.env.local` (`vault:write-back`), writes the repo's welcome (docs/welcome.md, README or SOUL.md
+  rendered with micromark, its install and dev commands) to `~/.weft/show/welcome/<repo>/`, and makes an unstarted "▶️ Run <name>" card
+  on that page.
 - `electron/vault-team-link.cjs` + `electron/vault-overview.cjs` + `lib/team-vault-link.ts`: a team-linked repo's vault is the team's
   (docs/architecture/teams-vault.md#a-linked-repo-shares-its-vault). Add project in Settings → Teams calls `vault:share-repo` (`shareRepo`
   in `electron/vault-shared-api.cjs`, one Touch ID); after each overview `createTeamUpkeep` seals the vaults
@@ -745,8 +754,13 @@ When a new doc lands in this folder, add it here on the same change.
   the old fingerprint-paste forms were removed). The list crosses users, so it is read with the service client on the
   server; the API's grant, accept and delete are gated by the workspace's role. The accept route takes the device id and reads the
   public key from the `devices` table, never from the request body — a caller can never name a key for the granter to seal to.
+- `components/VaultHolders.tsx` + `lib/vault-holders.ts` + `lib/use-vault-holders.ts` + `electron/vault-holders.cjs`: **Who has it**,
+  the computers holding a shared vault's key (Has it, Sent, not accepted yet, Asked to join, Removed) from `public.vault_holders`, on the
+  drawer's status line count and the open vault in Settings → Secrets, with Send to… beside it (docs/architecture/teams-vault.md#who-has-it).
+- `components/VaultList.tsx` + `lib/vault-list.ts`: Settings → Secrets' **list of vaults** (project, repo, count, shared with, who has it,
+  ⚠ blanks); a row opens that vault alone. `lib/settings-search-vaults.ts` + `lib/use-search-vaults.ts`: the Settings search's vault hits.
 - `components/SettingsSecretsPage.tsx` + `components/VaultManage.tsx` + `lib/use-board-vaults.ts` + `lib/secrets-settings.ts`: **Settings →
-  Secrets**, where managing a vault moved from the drawer (sharing, joining, the Macs asking, the recovery key, Import…/Locate…,
+  Secrets**, a list of vaults with one open at a time, where managing a vault moved from the drawer (sharing, joining, the Macs asking, the recovery key, Import…/Locate…,
   `.env.local`, the event log, the Keychain log); the drawer keeps + Add, ⚙, one status line (`components/VaultStatusLine.tsx`,
   `lib/vault-status.ts`), the ▲ Vercel Pull/Push line, To fill in and the values (docs/architecture/secrets.md#the-drawer-and-settings--secrets).
 - `components/VaultShared.tsx` + `lib/vault-view.ts` + `lib/use-vault.ts`: the **shared** badge and **Share…** (on Settings → Secrets' vault cards; it was a header button beside Add and Import…

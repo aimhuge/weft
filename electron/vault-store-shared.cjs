@@ -82,7 +82,10 @@ function createSharedOps({ sync, environments, device, sodium, now, read, write,
     write({ id, label: old?.label ?? label, keyVersion, grants: [{ device: device.publicKey, keyVersion, wrapped: wrappedKey }], secrets });
     forget(id);
     sync.markShared(id, shared);
-    return pull(id);
+    const pulled = await pull(id);
+    // Tell the vault's other holders this computer has it now ("Has it" in Who has it). Never fails the adopt.
+    await Promise.resolve(sync.adopted?.(id)).catch(() => null);
+    return pulled;
   }
 
   // A write that lost the row: the shadow takes what the server holds, and the conflict is reported

@@ -161,7 +161,9 @@ export async function r2Get(cfg: R2Config, key: string, fetchImpl: typeof fetch 
 
 /** An object's size, or null when it isn't there. Throws when R2 can't be asked, so a caller never reads "gone" from "down". */
 export async function r2Head(cfg: R2Config, key: string, fetchImpl: typeof fetch = fetch): Promise<{ bytes: number } | null> {
-  const res = await fetchImpl(objectUrl(cfg, key), { method: "HEAD", headers: signedHeaders(cfg, "HEAD", key) });
+  // identity: Cloudflare gzips text types on the fly and drops content-length, which read as -1 bytes.
+  const headers = { ...signedHeaders(cfg, "HEAD", key), "accept-encoding": "identity" };
+  const res = await fetchImpl(objectUrl(cfg, key), { method: "HEAD", headers });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`R2 answered ${res.status} for ${key}.`);
   return { bytes: Number(res.headers.get("content-length") ?? "-1") };

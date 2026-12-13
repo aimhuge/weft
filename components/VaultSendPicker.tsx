@@ -14,11 +14,12 @@ import Modal from "./Modal";
 export function useSendTargets(bridge: VaultBridge | null, orgId: string, vaultId: string | null) {
   const [targets, setTargets] = useState<VaultSendTarget[] | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const list = bridge?.sendTargets?.bind(bridge);
+  // Keyed on the bridge itself, not a bound copy of sendTargets: a fresh bind each render re-ran this on every tick,
+  // re-fetched, and reset the picks to your own Macs, so a teammate's box ticked and then unticked itself.
   useEffect(() => {
-    if (!list || !orgId) return;
+    if (!bridge?.sendTargets || !orgId) return;
     let live = true;
-    list(orgId, vaultId).then(
+    bridge.sendTargets(orgId, vaultId).then(
       (found) => {
         if (!live) return;
         setTargets(found);
@@ -29,7 +30,7 @@ export function useSendTargets(bridge: VaultBridge | null, orgId: string, vaultI
     return () => {
       live = false;
     };
-  }, [list, orgId, vaultId]);
+  }, [bridge, orgId, vaultId]);
   const toggle = (id: string) =>
     setPicked((now) => {
       const next = new Set(now);
@@ -55,8 +56,8 @@ export function useShareSend(bridge: VaultBridge | null, orgId: string, open: bo
 }
 
 export function SendPicker({ targets, picked, onToggle }: { targets: VaultSendTarget[] | null; picked: Set<string>; onToggle: (id: string) => void }) {
-  if (targets === null) return <p className="text-[12px] text-muted">Looking for your other Macs…</p>;
-  if (!targets.length) return <p className="text-[12px] text-muted">No other Mac to send to yet. Sign in to Weft on it, then open this again.</p>;
+  if (targets === null) return <p className="text-[12px] text-muted">Looking for your other computers…</p>;
+  if (!targets.length) return <p className="text-[12px] text-muted">No other computer to send to yet. Sign in to Weft on it, then open this again.</p>;
   return (
     <fieldset className="space-y-1">
       <legend className="pb-1 text-[12px] text-muted">Send to</legend>
@@ -66,15 +67,15 @@ export function SendPicker({ targets, picked, onToggle }: { targets: VaultSendTa
           <span className="min-w-0 flex-1">
             <span className="block text-[12.5px] text-ink">
               {t.name}
-              <span className="text-muted"> · {t.mine ? "your Mac" : t.person}</span>
+              <span className="text-muted"> · {t.mine ? "yours" : t.person}</span>
             </span>
-            <code className="block font-mono text-[10px] break-all text-muted" title="Compare with Settings → Devices on that Mac">
+            <code className="block font-mono text-[10px] break-all text-muted" title="Compare with Settings → Devices on that computer">
               {t.fingerprint}
             </code>
           </span>
         </label>
       ))}
-      <p className="text-[11px] text-faint">Check the fingerprint against Settings → Devices on that Mac. It accepts there.</p>
+      <p className="text-[11px] text-faint">Check the fingerprint against Settings → Devices on that computer. It accepts there.</p>
     </fieldset>
   );
 }
@@ -112,7 +113,7 @@ export function SendDialog({ label, orgId, vaultId, bridge, notify, onClose }: {
   return (
     <Modal title={`Send ${label}`} onClose={onClose} className="w-full max-w-[440px]">
       <div className="space-y-3 px-5 py-4 text-[12.5px] leading-relaxed text-ink">
-        <p>The Macs you pick get every key in this vault, production too, after your Touch ID.</p>
+        <p>The computers you pick get every key in this vault, production too, after your Touch ID.</p>
         <SendPicker targets={targets} picked={picked} onToggle={toggle} />
       </div>
       <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
@@ -120,7 +121,7 @@ export function SendDialog({ label, orgId, vaultId, bridge, notify, onClose }: {
           Cancel
         </button>
         <button type="button" onClick={() => void send()} disabled={busy || !picked.size} className="rounded-md bg-accent px-3 py-1 text-[12px] font-medium text-on-accent disabled:opacity-50">
-          {busy ? "Sending…" : picked.size > 1 ? `Send to ${picked.size} Macs` : "Send"}
+          {busy ? "Sending…" : picked.size > 1 ? `Send to ${picked.size} computers` : "Send"}
         </button>
       </div>
     </Modal>
@@ -143,8 +144,8 @@ export function ThisMacFingerprint() {
   if (!print) return null;
   return (
     <p className="mt-3 text-[12px] text-muted">
-      This Mac&apos;s vault fingerprint: <code className="font-mono text-[11px] text-ink select-all">{print}</code>
-      <span className="block text-[11px] text-faint">A Mac sending you a vault sees this beside this Mac&apos;s name. They should match.</span>
+      This computer&apos;s vault fingerprint: <code className="font-mono text-[11px] text-ink select-all">{print}</code>
+      <span className="block text-[11px] text-faint">A computer sending you a vault sees this beside its name. They should match.</span>
     </p>
   );
 }

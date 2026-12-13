@@ -4,6 +4,7 @@
 // enrolled a worker removes it, and a run only goes to a worker you enrolled.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { accountClient } from "./account";
+import { publish } from "./bus";
 import { newCardCommand, type NewCommand } from "./cloud-commands";
 import { syncOrgId } from "./cloud-sync";
 import { deviceId } from "./device-id";
@@ -262,4 +263,7 @@ export async function removeWorker(id: string, client: SupabaseClient = accountC
   if (!(await session(client))) throw new Error("Sign in to Weft to remove a worker.");
   const { error } = await client.from("cloud_workers").delete().eq("id", id);
   if (error) throw new Error(`Couldn't remove that worker: ${error.message}`);
+  // A delete reaches no Realtime subscriber filtered by workspace (lib/card-change-live.ts), so this Mac's boards are
+  // told here; another Mac's see it on their fallback read.
+  publish({ type: "cards_changed" });
 }

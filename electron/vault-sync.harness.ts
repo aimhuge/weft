@@ -184,12 +184,28 @@ export function fakeDb() {
     }
   }
 
+  // The receiving computer opened its grant: one device.adopted event line, once per key version.
+  // The device must hold a grant on the vault, and a second call finds the line already there.
+  const adopted = (args: Record<string, unknown>): Result => {
+    const vaultId = text(args.p_vault_id);
+    const deviceId = text(args.p_device_id);
+    if (net.offline) return { data: null, error: { message: "fetch failed" }, status: 0 };
+    const grant = tables.vault_grants.filter((g) => g.vault_id === vaultId && g.device_id === deviceId).sort((a, b) => Number(b.key_version) - Number(a.key_version))[0];
+    const device = tables.devices.find((d) => d.id === deviceId);
+    if (!grant || !device || device.revoked_at) return { data: false, error: null, status: 200 };
+    const already = tables.vault_events.some((e) => e.vault_id === vaultId && e.device_id === deviceId && e.action === "device.adopted" && (e.metadata as { key_version?: number } | undefined)?.key_version === Number(grant.key_version));
+    if (!already) tables.vault_events.push({ id: `row-${String(++ids)}`, vault_id: vaultId, actor_user_id: "u1", actor_email: null, device_id: deviceId, action: "device.adopted", metadata: { key_version: Number(grant.key_version) } });
+    return { data: true, error: null, status: 200 };
+  };
+
   const client = {
     from: (table: string) => new Query(table as keyof Tables),
-    // The one RPC the recovery flow uses: private.share_vault_recovery. It writes the recovery
+    // The two RPCs the shared vault uses: private.share_vault_recovery, which writes the recovery
     // device row, the grant and the event row, and revokes the vault's old recovery row — the
-    // same four writes the real function makes, in one transaction.
+    // same four writes the real function makes, in one transaction — and public.vault_adopted,
+    // the line that says this computer opened its grant.
     rpc(name: string, args: Record<string, unknown>) {
+      if (name === "vault_adopted") return Promise.resolve(adopted(args));
       if (name !== "share_vault_recovery") return Promise.resolve({ data: null, error: { message: `unknown rpc ${name}` }, status: 404 });
       const vaultId = text(args.p_vault_id);
       const publicKey = text(args.p_public_key);

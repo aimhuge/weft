@@ -2,8 +2,8 @@
 
 // One project's vault on Settings → Secrets (docs/architecture/secrets.md, "The drawer and Settings → Secrets"): what
 // you set up once or now and then, moved out of the 🔐 drawer so the drawer is for using secrets. Sharing (Share…,
-// Ask to join, the Macs asking, the recovery key), env files (Import…, Locate…, .env.local), and the shared vault's
-// event log. Every action is the drawer's own component on the same bridge; nothing here sees a value.
+// Ask to join, the computers asking, the recovery key), who has it (./VaultHolders, with Send to…), env files (Import…,
+// Locate…, .env.local), and the shared vault's event log. Every action is the drawer's own component on the same bridge; nothing here sees a value.
 import { useEffect, useRef, useState } from "react";
 import type { VaultActions } from "@/lib/use-vault-actions";
 import { useShareAsked } from "@/lib/vault-ask";
@@ -15,7 +15,7 @@ import { SettingsCard } from "./SettingsLayout";
 import VaultEventsList from "./VaultEventsList";
 import { VaultRecoveryButton } from "./VaultRecoveryButton";
 import { DeviceRequests, JoinHint, JoinOffer, LocalOnlyOffer, ShareOffer, SharedBadge } from "./VaultShared";
-import { SendOffer } from "./VaultSendPicker";
+import { WhoHasIt } from "./VaultHolders";
 
 const BUTTON = "rounded-md border border-line-strong px-2.5 py-1 text-[12px] text-ink hover:bg-sunken disabled:opacity-50";
 const ROW = "flex flex-wrap items-center gap-2 border-t border-line pt-2.5";
@@ -68,6 +68,7 @@ export function VaultManage({
             <span className="shrink-0 text-[12px] text-muted">{countsText(v)}</span>
           </div>
           <Sharing vault={v} repo={repo} bridge={bridge} orgs={orgs} onChanged={onChanged} notify={notify} startOpen={shareAsked} />
+          {v.shared ? <WhoHasIt vault={v} bridge={bridge} notify={notify} /> : null}
           <div className={ROW}>
             <span className={LABEL}>Env files</span>
             <button type="button" onClick={() => void actions.startImport(v)} className={BUTTON} title="Read this project's .env files and pick what goes in">
@@ -101,12 +102,11 @@ export function VaultManage({
 
 type SharingProps = { vault: VaultSummary; repo: string; bridge: VaultBridge | null; orgs: VaultOrg[]; onChanged: () => void; notify: (err: unknown) => void; startOpen: boolean };
 
-// Shared (the header's badge names who with): the recovery key and the Macs asking. Shared elsewhere: Ask to join. Local: Share…, or why there's no join.
+// Shared (the header's badge names who with): the recovery key and the computers asking (Send to… is under Who has it). Shared elsewhere: Ask to join. Local: Share…, or why there's no join.
 function Sharing({ vault: v, repo, bridge, orgs, onChanged, notify, startOpen }: SharingProps) {
   return (
     <div className={ROW}>
       <span className={LABEL}>Sharing</span>
-      {v.shared ? <SendOffer vault={v} bridge={bridge} notify={notify} /> : null}
       {v.shared ? <VaultRecoveryButton vault={v} /> : null}
       {offersShare(v) ? (
         <>

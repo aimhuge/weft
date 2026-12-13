@@ -60,6 +60,50 @@ describe("a Mac joining a shared vault", () => {
   });
 });
 
+// The join tells the vault's other holders this computer has it now ("Has it" in Who has it). It happens
+// after the pull, and it never fails the join: the Mac is in the vault either way.
+describe("the join and who has it", () => {
+  // A Mac joining a team vault: the team's key, the server's rows, and a spy on the adopted call.
+  function joining() {
+    const dir = tmp();
+    const device = sodium.newKeypair();
+    const db = fakeDb();
+    const sync = createVaultSync({ accountClient: { supabase: db.client, getClaims: () => ({ sub: "u2" }) }, dir, now: () => 0 });
+    const store = createVaultStore({ dir, device, sodium, now: () => 0, sync, onRemote: vi.fn() });
+    const team = sodium.newVaultKey();
+    const box = sodium.encrypt("from-the-team", team, sodium.aad(ID, "SHARED", "development", 1));
+    db.tables.vaults.push({ id: "v1", org_id: "o1", server_version: 2, current_key_version: 1 });
+    db.tables.vault_secrets.push({ id: "r1", vault_id: "v1", name: "SHARED", environment: "development", ciphertext: box.ciphertext, nonce: box.nonce, key_version: 1, row_version: 0, is_blank: false });
+    const grant = { key: team, keyVersion: 1, wrappedKey: sodium.wrapKey(team, device.publicKey) };
+    const shared = { orgId: "o1", vaultId: "v1", repo: "a/b", keyVersion: 1 };
+    return { db, sync, store, grant, shared };
+  }
+
+  it("tells the holders this computer has it, with the vault's id", async () => {
+    const { store, sync, grant, shared } = joining();
+    const adopted = vi.fn(() => Promise.resolve(true));
+    (sync as unknown as { adopted: unknown }).adopted = adopted;
+    await store.adopt(ID, "a/b", grant, shared);
+    expect(adopted).toHaveBeenCalledTimes(1);
+    expect(adopted).toHaveBeenCalledWith(ID);
+  });
+
+  it("joins anyway when the telling fails", async () => {
+    const { store, sync, grant, shared } = joining();
+    (sync as unknown as { adopted: unknown }).adopted = vi.fn(() => Promise.reject(new Error("the server said no")));
+    // The join itself still worked: the team's value is here.
+    await expect(store.adopt(ID, "a/b", grant, shared)).resolves.toBeDefined();
+    expect(store.get(ID, "SHARED", "development")).toBe("from-the-team");
+  });
+
+  it("joins a sync that has no adopted at all", async () => {
+    const { store, sync, grant, shared } = joining();
+    (sync as unknown as { adopted: unknown }).adopted = undefined;
+    await expect(store.adopt(ID, "a/b", grant, shared)).resolves.toBeDefined();
+    expect(store.get(ID, "SHARED", "development")).toBe("from-the-team");
+  });
+});
+
 describe("a shared vault's store", () => {
   it("pushes a value to the server and keeps the server's row as the shadow", async () => {
     const { db, store } = await setup();

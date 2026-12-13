@@ -104,7 +104,7 @@ describe("r2Head / r2Delete", () => {
   it("answers the size, null on 404, and throws on other failures", async () => {
     const hit = vi.fn().mockResolvedValue(new Response(null, { status: 200, headers: { "content-length": "42" } }));
     expect(await r2Head(CFG2, "o/s", hit)).toEqual({ bytes: 42 });
-    expect(hit.mock.calls[0]?.[1]).toMatchObject({ method: "HEAD" });
+    expect(hit.mock.calls[0]?.[1]).toMatchObject({ method: "HEAD", headers: { "accept-encoding": "identity" } });
     expect(await r2Head(CFG2, "o/s", vi.fn().mockResolvedValue(new Response(null, { status: 404 })))).toBeNull();
     await expect(r2Head(CFG2, "o/s", vi.fn().mockResolvedValue(new Response(null, { status: 500 })))).rejects.toThrow("500");
     expect(await r2Head(CFG2, "o/s", vi.fn().mockResolvedValue(new Response(null, { status: 200 })))).toEqual({ bytes: -1 });

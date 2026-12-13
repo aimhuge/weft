@@ -134,6 +134,8 @@ contextBridge.exposeInMainWorld("weft", {
     // Send to…: the Macs a vault can go to (name, whose, fingerprint) and the send, one Touch ID in main.
     sendTargets: (orgId, vaultId) => ipcRenderer.invoke("vault:send-targets", orgId, vaultId ?? null),
     sendTo: (vaultId, orgId, deviceIds) => ipcRenderer.invoke("vault:send-to", vaultId, orgId, deviceIds),
+    // Who has it: the computers holding a shared vault's key (name, whose, state). No key, ever.
+    holders: (vaultId) => ipcRenderer.invoke("vault:holders", vaultId),
     // Your own Macs: iCloud Keychain or the email path's state, and the "Confirm this Mac" email.
     accountStatus: () => ipcRenderer.invoke("vault:account-status"),
     confirmMac: () => ipcRenderer.invoke("vault:confirm-mac"),

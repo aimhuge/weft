@@ -7,6 +7,8 @@ const syncOrgId = vi.fn<(client: unknown, uid: string) => Promise<string | null>
 vi.mock("./cloud-sync", () => ({ syncOrgId: (client: unknown, uid: string) => syncOrgId(client, uid) }));
 
 vi.mock("./device-id", () => ({ deviceId: () => "dev-here" }));
+const publish = vi.hoisted(() => vi.fn());
+vi.mock("./bus", () => ({ publish }));
 
 const { enrolToken, installLine, listWorkers, OFFLINE_AFTER_MS, removeWorker, sendRun } = await import("./workers-account");
 
@@ -302,6 +304,13 @@ describe("removeWorker", () => {
     ]);
   });
 
+  it("tells this Mac's boards to read again, since a delete sends them no change event", async () => {
+    publish.mockClear();
+    const { client } = fakeClient();
+    await removeWorker("w-1", client);
+    expect(publish).toHaveBeenCalledWith({ type: "cards_changed" });
+  });
+
   it("refuses when signed out", async () => {
     const { client } = fakeClient({ user: null });
     await expect(removeWorker("w-1", client)).rejects.toThrow("Sign in to Weft to remove a worker.");
@@ -309,7 +318,9 @@ describe("removeWorker", () => {
 
   it("throws the database's error", async () => {
     const { client } = fakeClient({ deleteError: { message: "boom" } });
+    publish.mockClear();
     await expect(removeWorker("w-1", client)).rejects.toThrow("Couldn't remove that worker: boom");
+    expect(publish).not.toHaveBeenCalled();
   });
 
   it("uses the account client by default", async () => {

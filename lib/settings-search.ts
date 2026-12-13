@@ -38,7 +38,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { page: "security", title: "Ask before deleting a card", words: "delete confirm", hint: "Confirm before a card and its thread are deleted." },
   { page: "security", title: "Trusted folders", words: "folders allow read outside", hint: "Folders outside a project that threads may read." },
   { page: "security", title: "Sign-in expiry", words: "token expire blastcp", hint: "How long each saved sign-in lasts, and which never run out." },
-  { page: "secrets", title: "Vaults", words: "secrets vault share join devices recovery key import locate env files event log", hint: "Each project's vault: sharing, its Macs, the recovery key and env files." },
+  { page: "secrets", title: "Vaults", words: "secrets vault share join devices computers who has it send to recovery key import locate env files event log", hint: "Each project's vault: sharing, who has it, the recovery key and env files." },
   { page: "secrets", title: "Keychain access", words: "keychain audit vault secrets log", hint: "A log of each Keychain read and vault use. Names only." },
   { page: "security", title: "Site notes", words: "dashboards pane notes", hint: "What cards learn about dashboards, so the next goes straight there." },
   { page: "security", title: "Setup stats", words: "analytics telemetry privacy", hint: "Which welcome steps people finish. Nothing from your board." },
@@ -60,13 +60,16 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
 export const sectionsOf = (page: SettingsPage) => SETTINGS_SECTIONS.filter((s) => s.page === page);
 
 // One search result: a section, or a whole page when the words match the page itself (Teams has no sections).
-export type SettingsHit = { page: SettingsPage; title: string | null; pageLabel: string; hint: string };
+// vault: a vault on Settings → Secrets (lib/settings-search-vaults.ts), opened there instead of jumping to a section.
+export type SettingsHit = { page: SettingsPage; title: string | null; pageLabel: string; hint: string; vault?: string };
+// A hit found outside the sections (a vault), with its score, and where it sorts among the sections on a tie.
+export type ScoredHit = { hit: SettingsHit; score: number; order: number };
 
-const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}/:\s]/gu, " ").replace(/\s+/g, " ").trim();
+export const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}/:\s]/gu, " ").replace(/\s+/g, " ").trim();
 
 // How well the text matches the query: every word of the query has to appear, and a word that starts the title
 // or a word in it scores higher than one found only in the extra words.
-function score(query: string[], title: string, extra: string): number {
+export function score(query: string[], title: string, extra: string): number {
   const t = norm(title);
   const tWords = t.split(" ");
   const all = `${t} ${norm(extra)}`;
@@ -82,11 +85,11 @@ function score(query: string[], title: string, extra: string): number {
 }
 
 // The sections and pages that match, best first; a tie keeps the order Settings draws them in.
-export function searchSettings(query: string, limit = 8, translate = (text: string) => text): SettingsHit[] {
+export function searchSettings(query: string, limit = 8, translate = (text: string) => text, more: (words: string[]) => ScoredHit[] = () => []): SettingsHit[] {
   const words = norm(query).split(" ").filter(Boolean);
   if (!words.length) return [];
   const label = (page: SettingsPage) => SETTINGS_PAGES.find((p) => p.id === page)?.label ?? page;
-  const scored: { hit: SettingsHit; score: number; order: number }[] = [];
+  const scored: ScoredHit[] = [...more(words)];
   SETTINGS_PAGES.forEach((p, i) => {
     const s = score(words, p.label, p.hint) || score(words, translate(p.label), translate(p.hint));
     // A page ties below its own sections: a hit that lands on the setting beats one that only opens its page.

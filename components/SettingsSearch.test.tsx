@@ -2,6 +2,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+const searchVaults = vi.hoisted(() => ({ list: [] as unknown[] }));
+vi.mock("@/lib/use-search-vaults", () => ({ useSearchVaults: () => searchVaults.list }));
 import SettingsSearch from "./SettingsSearch";
 import "./test-utils";
 
@@ -102,5 +104,18 @@ describe("SettingsSearch", () => {
     expect(box()).toHaveFocus();
     unmount();
     expect(off).toHaveBeenCalled();
+  });
+
+  it("finds a vault by a secret's name and opens it on Settings → Secrets", async () => {
+    searchVaults.list = [{ id: "github:fotoflo/groovenfill", label: "fotoflo/groovenfill", folder: "/dev/groovenfill", folders: [], nudge: null, secrets: [{ name: "STRIPE_SECRET_KEY", environment: "development", missing: false, tail: "", updatedAt: "" }] }];
+    const onPick = vi.fn();
+    render(<SettingsSearch onPick={onPick} />);
+    await userEvent.type(box(), "stripe");
+    const option = screen.getByRole("option", { name: /groovenfill/ });
+    expect(option).toHaveTextContent("🔐 Vault");
+    expect(option).toHaveTextContent("Has STRIPE_SECRET_KEY");
+    fireEvent.mouseDown(option);
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ page: "secrets", vault: "github:fotoflo/groovenfill" }));
+    searchVaults.list = [];
   });
 });

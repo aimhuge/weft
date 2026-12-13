@@ -33,10 +33,24 @@ describe("SendOffer", () => {
     expect((notify.mock.calls[0] as unknown as [Error])[0].message).toBe("Sent to Mac mini: accept it there.");
   });
 
+  it("keeps a teammate's Mac ticked: a tick doesn't re-fetch and reset the picks", async () => {
+    const sendTargets = vi.fn(() => Promise.resolve([mini, ana]));
+    const sendTo = vi.fn(() => Promise.resolve({ sent: ["Mac mini", "MacBook"], failed: [] }));
+    render(<SendOffer vault={vault} bridge={{ sendTargets, sendTo } as unknown as VaultBridge} notify={vi.fn()} />);
+    fireEvent.click(screen.getByText("Send to…"));
+    await screen.findByText(ana.fingerprint);
+    fireEvent.click(screen.getAllByRole<HTMLInputElement>("checkbox")[1]!);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getAllByRole<HTMLInputElement>("checkbox")[1]!.checked).toBe(true);
+    expect(sendTargets).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText("Send to 2 computers"));
+    await waitFor(() => expect(sendTo).toHaveBeenCalledWith("v1", "o1", ["mini", "ana"]));
+  });
+
   it("says when there's no other Mac yet, and can't send nothing", async () => {
     render(<SendOffer vault={vault} bridge={{ sendTargets: () => Promise.resolve([]), sendTo: vi.fn() } as unknown as VaultBridge} notify={vi.fn()} />);
     fireEvent.click(screen.getByText("Send to…"));
-    await screen.findByText(/No other Mac to send to yet/);
+    await screen.findByText(/No other computer to send to yet/);
     expect(screen.getByText<HTMLButtonElement>("Send").disabled).toBe(true);
   });
 

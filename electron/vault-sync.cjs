@@ -146,6 +146,20 @@ function createVaultSync({ accountClient, supabase, dir, now = Date.now }) {
     pull,
     drain,
 
+    // This Mac opened its grant (electron/vault-store-shared.cjs adopt): one device.adopted line, so the computer that
+    // sent it reads "Has it" (supabase/migrations/20261213120435_vault_holders.sql). Best effort: false when it can't.
+    async adopted(id) {
+      const st = files.state(id);
+      const me = await device();
+      if (!st || !me) return false;
+      try {
+        const { data, error } = await db().rpc("vault_adopted", { p_vault_id: st.vaultId, p_device_id: me });
+        return !error && Boolean(data);
+      } catch {
+        return false;
+      }
+    },
+
     /** @returns {Promise<{ row?: Record<string, any> | null, conflict?: boolean, current?: Record<string, any> | null, queued?: boolean, drained?: boolean }>} */
     async push(id, op) {
       const st = need(id);

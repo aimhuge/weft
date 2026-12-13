@@ -8,6 +8,8 @@ function registerSend(handle, shared, accountClient) {
   // Your own Macs: where this Mac stands (iCloud Keychain, or the email path), and "Confirm this Mac by email".
   if (shared.accountStatus) handle("vault:account-status", () => shared.accountStatus({ accountClient: accountClient() }));
   if (shared.confirmMac) handle("vault:confirm-mac", () => shared.confirmMac({ accountClient: accountClient() }));
+  // Who has it: the computers holding a shared vault's key, and where each stands (electron/vault-holders.cjs).
+  if (shared.holders) handle("vault:holders", (vaultId) => shared.holders({ vaultId: String(vaultId), accountClient: accountClient() }));
   if (!shared.sendTo || !shared.sendTargets) return;
   handle("vault:send-targets", (orgId, vaultId) => shared.sendTargets({ orgId: String(orgId), vaultId: vaultId ? String(vaultId) : null, accountClient: accountClient() }));
   handle("vault:send-to", (vaultId, orgId, deviceIds) => shared.sendTo({ vaultId: String(vaultId), orgId: String(orgId), deviceIds: Array.isArray(deviceIds) ? deviceIds.map(String) : [], accountClient: accountClient() }));
@@ -17,7 +19,7 @@ function registerSend(handle, shared, accountClient) {
  * @param {{ handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => Promise<unknown>) => void }} ipcMain
  * @param {{ vault: any, isBoard: (sender: unknown) => boolean, board?: () => any, dataDir?: string,
  *   accountClient?: (() => any) | null,
- *   shared?: { grantPending: (opts: any) => Promise<unknown>, declinePending: (opts: any) => Promise<unknown>, requestJoin: (opts: any) => Promise<unknown>, join: (opts: any) => Promise<unknown>, shareLocal: (opts: any) => Promise<unknown>, shareRepo?: (opts: any) => Promise<unknown>, pushLocal?: (opts: any) => Promise<unknown>, sendTargets?: (opts: any) => Promise<unknown>, sendTo?: (opts: any) => Promise<unknown>, accountStatus?: (opts: any) => Promise<unknown>, confirmMac?: (opts: any) => Promise<unknown>, rotate?: (opts: any) => Promise<unknown> } | null }} deps
+ *   shared?: { grantPending: (opts: any) => Promise<unknown>, declinePending: (opts: any) => Promise<unknown>, requestJoin: (opts: any) => Promise<unknown>, join: (opts: any) => Promise<unknown>, shareLocal: (opts: any) => Promise<unknown>, shareRepo?: (opts: any) => Promise<unknown>, pushLocal?: (opts: any) => Promise<unknown>, sendTargets?: (opts: any) => Promise<unknown>, sendTo?: (opts: any) => Promise<unknown>, holders?: (opts: any) => Promise<unknown>, accountStatus?: (opts: any) => Promise<unknown>, confirmMac?: (opts: any) => Promise<unknown>, rotate?: (opts: any) => Promise<unknown> } | null }} deps
  */
 function registerVault(ipcMain, { vault, isBoard, board = null, dataDir = "", accountClient = null, shared = null }) {
   const handle = (channel, fn) =>

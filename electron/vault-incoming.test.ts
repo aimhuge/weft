@@ -30,6 +30,18 @@ describe("incomingNotice", () => {
     expect(incomingNotice([join({ from: { device: "", person: "" } })])?.body).toMatch(/^Another Mac shared/);
     expect(incomingNotice([])).toBeNull();
   });
+
+  it("says Set it up, to this computer, when no board project has the repo", () => {
+    const unplaced = new Set(["aimhuge/weft"]);
+    expect(incomingNotice([join({})], unplaced)).toEqual({
+      title: "🔐 A project was sent to this computer",
+      body: "m5air sent aimhuge/weft to this computer. Open 🔐 to set it up: Weft clones it and brings in its secrets.",
+    });
+    expect(incomingNotice([join({}), join({ vaultId: "v2" })], unplaced)?.body).toMatch(/^2 projects/);
+    expect(incomingNotice([join({ from: { device: "", person: "" } })], unplaced)?.body).toMatch(/^Another computer sent/);
+    // One of them is on the board: the Accept words.
+    expect(incomingNotice([join({}), join({ repo: "a/b", vaultId: "v2" })], unplaced)?.title).toBe("🔐 A vault was sent to this Mac");
+  });
 });
 
 describe("createIncoming", () => {
@@ -61,6 +73,13 @@ describe("createIncoming", () => {
     expect(notifyUser).toHaveBeenCalledTimes(1);
     incoming.close();
     expect(supabase.removeChannel).toHaveBeenCalledWith(channel);
+  });
+
+  it("words it Set it up for a repo the last overview had no project for", () => {
+    const notifyUser = vi.fn();
+    const incoming = createIncoming({ dir: fs.mkdtempSync(path.join(os.tmpdir(), "incoming-")), notifyUser, onChange: vi.fn(), lookup: vi.fn(), placed: () => new Set(["a/b"]) });
+    incoming.check({ joins: joins(join({})) });
+    expect((notifyUser.mock.calls[0]?.[0] as { title: string }).title).toBe("🔐 A project was sent to this computer");
   });
 
   it("doesn't watch signed out", () => {

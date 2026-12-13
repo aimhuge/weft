@@ -103,7 +103,7 @@ export const simplifiedChineseSettings: Readonly<Record<string, string>> = {
   "Let the Mac sleep once the battery runs low.": "电量过低时允许 Mac 休眠。",
   "Who your threads are: their soul, skills and name.": "设置线程的角色、技能和名称。",
   "Vaults": "密钥库",
-  "Each project's vault: sharing, its Macs, the recovery key and env files.": "管理各项目的密钥库，包括共享、设备、恢复密钥和环境变量文件。",
+  "Each project's vault: sharing, who has it, the recovery key and env files.": "管理各项目的密钥库，包括共享、谁持有、恢复密钥和环境变量文件。",
   "Keychain access": "钥匙串访问",
   "A log of each Keychain read and vault use. Names only.": "查看钥匙串读取和密钥库使用记录，仅显示名称。",
   "Keys for the board's global actions, and changing them.": "查看或修改看板的全局操作快捷键。",

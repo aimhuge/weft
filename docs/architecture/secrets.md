@@ -108,20 +108,30 @@ is for using secrets, Settings → Secrets for managing them.**
 
 - **The drawer** (`components/VaultDrawer.tsx`, `components/VaultSection.tsx`): the project picker and search, each
   vault's name with **+ Add** and **⚙** (Settings → Secrets on that vault), one status line
-  (`components/VaultStatusLine.tsx`, `lib/vault-status.ts`: "Shared with Acme · key v2", "Shared with Acme · 3 only on this Mac · Push" (Push runs in place, teams-vault.md#joining-a-shared-vault), "On this Mac only · Share…",
+  (`components/VaultStatusLine.tsx`, `lib/vault-status.ts`: "Shared with Acme · 2 computers have it · 1 waiting" (the
+  count opens Who has it, with Send to…; "key v2" while it can't be read), "Shared with Acme · 3 only on this Mac · Push" (Push runs in place, teams-vault.md#joining-a-shared-vault), "On this Mac only · Share…",
   "1 Mac asks to join · Review", "Your team shares this vault · Ask to join", why there's no join), the ▲ Vercel line
   with **Pull** and **Push** (first-class, `components/VercelDriftActions.tsx`), the `.env` nudge with Import all,
   **To fill in · N** and the values. The status line's action opens Settings → Secrets on the vault.
-- **Settings → Secrets** (`components/SettingsSecretsPage.tsx`, one `components/VaultManage.tsx` card per board
-  project's vault, read through `lib/use-board-vaults.ts`): counts, **Sharing** (Share… with the consent dialog, Ask
+- **Settings → Secrets** (`components/SettingsSecretsPage.tsx`, read through `lib/use-board-vaults.ts`). Since
+  2026-12-13 it is **a list, then one vault**: `components/VaultList.tsx` (`lib/vault-list.ts`) shows one compact row per
+  board project's vault (project name, repo, secret count, who it's shared with, how many computers have it, ⚠ blanks),
+  and a row opens that vault alone, with **← All vaults** to go back. The open vault is one `components/VaultManage.tsx`
+  card: counts, **Sharing** (Share… with the consent dialog, Ask
   to join and Open shared vault, the Macs asking with Approve, why there's no join, the recovery key through
-  `components/VaultRecoveryButton.tsx`), **Env files** (Import… with its preview in place, `components/VaultImportFor.tsx`;
+  `components/VaultRecoveryButton.tsx`), **Who has it** with **Send to…** beside it (`components/VaultHolders.tsx`,
+  teams-vault.md#who-has-it), **Env files** (Import… with its preview in place, `components/VaultImportFor.tsx`;
   Locate…; whether Weft writes `.env.local`), the shared vault's **Event log**, and the **Keychain access** log (moved
   from Security). Every control is the drawer's old one on the same bridge, so nothing new sees a value.
 - **Getting there**: `openSecretsSettings(vaultId)` in `lib/secrets-settings.ts` remembers the page and the vault and
   fires `weft:open-settings`, which `useMenuBridge` (`lib/board-menu-bridge.ts`) turns into the board's Open Settings;
-  the page scrolls to that vault. A `weft://secrets?repo=…&share=1` link lands there too, with Share… up
-  (`lib/vault-ask.ts`).
+  the page opens that vault (`useOpenVault`; a second ask while the page is open moves to it through
+  `weft:secrets-focus`). A `weft://secrets?repo=…&share=1` link and a project's right-click **Share Secrets…** land
+  there too, with Share… up (`lib/vault-ask.ts`). **Secrets…** on that menu still opens the drawer: it's for using them.
+- **Settings search** (`components/SettingsSearch.tsx`) finds vaults too (`lib/settings-search-vaults.ts`, read once the
+  box is first used by `lib/use-search-vaults.ts`): by project or repo, by a secret's **name** (never a value or its
+  tail), and by the sharing words (share, who has, devices, computers, send). A hit says why it matched ("Has
+  STRIPE_SECRET_KEY", "Shared with AimHuge: who has it, Send to…") and opens that vault on Settings → Secrets.
 
 ## Importing `.env` files
 

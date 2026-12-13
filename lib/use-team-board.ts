@@ -7,6 +7,7 @@
 // They stay in this hook's state, never in the board's cards or the local store.
 import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "./api-client";
+import { pollBackoff } from "./poll-backoff";
 import { useBoardEvents } from "./use-events";
 import { EMPTY_TEAM_BOARD, mergeTeamBoard, type TeamBoard } from "./team-board-types";
 import { FULL_READ_EVERY_MS } from "./worker-board-merge";
@@ -50,6 +51,8 @@ export function useTeamBoard(): TeamBoardState {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let raw: TeamBoard = EMPTY_TEAM_BOARD;
     let wholeAt = 0;
+    // Failed reads in a row: the fallback read slows down while they last (lib/poll-backoff.ts).
+    let failures = 0;
     const tick = async () => {
       clearTimeout(timer);
       const since = raw.asOf && Date.now() - wholeAt < FULL_READ_EVERY_MS ? raw.asOf : undefined;
@@ -60,13 +63,15 @@ export function useTeamBoard(): TeamBoardState {
         if (!next.board.delta) wholeAt = Date.now();
         raw = mergeTeamBoard(raw, next.board);
         setBoard(raw);
+        failures = 0;
       } else {
+        failures += 1;
         const error = next.error;
         setBoard((b) => (b.error === error ? b : { ...raw, error }));
       }
       // Reads can overlap (an event while one is out): clear whichever timer is set, so only one chain keeps going.
       clearTimeout(timer);
-      timer = setTimeout(() => void tick(), teamPollDelay(raw, document.hidden));
+      timer = setTimeout(() => void tick(), pollBackoff(failures, teamPollDelay(raw, document.hidden)));
     };
     kick.current = () => void tick();
     // Back on screen: read now rather than wait out the idle minute.

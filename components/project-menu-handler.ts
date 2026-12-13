@@ -1,5 +1,6 @@
 import { api } from "@/lib/client";
 import { openChangelog } from "@/lib/changelog-open";
+import { askVault } from "@/lib/vault-ask";
 import { isLive } from "@/lib/format";
 import { stopNow } from "@/lib/optimistic-cards";
 import { folderName } from "@/lib/project-bar";
@@ -225,6 +226,15 @@ function projectActions(path: string, name: string, c: ActionContext): Record<Ex
       c.toast("Copied the folder path.");
     },
     secrets: () => drawer("vault"),
+    "share-secrets": async () => {
+      const slug = (await api.repos()).repos.find((r) => r.path === path)?.github;
+      if (!slug) {
+        c.toast(`${name} has no GitHub remote, and a vault is shared by its repo.`);
+        return;
+      }
+      c.chooseProject(path);
+      askVault(c.openDrawer, { repo: slug.toLowerCase(), share: true });
+    },
     services: () => drawer("services"),
     changelog: () => openChangelog(path),
     sync: async () => {

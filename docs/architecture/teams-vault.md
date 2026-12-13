@@ -454,8 +454,8 @@ Open shared vault (Touch ID). The user's words: "Air shares, mini gets notified 
    `electron/vault-incoming.cjs` posts a native notification once a launch ("🔐 A vault was sent to this Mac") from each
    overview and from Realtime on `vault_grants` inserts (RLS hands a user only their own devices' grants; the public key
    picks this Mac's), and reloads the board's vaults so the line shows without a refocus. A vault already opened here
-   (`<hash>.shared.json` exists) is never announced. The receiving Mac needs the project on its board to accept: the
-   accept writes into that folder's vault.
+   (`<hash>.shared.json` exists) is never announced. The accept writes into a project folder's vault, so a computer that
+   has never cloned the repo gets Set it up instead (next section).
 
 **The holder is told who can get it** (added the same day, from review: "you signed in to a new computer with Weft:
 grant it your secrets", "your teammate joined Weft with project X"). After each overview the team upkeep runs
@@ -485,6 +485,36 @@ your own two Macs on one desk that comparison is a glance; for a teammate it's w
 it's no longer the main path: the drawer's line for it reads "Shared from another Mac; send it here from there, or Ask
 to join", and the "nothing shared" hint says to press Share… on the Mac that has the secrets and send it here. The
 "N only on this Mac · Push" flow after an accept is unchanged.
+
+## Receiving a vault on a computer without the repo
+
+**Built 2026-12-13**, from the user's words: "when you receive a share you should clone the repo, bring in the secrets and
+get a welcome screen from that repo." Send to… can go to a computer that has never cloned the repo (a teammate's new PC,
+say), where Accept had nowhere to land: it writes into a project folder's vault. Now the share sets the project up.
+
+1. **The computer is told.** `arrivalsHere` in `electron/vault-arrivals.cjs` runs at the end of each `overview`: every join
+   that is `granted`, has a `from` (a send, not an approved Ask to join), isn't opened here (`<hash>.shared.json`) and whose
+   repo no board project is a clone of. The overview answers them as `arrivals`, and the 🔐 drawer's top shows one line each,
+   "**fotoflo/groovenfill was sent to this computer by MacBook-Air-3 · Set it up**" (`components/VaultArrivals.tsx`), even
+   on a board with no projects yet. The launch's notification (`electron/vault-incoming.cjs`) knows the repos the last
+   overview had projects for (`placed`), and when every vault it announces is unplaced it reads "🔐 A project was sent to
+   this computer · Open 🔐 to set it up". The words say "computer", not "Mac": the receiver may be a Windows PC.
+2. **Set it up: the folder.** A small dialog takes the folder, `~/dev/<name>` by default, and whether Weft writes
+   `.env.local`. `POST /api/repos/clone` with a `folder` runs `cloneInto` (`lib/clone-into.ts`): `gh repo clone` with your
+   own GitHub sign-in, as every clone in Weft is; a folder that's already a clone of the repo is used as it is, and any other
+   folder with something in it is refused. A private repo your account can't reach says so plainly ("Your GitHub account
+   can't reach fotoflo/groovenfill. It's private or it moved: ask its owner to add you on GitHub"). The route adds the
+   folder to the board's projects (`touchProject`).
+3. **The secrets.** Accept runs the existing `vault:join` (`adopt`, one Touch ID) on the new folder; cancelling stops here
+   with the repo cloned and its 🔐 line still offering Accept. Then, if ticked, `vault:write-back`
+   (`electron/env-writeback.cjs`) writes `.env.local` from the vault and keeps it gitignored, so the project runs.
+4. **The welcome.** `POST /api/repos/welcome` (only for a folder already on the board) writes the repo's own welcome to
+   `~/.weft/show/welcome/<owner>-<name>/index.html` (`lib/repo-welcome.ts`): docs/welcome.md, else the README, else SOUL.md,
+   rendered with micromark (raw HTML escaped, so a README can't run script in the pane), under a header with who sent it,
+   what's done and the install and dev commands (package.json's `dev` or `start` with the lockfile's package manager). The
+   board opens it in the pane and makes an unstarted card, "▶️ Run <name>", on that page, whose prompt installs, starts the
+   dev server, shows it and gives a short tour (`firstCardPrompt`). The steps run in `setUpArrival` (`lib/vault-arrival.ts`),
+   each ticked in the dialog as it goes.
 
 ## Joining a shared vault
 
@@ -795,6 +825,30 @@ call, and the events come in as `appendChild` rows.
 exactly like today's local vault, with a single grant for the user's own device and a recovery key. The
 `"Share this vault with …"` button in the drawer is the one that promotes it to a team vault, and is
 hidden when the user is the only member of the org (a team of one doesn't need to share with itself).
+
+## Who has it
+
+Built 2026-12-13, after a send that went out with nothing to say whether it had arrived ("did Utsho get my secrets?").
+Every shared vault says which computers hold its key and where each stands:
+
+- **Has it**: the computer opened its grant. `adopt` (`electron/vault-store-shared.cjs`) calls `sync.adopted(id)`
+  (`electron/vault-sync.cjs`), which calls `public.vault_adopted(vault, device)`: one `device.adopted` line in
+  `vault_events` per key version, refused unless the caller owns the device and it holds a grant. Before this nothing
+  recorded acceptance, so an older grant also counts as Has it when the computer shared the vault first
+  (`granted_by_device` empty or itself) or has written to it since.
+- **Sent, not accepted yet**: a grant at the current key version, not opened yet.
+- **Asked to join**: an accepted, unexpired `pending_device_grants` row and no grant.
+- **Removed**: the device is revoked, or its newest grant is on an older key version (rotated around it).
+
+`public.vault_holders(vault)` (`supabase/migrations/20261213120435_vault_holders.sql`) is security definer, like
+`pending_vault_devices`: RLS on `vault_grants` shows a member only their own devices' grants, and the names cross users.
+Any member of the vault's workspace may call it; it returns the device's name and platform, whose it is (display name),
+whether it's yours, the state, when, and the name of the computer that sent it. No key, wrapped key or public key.
+Electron main reads it (`electron/vault-holders.cjs`, IPC `vault:holders`, `window.weft.vault.holders`), and the board
+shows it twice: the 🔐 drawer's status line becomes "Shared with AimHuge · 2 computers have it · 1 waiting", whose
+count opens the list (`HoldersDialog`) with Send to… in it; and the open vault on Settings → Secrets has a **Who has
+it** row with Send to… beside it (`WhoHasIt`), read again after a send. The copy says "computer", not "Mac": a
+teammate's machine may be a PC.
 
 ## Offline behavior
 

@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { openSecretsSettings } from "@/lib/secrets-settings";
+import { useVaultHolders } from "@/lib/use-vault-holders";
 import { pushedText, vaultStatus, type VaultStatus } from "@/lib/vault-status";
 import { vaultBridge, type VaultSummary } from "@/lib/vault-view";
+import { HoldersLine } from "./VaultHolders";
 import { SendDialog } from "./VaultSendPicker";
 
 // What the line's action does in place, instead of opening Settings: Push (this Mac's values the team has none for)
@@ -37,6 +39,19 @@ function inPlace(vault: VaultSummary, status: VaultStatus): InPlace | null {
   return null;
 }
 
+// Push or Accept, run in place: busy while it runs, its words or its error as a toast.
+async function runInPlace(action: InPlace, setBusy: (busy: boolean) => void, notify: (err: unknown) => void) {
+  setBusy(true);
+  try {
+    const text = await action.run();
+    if (text) notify(new Error(text));
+  } catch (err) {
+    notify(err);
+  } finally {
+    setBusy(false);
+  }
+}
+
 // Send to… opened in place: a shared vault some Mac can newly get, on a shell that can send.
 function sendInPlace(vault: VaultSummary, status: VaultStatus) {
   const bridge = vaultBridge();
@@ -53,37 +68,31 @@ export function VaultStatusLine({
   vault: VaultSummary;
   notify?: (err: unknown) => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [sending, setSending] = useState(false);
+  const { holders, reload } = useVaultHolders(vaultBridge(), vault.shared?.vaultId);
   const status = vaultStatus(vault);
   if (!status) return null;
+  // The plain shared line names who has it, and opens the list: "Shared with AimHuge · 2 computers have it · 1 waiting".
+  if (status.shared && vault.shared && holders?.length) return <HoldersLine vault={vault} holders={holders} onSent={reload} notify={notify} />;
+  return <ActionLine vault={vault} status={status} notify={notify} />;
+}
+
+// The line with its next step: Push or Accept in place, Send to… in place, or Settings → Secrets on the vault.
+function ActionLine({ vault, status, notify }: { vault: VaultSummary; status: VaultStatus; notify: (err: unknown) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const action = inPlace(vault, status);
   const send = sendInPlace(vault, status);
-  const onClick = async () => {
-    if (send) {
-      setSending(true);
-      return;
-    }
-    if (!action) {
-      openSecretsSettings(vault.id);
-      return;
-    }
-    setBusy(true);
-    try {
-      const text = await action.run();
-      if (text) notify(new Error(text));
-    } catch (err) {
-      notify(err);
-    } finally {
-      setBusy(false);
-    }
+  const onClick = () => {
+    if (send) setSending(true);
+    else if (!action) openSecretsSettings(vault.id);
+    else void runInPlace(action, setBusy, notify);
   };
   return (
     <>
       <button
         type="button"
         disabled={busy}
-        onClick={() => void onClick()}
+        onClick={onClick}
         title={action?.title ?? "Open Settings → Secrets on this vault"}
         className={`flex w-full items-center gap-1 px-1.5 pt-0.5 text-left text-[10.5px] leading-snug ${status.tone === "accent" ? "text-accent" : "text-faint"} hover:text-ink disabled:opacity-60`}
       >

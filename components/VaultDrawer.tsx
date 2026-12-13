@@ -18,6 +18,7 @@ import { vaultsWithMatches } from "@/lib/vault-search";
 import Icon from "./Icon";
 import RemoveSecretDialog from "./RemoveSecretDialog";
 import { type RowAction } from "./SecretRow";
+import VaultArrivals from "./VaultArrivals";
 import { VaultImportFor } from "./VaultImportFor";
 import { Note, ProjectFilter, SecretForm } from "./VaultParts";
 import VaultSearch from "./VaultSearch";
@@ -31,7 +32,7 @@ import { VaultSection, newSecret } from "./VaultSection";
 function noteWhenEmpty(overview: VaultOverview | null, error: string | null): string | null {
   if (error) return error;
   if (!overview) return "Opening the vault…";
-  if (!overview.vaults.length) return "Add a project to the board to keep its secrets here.";
+  if (!overview.vaults.length) return overview.arrivals?.length ? null : "Add a project to the board to keep its secrets here.";
   return null;
 }
 
@@ -68,6 +69,8 @@ export default function VaultDrawer({
   if (!bridge) return <Note>The vault lives in Weft&apos;s desktop app, where Electron keeps its key in the Keychain.</Note>;
   const note = noteWhenEmpty(overview, error);
   if (note || !overview) return <Note>{note}</Note>;
+  // Sent here for a repo with no project on this board: Set it up clones it first (lib/vault-arrival.ts).
+  const arrivals = <VaultArrivals arrivals={overview.arrivals} bridge={bridge} notify={notify} reload={reload} />;
   const all = overview.vaults;
   const filter = vaultFilter(project, pick);
   const inProject = filterVaults(all, filter);
@@ -83,6 +86,7 @@ export default function VaultDrawer({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {arrivals}
       <ProjectFilter vaults={all} value={filterValue} picked={pick?.top === project} onPick={(folder) => setPick({ top: project, folder })} />
       <RemoveFor actions={actions} />
       <VaultSearch query={query} onQuery={setQuery} />

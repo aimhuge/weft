@@ -10,7 +10,7 @@ export const SETTINGS_PAGES: { id: SettingsPage; label: string; hint: string }[]
   { id: "threads", label: "Threads", hint: "How new threads start and what they're told." },
   { id: "agents", label: "Agents", hint: "Who your threads are: what each one is told, the skills it gets, and each project's default." },
   { id: "security", label: "Security", hint: "What threads may do without asking, and how long your sign-ins last." },
-  { id: "secrets", label: "Secrets", hint: "Each project's 🔐 vault: sharing, its Macs, the recovery key, env files and the event log." },
+  { id: "secrets", label: "Secrets", hint: "Each project's 🔐 vault: sharing, who has it, the recovery key, env files and the event log." },
   { id: "automations", label: "Automations", hint: "Skills that run on their own." },
   { id: "shortcuts", label: "Shortcuts", hint: "Keys for the board's global actions." },
   { id: "accounts", label: "Accounts", hint: "Your Weft account and the CLIs' logins." },

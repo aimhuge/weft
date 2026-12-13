@@ -246,7 +246,7 @@ const simplifiedChineseBase: Readonly<Record<string, string>> = {
   "folders allow read outside": "文件夹 允许 读取 外部",
   "token expire blastcp": "令牌 过期 登录",
   "keychain audit vault secrets log": "钥匙串 审计 保险库 密钥 日志",
-  "secrets vault share join devices recovery key import locate env files event log": "密钥 保险库 共享 加入 设备 恢复密钥 导入 定位 环境文件 事件日志",
+  "secrets vault share join devices computers who has it send to recovery key import locate env files event log": "密钥 保险库 共享 加入 设备 电脑 谁有 发送 恢复密钥 导入 定位 环境文件 事件日志",
   "dashboards pane notes": "仪表盘 面板 备注",
   "analytics telemetry privacy": "统计 分析 遥测 隐私",
   "skill rules trigger": "技能 规则 触发",

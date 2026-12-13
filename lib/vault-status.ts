@@ -7,7 +7,8 @@ import type { PushLocalResult, VaultSummary } from "./vault-view";
 // push: the action is Push (this Mac's values the team's vault has none for), run in place, not in Settings.
 // send: the action is Send to…, opened in place (a Mac you or a teammate just signed in to can get this vault).
 // accept: the action is Accept (another Mac sent this vault here), run in place with Touch ID, not in Settings.
-export type VaultStatus = { text: string; action: string | null; tone: "quiet" | "accent"; push?: true; accept?: true; send?: true };
+// shared: the plain shared line, where the drawer puts who has it (components/VaultStatusLine.tsx) in place of the key version.
+export type VaultStatus = { text: string; action: string | null; tone: "quiet" | "accent"; push?: true; accept?: true; send?: true; shared?: true };
 
 // A removed or unregistered Mac can't act on anything vaultStatus says, so its standing comes first.
 function deviceStatus(hint: VaultSummary["joinHint"]): VaultStatus | null {
@@ -33,7 +34,7 @@ function sharedStatus(shared: NonNullable<VaultSummary["shared"]>, localOnly: nu
   const who = `Shared with ${shared.org.name || "a workspace"}`;
   if (localOnly) return { text: `${who} · ${localOnly} only on this Mac`, action: "Push", tone: "accent", push: true };
   if (sendable.length) return { text: `${sendable.length === 1 ? sendable[0] : `${sendable.length} Macs`} can get it`, action: "Send to…", tone: "accent", send: true };
-  return { text: `${who} · key v${shared.keyVersion}`, action: "Send to…", tone: "quiet" };
+  return { text: `${who} · key v${shared.keyVersion}`, action: "Send to…", tone: "quiet", shared: true };
 }
 
 // The toast after Push: what went up, and what a teammate had filled first. null when there's nothing to say.

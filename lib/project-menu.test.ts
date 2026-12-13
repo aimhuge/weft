@@ -12,7 +12,7 @@ const item = (id: string, s: Partial<ProjectMenuState> = {}) =>
 describe("projectMenu", () => {
   it("offers every action, named for the project, with keys", () => {
     expect(ids({})).toEqual([
-      "new", "reveal", "editor", "terminal", "github", "copy-path", "add-folder", "secrets", "services", "changelog", "share", "sync", "run-here", "run-worker", "pin", "hide", "archive-done", "stop-running",
+      "new", "reveal", "editor", "terminal", "github", "copy-path", "add-folder", "secrets", "share-secrets", "services", "changelog", "share", "sync", "run-here", "run-worker", "pin", "hide", "archive-done", "stop-running",
     ]);
     expect(item("new")).toEqual({ id: "new", label: "New Thread in weft", accelerator: "N" });
   });

@@ -94,6 +94,28 @@ describe("useTeamBoard, read on events", () => {
   });
 });
 
+describe("useTeamBoard, after failed reads", () => {
+  it("slows its fallback read with each failure in a row, and goes back to pace after a good one", async () => {
+    fetchMock.mockImplementation(() => json({ signedIn: true, cards: [card("a")], asOf: "t1" }));
+    const { unmount } = renderHook(() => useTeamBoard());
+    await settle();
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(() => json({ error: "quota" }, 402));
+    await act(async () => vi.advanceTimersByTimeAsync(TEAM_POLL_MS));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // One failure: twice the pace before the next try.
+    await act(async () => vi.advanceTimersByTimeAsync(TEAM_POLL_MS * 2 - 1));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockImplementation(() => json({ signedIn: true, cards: [card("a")], asOf: "t1" }));
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // That one worked: back to the normal pace.
+    await act(async () => vi.advanceTimersByTimeAsync(TEAM_POLL_MS));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    unmount();
+  });
+});
+
 describe("useTeamBoard", () => {
   it("reads the whole board, then only what changed since, merged", async () => {
     fetchMock.mockReturnValueOnce(json({ signedIn: true, cards: [card("a"), card("b")], asOf: "t1" }));
@@ -135,11 +157,12 @@ describe("useTeamBoard", () => {
     expect(result.current.error).toBe("401 signed out");
     expect(result.current.cards.map((c) => c.id)).toEqual(["a"]);
     const kept = result.current;
+    // Each failure doubles the wait for the next fallback read (lib/poll-backoff.ts).
     fetchMock.mockReturnValueOnce(json({ error: "signed out" }, 401));
-    await act(async () => vi.advanceTimersByTimeAsync(TEAM_POLL_MS));
+    await act(async () => vi.advanceTimersByTimeAsync(TEAM_POLL_MS * 2));
     expect(result.current).toBe(kept);
     fetchMock.mockReturnValueOnce(json({ signedIn: true, cards: [], delta: true, asOf: "t2" }));
-    await act(async () => vi.advanceTimersByTimeAsync(TEAM_POLL_MS));
+    await act(async () => vi.advanceTimersByTimeAsync(TEAM_POLL_MS * 4));
     expect(result.current.error).toBeUndefined();
     expect(result.current.cards.map((c) => c.id)).toEqual(["a"]);
     unmount();

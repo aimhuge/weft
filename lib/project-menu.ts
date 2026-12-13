@@ -11,6 +11,7 @@ export type ProjectAction =
   | "github"
   | "copy-path"
   | "secrets"
+  | "share-secrets"
   | "services"
   | "changelog"
   | "share"
@@ -79,6 +80,7 @@ const KEYS: Record<string, string> = {
   github: "G",
   "copy-path": "C",
   secrets: "K",
+  "share-secrets": "V",
   services: "D",
   changelog: "L",
   share: "S",
@@ -146,6 +148,8 @@ export function projectMenu(name: string, s: ProjectMenuState): MenuItem[] {
     ...(s.folders ?? []).map((f) => ({ id: `remove-folder:${f}`, label: `Remove ${base(f)}`, detail: f })),
     SEPARATOR,
     { id: "secrets", label: "Secrets…" },
+    // The 🔐 vault's Share… dialog on this project's repo (lib/vault-ask.ts), Send to… your Macs and teammates inside it.
+    { id: "share-secrets", label: "Share Secrets…" },
     { id: "services", label: "Dev Servers…" },
     { id: "changelog", label: "Changelog…" },
     SEPARATOR,

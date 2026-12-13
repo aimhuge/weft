@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // Settings → Secrets (docs/architecture/secrets.md, "The drawer and Settings → Secrets"): what moved out of the 🔐
-// drawer. Env files (Import… with the .env.local offer, Locate…), sharing (Share…, Ask to join, the Macs asking, the
-// recovery key), the event log, and the Keychain log.
-import { render, screen, waitFor } from "@testing-library/react";
+// drawer. A list of vaults, one open at a time: env files (Import… with the .env.local offer, Locate…), sharing (Share…,
+// Ask to join, the computers asking, the recovery key), who has it with Send to…, the event log, and the Keychain log.
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ImportScan, VaultBridge, VaultOverview, VaultSummary } from "@/lib/vault-view";
@@ -35,10 +35,13 @@ function bridge(over: Record<string, unknown> = {}) {
   return { overview: vi.fn(), scan: vi.fn(), import: vi.fn(), reveal: vi.fn(), copy: vi.fn(), set: vi.fn(), copyTo: vi.fn(), remove: vi.fn(), lock: vi.fn(), locate: vi.fn(), share: vi.fn(() => Promise.resolve({})), ...over };
 }
 
-function setup(list: VaultSummary[] = [vault()], b: Record<string, unknown> | null = bridge(), extra: Partial<VaultOverview> = {}) {
+// Renders the page with the vault `open` already open, as the drawer's status line or a search hit opens it; null
+// leaves the list of vaults.
+function setup(list: VaultSummary[] = [vault()], b: Record<string, unknown> | null = bridge(), extra: Partial<VaultOverview> = {}, open: string | null = list[0]?.id ?? null) {
   const reload = vi.fn(() => Promise.resolve());
   const overview: VaultOverview = { unlocked: false, vaults: list, orgs: [ORG], ...extra };
   vaults.current = { bridge: b as unknown as VaultBridge, overview, error: null, reload };
+  if (open) openSecretsSettings(open);
   render(<SettingsSecretsPage />);
   return { b: b as ReturnType<typeof bridge>, reload };
 }
@@ -141,13 +144,62 @@ describe("Settings → Secrets", () => {
     expect(screen.getByText("shown before")).toBeInTheDocument();
   });
 
-  it("offers Ask to join, the Macs asking, and why there's no join", () => {
+  it("offers Ask to join, the computers asking, and why there's no join, one vault at a time", async () => {
     const join = { vaultId: "v1", orgId: "o1", repo: "o/web", state: "none" as const, fingerprint: "ab:cd" };
     const requests = [{ id: "p1", person: "Sam", deviceName: "m1mini", fingerprint: "ff:ee" }];
-    setup([vault({ join }), vault({ id: "github:o/api", label: "o/api", requests, shared }), vault({ id: "github:o/x", label: "o/x", joinHint: "none" })], bridge({ requestJoin: vi.fn(), join: vi.fn(), deviceGrant: vi.fn(), deviceDecline: vi.fn() }));
+    const list = [vault({ join }), vault({ id: "github:o/api", label: "o/api", folder: "/dev/api", requests, shared }), vault({ id: "github:o/x", label: "o/x", folder: "/dev/x", joinHint: "none" })];
+    setup(list, bridge({ requestJoin: vi.fn(), join: vi.fn(), deviceGrant: vi.fn(), deviceDecline: vi.fn() }));
     expect(screen.getByRole("button", { name: "Ask to join" })).toBeInTheDocument();
+    expect(screen.queryByText(/Sam asks to add m1mini/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /All vaults/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^api/ }));
     expect(screen.getByText(/Sam asks to add m1mini/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /All vaults/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^x/ }));
     expect(screen.getByText(/Not shared yet/)).toBeInTheDocument();
+  });
+
+  it("lists every vault with its repo, count, sharing, who has it and blanks, and opens one", async () => {
+    const holders = vi.fn(() =>
+      Promise.resolve([
+        { id: "d1", name: "Weft on m5air.local", platform: "darwin", person: "Me", mine: true, state: "has", at: null, grantedBy: null },
+        { id: "d2", name: "Weft on m1mini", platform: "darwin", person: "Me", mine: true, state: "sent", at: null, grantedBy: "Weft on m5air.local" },
+      ]),
+    );
+    setup([vault({ folder: "/dev/web-app" }), vault({ id: "github:o/api", label: "o/api", folder: "/dev/api", shared, secrets: [] })], bridge({ holders }), {}, null);
+    const rows = screen.getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("web-app");
+    expect(rows[0]).toHaveTextContent("o/web");
+    expect(rows[0]).toHaveTextContent("2 secrets");
+    expect(rows[0]).toHaveTextContent("⚠ 1 blank");
+    expect(rows[0]).toHaveTextContent("On this computer only");
+    expect(await screen.findByText("Shared with Acme · 1 computer has it · 1 waiting")).toBeInTheDocument();
+    expect(holders).toHaveBeenCalledWith("v1");
+    expect(screen.queryByRole("heading", { name: "o/web" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^web-app/ }));
+    expect(screen.getByRole("heading", { name: "o/web" })).toBeInTheDocument();
+  });
+
+  it("shows who has a shared vault, with Send to… right there", async () => {
+    const holders = vi.fn(() =>
+      Promise.resolve([
+        { id: "d2", name: "Weft on m1mini", platform: "darwin", person: "Me", mine: true, state: "sent", at: "2026-12-13T11:24:52Z", grantedBy: "Weft on MacBook-Air-3.local" },
+        { id: "d3", name: "Weft on Nuka-Cola", platform: "win32", person: "Utsho", mine: false, state: "asked", at: null, grantedBy: null },
+      ]),
+    );
+    const sendTargets = vi.fn(() => Promise.resolve([]));
+    setup([vault({ shared })], bridge({ holders, sendTargets, sendTo: vi.fn() }));
+    expect(await screen.findByText("m1mini")).toBeInTheDocument();
+    expect(screen.getByText("Sent, not accepted yet")).toBeInTheDocument();
+    expect(screen.getByText(/sent .* by MacBook-Air-3/)).toBeInTheDocument();
+    expect(screen.getByText("Nuka-Cola")).toBeInTheDocument();
+    expect(screen.getByText("Asked to join")).toBeInTheDocument();
+    expect(screen.getByText("2 waiting")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send to…" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(holders).toHaveBeenCalledTimes(2));
   });
 
   it("opens the share dialog on the vault a weft://secrets?share=1 link asked for", async () => {
@@ -159,11 +211,12 @@ describe("Settings → Secrets", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
-  it("brings the vault the drawer's ⚙ asked for into view", () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    openSecretsSettings("github:o/web");
-    setup();
-    expect(scroll).toHaveBeenCalled();
+  it("opens the vault the drawer asked for, and moves to another asked for while open", async () => {
+    setup([vault(), vault({ id: "github:o/api", label: "o/api", folder: "/dev/api" })], bridge(), {}, "github:o/api");
+    expect(screen.getByRole("heading", { name: "o/api" })).toBeInTheDocument();
+    act(() => openSecretsSettings("github:o/web"));
+    expect(screen.getByRole("heading", { name: "o/web" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /All vaults/ }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 });

@@ -27,6 +27,7 @@ const { listOrgs } = require("./vault-shared-meta.cjs");
 const { createTeamUpkeep } = require("./vault-team-link.cjs");
 const { vaultRow, showNotice, teamContext, linkAndUpkeep } = require("./vault-overview.cjs");
 const { createIncoming } = require("./vault-incoming.cjs");
+const { arrivalsHere, reposOf } = require("./vault-arrivals.cjs");
 const { teamVaults } = require("./vault-team.cjs");
 const { intakeTeam } = require("./vault-intake-team.cjs");
 const { accessToken } = require("./vault-rotate.cjs");
@@ -80,7 +81,9 @@ function createVault({ dataDir, safeStorage, sodium, prompt, clipboard, run = gi
   const upkeep = createTeamUpkeep({ dir: vaultDir, accountClient, sharedApi, notifyUser, onChange });
   // A vault another Mac sent here: a notification once a launch, and Realtime so it shows without a refocus.
   const devicePublicKey = () => loadDeviceKey({ dir: dataDir, safeStorage, crypto: sodium }).publicKey;
-  const incoming = createIncoming({ dir: vaultDir, accountClient, notifyUser, onChange, lookup: () => teamVaults({ accountClient, publicKey: devicePublicKey }) });
+  // The repos the board's projects are clones of, from the last overview: a vault sent here for any other repo is an arrival.
+  let placed = null;
+  const incoming = createIncoming({ dir: vaultDir, accountClient, notifyUser, onChange, lookup: () => teamVaults({ accountClient, publicKey: devicePublicKey }), placed: () => placed });
 
   // A shared vault's recovery key (electron/vault-recovery.cjs). The vault's key is read from this
   // device's file and unwrapped here, in main; the words are made here too. A re-show is a fresh key:
@@ -195,8 +198,6 @@ function createVault({ dataDir, safeStorage, sodium, prompt, clipboard, run = gi
       // This Mac's standing and the team's vaults, asked even with no workspaces so the drawer can say why there's no
       // "Ask to join" (joinHint).
       const { device, team } = await teamContext({ mac, accountClient, publicKey: devicePublicKey });
-      incoming.check(team);
-      incoming.watch();
       for (const folder of folders) {
         const { id, label } = await idOf(folder);
         const found = seen.get(id);
@@ -210,7 +211,12 @@ function createVault({ dataDir, safeStorage, sodium, prompt, clipboard, run = gi
       }
       // A repo a team linked is that team's: "Shared with <team>" in the drawer, and the share offered to any member.
       await linkAndUpkeep({ accountClient, vaults: [...seen.values()], orgs, team, upkeep, folder: folders[0] });
-      return { vaults: [...seen.values()], unlocked: unlock.unlocked(), orgs, device };
+      // Sent here for a repo with no project on the board: the drawer's Set it up (electron/vault-arrivals.cjs).
+      placed = reposOf(seen.keys());
+      incoming.check(team);
+      incoming.watch();
+      const arrivals = arrivalsHere({ joins: team.joins, placed, dir: vaultDir });
+      return { vaults: [...seen.values()], unlocked: unlock.unlocked(), orgs, device, ...(arrivals.length && { arrivals }) };
     },
 
     // The import preview: every name in the project's .env files against the vault. Tails only.

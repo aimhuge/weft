@@ -2,6 +2,8 @@ import type { KeychainBridge } from "./keychain-audit-types";
 import type { MenuItem } from "./card-menu";
 import type { AccountStatus, RepoShareResult, VaultDeviceRequest, VaultSendResult, VaultSendTarget, VaultJoin, VaultJoinHint, VaultLinked, VaultOrg, VaultShared } from "./vault-shared";
 import type { ImportScan } from "./vault-import";
+import type { VaultArrival } from "./vault-arrival";
+import type { VaultHolder } from "./vault-holders";
 
 export type { VaultDeviceRequest, VaultJoin, VaultJoinHint, VaultOrg, VaultShared };
 // The .env import's shape and the preview's rules (lib/vault-import.ts). Re-exported here so the
@@ -80,6 +82,9 @@ export interface VaultOverview {
   orgs?: VaultOrg[];
   // This Mac's standing with the account (electron/device-standing.cjs). Missing in older shells.
   device?: DeviceStanding;
+  // Vaults another computer sent here for a repo with no project on this board: the drawer's Set it up
+  // (electron/vault-arrivals.cjs, lib/vault-arrival.ts). Missing when there are none, and in older shells.
+  arrivals?: VaultArrival[];
 }
 
 // registered, revoked (removed in Settings → Devices), unregistered (registering failed, with why), signed-out, or
@@ -145,6 +150,8 @@ export interface VaultBridge extends KeychainBridge {
   // Send to…: the Macs this vault (or, before it's shared, the workspace) can go to, and the send. Missing in older shells.
   sendTargets?(orgId: string, vaultId?: string | null): Promise<VaultSendTarget[]>;
   sendTo?(vaultId: string, orgId: string, deviceIds: string[]): Promise<VaultSendResult>;
+  // Who has it: the computers holding a shared vault's key and where each stands. Missing in older shells.
+  holders?(vaultId: string): Promise<VaultHolder[]>;
   // Your own Macs (electron/vault-account.cjs): iCloud Keychain or the email path, and the confirm email. Missing in older shells.
   accountStatus?(): Promise<AccountStatus>;
   confirmMac?(): Promise<{ sentTo: string | null }>;

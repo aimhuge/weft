@@ -8,6 +8,8 @@
 import { useUiText } from "@/lib/ui-language";
 import { useEffect, useId, useRef, useState } from "react";
 import { searchSettings, type SettingsHit } from "@/lib/settings-search";
+import { vaultHits } from "@/lib/settings-search-vaults";
+import { useSearchVaults } from "@/lib/use-search-vaults";
 import Icon from "./Icon";
 
 export default function SettingsSearch({ onPick }: { onPick: (hit: SettingsHit) => void }) {
@@ -17,8 +19,10 @@ export default function SettingsSearch({ onPick }: { onPick: (hit: SettingsHit) 
   const [focused, setFocused] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const hits = searchSettings(query, 8, t);
   const open = focused && query.trim() !== "";
+  // The vaults, by project, repo, secret name or the sharing words, once the box is first used (names only).
+  const vaults = useSearchVaults(open);
+  const hits = searchSettings(query, 8, t, (words) => vaultHits(words, vaults));
 
   useEffect(() => {
     const focus = () => {
@@ -97,7 +101,7 @@ export default function SettingsSearch({ onPick }: { onPick: (hit: SettingsHit) 
           {hits.length === 0 && <li className="px-2.5 py-2 text-[12.5px] text-faint">{t("No setting matches")} “{query.trim()}”</li>}
           {hits.map((hit, i) => (
             <li
-              key={`${hit.page}:${hit.title ?? ""}`}
+              key={`${hit.page}:${hit.vault ?? ""}:${hit.title ?? ""}`}
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
@@ -112,10 +116,10 @@ export default function SettingsSearch({ onPick }: { onPick: (hit: SettingsHit) 
               }`}
             >
               <span className="flex items-baseline justify-between gap-2">
-                <span className="min-w-0 truncate text-ink">{t(hit.title ?? hit.pageLabel)}</span>
-                <span className="shrink-0 text-[11px] text-faint">{t(hit.title ? hit.pageLabel : "Page")}</span>
+                <span className="min-w-0 truncate text-ink">{hit.vault ? hit.title : t(hit.title ?? hit.pageLabel)}</span>
+                <span className="shrink-0 text-[11px] text-faint">{hit.vault ? `🔐 ${t("Vault")}` : t(hit.title ? hit.pageLabel : "Page")}</span>
               </span>
-              <span className="line-clamp-2 text-[11.5px] leading-snug text-muted">{t(hit.hint)}</span>
+              <span className="line-clamp-2 text-[11.5px] leading-snug text-muted">{hit.vault ? hit.hint : t(hit.hint)}</span>
             </li>
           ))}
         </ul>

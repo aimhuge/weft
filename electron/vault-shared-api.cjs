@@ -13,6 +13,7 @@
 //   pushLocal     Push: this Mac's values a shared vault has none for go up, after one Touch ID naming them.
 //   sendTargets   the Macs this vault can be sent to: your other Macs, and an admin's teammates' (electron/vault-send.cjs).
 //   sendTo        seal the vault key to the picked Macs after one Touch ID; they only accept.
+//   holders       who has it: the computers holding its key and where each stands (electron/vault-holders.cjs).
 //
 // The key is read from the vault store, passed to the wrap, and dropped. It is never written to a
 // file, a log, a request or an IPC payload. The server only ever sees the sealed box.
@@ -28,6 +29,7 @@ const { createAccountVaults } = require("./vault-account.cjs");
 const { sealInvitations } = require("./vault-invitation.cjs");
 const { receiveAccountGrants } = require("./vault-account-receive.cjs");
 const { createKeychain } = require("./account-key.cjs");
+const { listHolders } = require("./vault-holders.cjs");
 
 /** @typedef {{ name: string, environment: string, ciphertext?: string, nonce?: string, keyVersion?: number, hint?: string }} Secret */
 
@@ -83,6 +85,8 @@ function createSharedApi({ readVault, readServerVault, readRepoVault, device, so
     sealTrusted,
     sealInvitations: ({ accountClient }) => sealInvitations({ accountClient, device, sodium, readServerVault }),
     ...createSend({ readServerVault, device, sodium, prompt }),
+    /** @param {{ vaultId: string, accountClient: any }} opts */
+    holders: ({ vaultId, accountClient }) => listHolders({ db: accountClient?.supabase, vaultId }),
     /** @param {{ accountClient: any }} opts */
     async accountUpkeep({ accountClient }) {
       const status = await accountFor(accountClient).upkeep();
@@ -260,6 +264,7 @@ function sharedHandlers(shared, token) {
     sealTrusted: call("sealTrusted"),
     sendTargets: call("sendTargets"),
     sendTo: call("sendTo"),
+    holders: call("holders"),
     accountStatus: call("accountStatus"),
     confirmMac: call("confirmMac", () => ({ token: token() })),
     rotate: call("rotate", () => ({ token: token() })),

@@ -4,6 +4,7 @@ import { useUiText } from "@/lib/ui-language";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { boardMode, showBacklog, showProgress } from "@/lib/board-prefs";
 import { api } from "@/lib/client";
+import { openSecretsSettings } from "@/lib/secrets-settings";
 import { pageInfo, rememberPage, rememberedPage, SETTINGS_PAGES, type SettingsPage } from "@/lib/settings-nav";
 import { computeDirty, initialSettingsForm, settingsDirtyPages, settingsPatch, type SettingsForm } from "@/lib/settings-form";
 import { useSettingsBackdrop } from "@/lib/use-scene";
@@ -258,7 +259,9 @@ export default function SettingsDialog({ onClose }: { onClose: () => void }) {
               <SettingsSearch
                 onPick={(hit) => {
                   setPage(hit.page);
-                  if (hit.title) jump(hit.title);
+                  // A vault opens on Settings → Secrets (lib/secrets-settings.ts) instead of jumping to a section.
+                  if (hit.vault) openSecretsSettings(hit.vault);
+                  else if (hit.title) jump(hit.title);
                 }}
               />
             </div>

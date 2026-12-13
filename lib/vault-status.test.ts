@@ -30,7 +30,7 @@ describe("vaultStatus", () => {
   });
 
   it("names the workspace and key of a shared vault", () => {
-    expect(vaultStatus(v({ shared }))).toEqual({ text: "Shared with Acme · key v2", action: "Send to…", tone: "quiet" });
+    expect(vaultStatus(v({ shared }))).toEqual({ text: "Shared with Acme · key v2", action: "Send to…", tone: "quiet", shared: true });
     expect(vaultStatus(v({ shared: { ...shared, org: { ...shared.org, name: "" } } }))?.text).toBe("Shared with a workspace · key v2");
   });
 

@@ -81,4 +81,37 @@ describe("VaultStatusLine", () => {
     const { container } = render(<VaultStatusLine vault={vault({ shared: undefined, id: "folder:/w" })} />);
     expect(container.innerHTML).toBe("");
   });
+
+  it("says who has a shared vault, and opens the list with Send to… there", async () => {
+    const holders = vi.fn(() =>
+      Promise.resolve([
+        { id: "a", name: "Weft on MacBook-Air-3.local", platform: "darwin", person: "Me", mine: true, state: "has" as const, at: null, grantedBy: null },
+        { id: "b", name: "Weft on m1mini", platform: "darwin", person: "Me", mine: true, state: "has" as const, at: null, grantedBy: "Weft on MacBook-Air-3.local" },
+        { id: "c", name: "Nuka-Cola", platform: "win32", person: "Utsho", mine: false, state: "sent" as const, at: null, grantedBy: "Weft on m1mini" },
+      ]),
+    );
+    const sendTargets = vi.fn(() => Promise.resolve([]));
+    withBridge({ holders, sendTargets, sendTo: vi.fn() });
+    render(<VaultStatusLine vault={vault()} />);
+    expect(await screen.findByText("2 computers have it · 1 waiting")).toBeTruthy();
+    expect(screen.getByText("Shared with Acme ·")).toBeTruthy();
+    expect(holders).toHaveBeenCalledWith("v1");
+    fireEvent.click(screen.getByText("2 computers have it · 1 waiting"));
+    expect(await screen.findByText("Who has o/web")).toBeTruthy();
+    expect(screen.getByText("Nuka-Cola")).toBeTruthy();
+    expect(screen.getByText("Utsho · sent by m1mini")).toBeTruthy();
+    expect(openSecretsSettings).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Send to…" }));
+    await waitFor(() => expect(sendTargets).toHaveBeenCalledWith("o1", "v1"));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(holders).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+    await waitFor(() => expect(screen.queryByText("Who has o/web")).toBeNull());
+  });
+
+  it("keeps the key version when nobody's holders can be read", async () => {
+    withBridge({ holders: vi.fn(() => Promise.reject(new Error("offline"))) });
+    render(<VaultStatusLine vault={vault()} />);
+    expect(await screen.findByText("Shared with Acme · key v2")).toBeTruthy();
+  });
 });

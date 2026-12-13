@@ -22,11 +22,18 @@ function newIncoming({ joins, told, opened }) {
   return fresh;
 }
 
-// The notification's words.
-function incomingNotice(fresh) {
+// The notification's words. A vault for a repo with no board project here (`unplaced`, lower case) says Set it up: the
+// drawer's line for it clones the repo first (electron/vault-arrivals.cjs).
+function incomingNotice(fresh, unplaced = new Set()) {
   if (!fresh.length) return null;
   const first = fresh[0];
-  const who = first.from?.device || first.from?.person || "Another Mac";
+  const sender = first.from?.device || first.from?.person;
+  if (fresh.every((j) => unplaced.has(String(j.repo).toLowerCase()))) {
+    const who = sender || "Another computer";
+    const body = fresh.length === 1 ? `${who} sent ${first.repo} to this computer. Open 🔐 to set it up: Weft clones it and brings in its secrets.` : `${fresh.length} projects were sent to this computer. Open 🔐 to set them up.`;
+    return { title: "🔐 A project was sent to this computer", body };
+  }
+  const who = sender || "Another Mac";
   const body = fresh.length === 1 ? `${who} shared ${first.repo} with this Mac. Open 🔐 to accept.` : `${fresh.length} vaults were shared with this Mac. Open 🔐 to accept them.`;
   return { title: "🔐 A vault was sent to this Mac", body };
 }
@@ -35,15 +42,20 @@ function incomingNotice(fresh) {
  * Tells the user about vaults sent here, from the overview's team lookup and from Realtime.
  *
  * @param {{ dir: string, accountClient?: any, notifyUser: (n: { title: string, body: string }) => void, onChange: (folder: string) => void,
- *   lookup: () => Promise<{ joins: Map<string, VaultJoin> }> }} deps
+ *   lookup: () => Promise<{ joins: Map<string, VaultJoin> }>, placed?: () => Set<string> | null }} deps
+ *   placed: the repos (lower case) the board's projects are clones of, from the last overview; null before one ran.
  */
-function createIncoming({ dir, accountClient, notifyUser, onChange, lookup }) {
+function createIncoming({ dir, accountClient, notifyUser, onChange, lookup, placed }) {
   const told = new Set();
   const opened = (repo) => Boolean(sharedBlock({ dir, id: `github:${String(repo).toLowerCase()}` }));
   let channel = null;
   let retry = null;
+  // The repos sent here with no board project (the last overview's folders didn't include one), so the notice says Set it up.
   const check = (team) => {
-    const notice = incomingNotice(newIncoming({ joins: team.joins, told, opened }));
+    const fresh = newIncoming({ joins: team.joins, told, opened });
+    const known = placed?.();
+    const unplaced = new Set(known ? fresh.map((j) => String(j.repo).toLowerCase()).filter((r) => !known.has(r)) : []);
+    const notice = incomingNotice(fresh, unplaced);
     if (notice) notifyUser(notice);
     return Boolean(notice);
   };

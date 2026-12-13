@@ -106,6 +106,7 @@ const DOTTED: Record<string, string> = {
   "secret.filled": "filled in",
   "device.added": "added a device",
   "device.removed": "removed a device",
+  "device.adopted": "accepted it on a computer",
   "vault.rotated": "rotated the vault key",
   "vault.recovery_shown": "showed the recovery key",
 };

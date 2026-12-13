@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { apiFetch } from "./api-client";
+import { pollBackoff } from "./poll-backoff";
 import { useBoardEvents } from "./use-events";
 import type { ProjectWorker } from "./board-view";
 import type { Card, PermissionMode, QuestionReply } from "./types";
@@ -75,6 +76,8 @@ export function useWorkerBoard(): WorkerBoard {
     // A reload while a read is out starts a newer read: only the newest one draws and sets the next timer, so two
     // polling loops never run side by side.
     let latest = 0;
+    // Failed reads in a row: the fallback read slows down while they last (lib/poll-backoff.ts).
+    let failures = 0;
     const draw = (next: WorkerBoard) => {
       raw = next;
       settlePending(next.cards);
@@ -97,7 +100,9 @@ export function useWorkerBoard(): WorkerBoard {
         projects = merged.projects.length;
         draw(merged);
       }
-      timer = setTimeout(() => void tick(), projects && !allOnLines(raw?.projects ?? [], lineUp) ? BOARD_POLL_MS : IDLE_POLL_MS);
+      failures = next ? 0 : failures + 1;
+      const pace = projects && !allOnLines(raw?.projects ?? [], lineUp) ? BOARD_POLL_MS : IDLE_POLL_MS;
+      timer = setTimeout(() => void tick(), pollBackoff(failures, pace));
     };
     // A line up: that worker's cards whole, over it (one ask at a time per worker). Down: read now, and every few
     // seconds again.
