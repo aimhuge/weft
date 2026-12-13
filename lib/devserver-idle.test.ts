@@ -48,6 +48,7 @@ describe("idleStop", () => {
     dev.idleStop("nobody");
     await dev.startDev("a", "npm run dev", "/app");
     last().emit("exit", 0);
+    kill.mockClear(); // the exit itself ends what the leader left (lib/devserver.test.ts)
     dev.idleStop("a");
     expect(dev.runs.get("a")?.idleStopped).toBeUndefined();
     expect(kill).not.toHaveBeenCalled();

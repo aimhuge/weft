@@ -5,6 +5,7 @@ import { recordExplore } from "./explore";
 import { restartTarget, weftProcess } from "./restart-guard";
 import { devSecrets } from "./secret-run";
 import { getCard } from "./store";
+import { forgetGroup, ledgerFile, recordGroup } from "./dev-groups";
 import { isolatedPort, withPort } from "./worktree-port";
 import { runs, type Run } from "./devserver-runs";
 
@@ -16,6 +17,7 @@ export { runs, type Run };
 const g = globalThis as unknown as { __weftDevExit?: boolean };
 
 export const LOG_LIMIT = 4000;
+
 
 // A dev server busy compiling answers late, not never; a server that's down refuses at once, so this only waits on a hung one.
 const PROBE_TIMEOUT_MS = 5000;
@@ -55,6 +57,17 @@ export function idleStop(cardId: string) {
   signalGroup(run);
 }
 
+// The group's leader exited. Whatever it started is the server nobody can see or stop any more (the secret-env
+// leader dying left a `next dev` running under PID 1), so it goes too. The ledger keeps the group until it's gone,
+// so a group that outlives this server is reaped by the next one (lib/dev-groups.ts).
+function endOrphanedGroup(pgid: number) {
+  try {
+    process.kill(-pgid, "SIGTERM");
+  } catch {
+    forgetGroup(ledgerFile(), pgid);
+  }
+}
+
 function signalGroup(run: Run) {
   if (run.exited) return;
   // The shell leads a process group, so one signal takes down the server and whatever it spawned.
@@ -91,6 +104,14 @@ export async function startDev(cardId: string, command: string, cwd: string, tit
   ) as ChildProcessWithoutNullStreams;
   if (launch) child.stdin.end(launch.stdin);
   const run: Run = { child, command, cwd, ...(url && { url }), ...(title && { title }), startedAt: Date.now(), log: launch ? `With vault secrets: ${launch.names.join(", ")}\n` : note ? `${note}\n` : "", exited: false, failed: false };
+  watchRun(cardId, run, child);
+  runs.set(cardId, run);
+  void recordExplore("devserver");
+  return { url, port };
+}
+
+// Keeps the run's log and state in step with its process, and notes its process group in the ledger until it's gone.
+function watchRun(cardId: string, run: Run, child: ChildProcessWithoutNullStreams) {
   const collect = (chunk: Buffer) => {
     run.log = (run.log + chunk.toString()).slice(-LOG_LIMIT);
   };
@@ -100,13 +121,13 @@ export async function startDev(cardId: string, command: string, cwd: string, tit
     run.log += `\n${err.message}`;
     run.exited = run.failed = true;
   });
+  const pgid = child.pid;
+  if (pgid) recordGroup(ledgerFile(), { pgid, startedAt: run.startedAt, command: run.command, owner: process.pid });
   child.on("exit", (code) => {
     run.exited = true;
     run.failed = code !== 0 && code !== null && runs.get(cardId) === run;
+    if (pgid) endOrphanedGroup(pgid);
   });
-  runs.set(cardId, run);
-  void recordExplore("devserver");
-  return { url, port };
 }
 
 // Why a command can't start here, or null. Weft's own folder is the board itself: its dev script frees the board's

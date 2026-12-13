@@ -182,6 +182,22 @@ leaves a swapped-out server looking small. `top` costs ~0.4 s, so only an open d
 for every pid in one call, reused for 15 s. Over 3 GB (`HEAVY_KB`) the number is red; its tooltip says which measure it is.
 Idle state is folded into the row's second line ("idle 12m", "stopped after 30 idle min"), no new chrome.
 
+## When Weft restarts
+
+A server Weft started shouldn't outlive it, but the old exit hook (`process.on("exit")` in `lib/devserver.ts`) only
+runs on a clean exit. A hard kill, a crash, or Next's SIGTERM handler waiting forever on `server.close()` skipped it,
+and on 2026-12-13 a card's `next dev` (1.8 GB) lived on under PID 1 after a restart, its secret-env leader gone but
+its process group alive. `lib/dev-groups.ts` closes that:
+
+- **The ledger.** Each server's process group is noted in `~/.weft/dev-groups.json` (pgid, start time, command, and
+  the Weft server's pid as owner) when it starts.
+- **A leader that exits takes its group.** When the spawned leader (the secret-env wrapper or the launcher) exits,
+  the rest of its group gets SIGTERM: nothing can see or stop those processes once it's gone. The entry stays until
+  the group is empty.
+- **The next Weft reaps.** `instrumentation.ts` ends every ledger group whose owner is dead (SIGTERM, SIGKILL 3 s
+  later) before the board is served. A group whose leader pid now belongs to a newer process is left alone (its start
+  time doesn't match), and a group owned by another live Weft server on the same data folder is kept.
+
 ## Stopping one task
 
 Separately, every running row in the task strip has a ■ Stop (`app/api/cards/[id]/tasks/[taskId]/stop` →

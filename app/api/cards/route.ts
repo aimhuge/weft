@@ -9,6 +9,7 @@ import { startWorkerThread, type WorkerThreadInput } from "@/lib/worker-new-thre
 import { isWorkerProject } from "@/lib/worker-project";
 import { trackActivation } from "@/lib/activation";
 import { watchWorkerRun } from "@/lib/worker-refused";
+import { cardBrief } from "@/lib/card-brief";
 
 // The board's cards and worktree roots are the card.list verb (lib/host-api/card-list.ts); home is this Mac's own.
 export async function GET(req: Request) {
@@ -21,6 +22,9 @@ export async function GET(req: Request) {
   // One anonymous ping per day the board is open, for desktop retention (lib/activation.ts).
   void trackActivation("day");
   const { cards, roots } = await runVerb("card.list", undefined);
+  // ?brief=1 is for Electron main's tray and keep-working, which only ask what column each card is in: the full list
+  // is ~6 MB on a big board, and they asked for it several times a minute (lib/card-brief.ts).
+  if (new URL(req.url).searchParams.has("brief")) return Response.json({ cards: cards.map(cardBrief) });
   return Response.json({ cards, home: os.homedir(), roots });
 }
 

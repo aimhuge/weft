@@ -5,7 +5,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BrowserState, ShellBridge } from "./client";
 import type { Card, Column } from "./types";
-import { useDesktopBridge } from "./use-desktop-bridge";
+import { useDesktopBridge, waitingKey } from "./use-desktop-bridge";
 
 const closed: BrowserState = {
   visible: false,
@@ -167,5 +167,26 @@ describe("useDesktopBridge in the desktop app", () => {
     expect(bridge.setBadge).toHaveBeenLastCalledWith(2);
     rerender({ cards: [] });
     expect(bridge.setBadge).toHaveBeenLastCalledWith(0);
+  });
+
+  it("re-badges only when the waiting cards change, not on every card event", () => {
+    const { bridge } = installBridge();
+    const waiting = card("a", "needs_you");
+    const { rerender } = renderHook(({ cards }) => useDesktopBridge(closed, null, cards), {
+      initialProps: { cards: [waiting, card("b")] },
+    });
+    expect(bridge.setBadge).toHaveBeenCalledTimes(1);
+    rerender({ cards: [{ ...waiting }, { ...card("b"), lastLine: "still going" }] });
+    expect(bridge.setBadge).toHaveBeenCalledTimes(1);
+    rerender({ cards: [{ ...waiting, title: "Renamed" }, card("b")] });
+    expect(bridge.setBadge).toHaveBeenCalledTimes(2);
+    expect(bridge.setBadge).toHaveBeenLastCalledWith(1);
+  });
+});
+
+describe("waitingKey", () => {
+  it("lists the waiting cards' ids and titles, one line each", () => {
+    expect(waitingKey([card("a", "needs_you"), card("b"), { ...card("c", "needs_you"), title: "two\nlines" }])).toBe(`a ${card("a").title}\nc two lines`);
+    expect(waitingKey([])).toBe("");
   });
 });

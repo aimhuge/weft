@@ -297,7 +297,8 @@ function createMenus({ APP_NAME, ASSETS, COPILOT_SHORTCUT, mac, pane, getWin, ge
     const server = getServer();
     if (!server) return;
     try {
-      const { cards } = await (await fetch(`${server.url}/api/cards`, READ_HEADERS)).json();
+      // The brief list (id, title, column): the full one is megabytes on a big board.
+      const { cards } = await (await fetch(`${server.url}/api/cards?brief=1`, READ_HEADERS)).json();
       updateTray(cards.filter((card) => card.column === "needs_you"));
     } catch {}
   }

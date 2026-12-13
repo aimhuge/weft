@@ -38,6 +38,13 @@ export async function flushPostHogLogs() {
 }
 
 export async function register() {
+  // Card dev servers a previous Weft left running (a crash, a hard kill, a restart that skipped the exit hook) end
+  // before this one serves the board (lib/dev-groups.ts). Never on Vercel, which starts no dev servers.
+  if (process.env.NEXT_RUNTIME === "nodejs" && !process.env.VERCEL) {
+    const { ledgerFile, reapLeftovers } = await import("@/lib/dev-groups");
+    const reaped = reapLeftovers(ledgerFile());
+    if (reaped.length) console.log(`[weft] ended ${reaped.length} dev server(s) a previous run left behind: ${reaped.map((g) => g.command).join(", ")}`);
+  }
   // Keep this provider dedicated to the purpose-written PostHog log lines above.
   // The packaged server ends when Electron is gone, with its CLIs (lib/parent-watch.ts).
   if (process.env.NEXT_RUNTIME === "nodejs" && (process.env.WEFT_PARENT_PID || process.env.ELECTRON_RUN_AS_NODE)) {

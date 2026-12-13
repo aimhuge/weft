@@ -111,10 +111,19 @@ function clip(text: string) {
   return text.length > MAX_PROMPT_CHARS ? text.slice(0, MAX_PROMPT_CHARS) : text;
 }
 
-async function indexSession(db: DatabaseSync, sessionId: string, file: string) {
-  const stat = await fs.promises.stat(file);
+// The checks below are sync on purpose: refresh runs them over thousands of files a minute, and an async stat made
+// thousands of promises a minute, each keeping its creation stack under `next dev`'s async debug info. On 2026-12-13
+// that was Weft's server heap growing ~10 MB a minute. A stat is microseconds; only a file that changed is read async.
+
+// A session file's stat when it changed since it was indexed, else null.
+function staleSession(db: DatabaseSync, file: string): fs.Stats | null {
+  const stat = fs.statSync(file);
   const known = db.prepare("SELECT pos, mtime FROM sources WHERE path = ?").get(file) as { pos: number; mtime: number } | undefined;
-  if (known && known.pos <= stat.size && known.mtime === stat.mtimeMs) return;
+  return known && known.pos <= stat.size && known.mtime === stat.mtimeMs ? null : stat;
+}
+
+async function indexSession(db: DatabaseSync, sessionId: string, file: string, stat: fs.Stats) {
+  const known = db.prepare("SELECT pos, mtime FROM sources WHERE path = ?").get(file) as { pos: number; mtime: number } | undefined;
   const reset = !known || known.pos > stat.size;
   const rows: Row[] = [];
   const pos = await readLines(file, reset ? 0 : known.pos, stat.size, (line) => {
@@ -131,10 +140,14 @@ async function indexSession(db: DatabaseSync, sessionId: string, file: string) {
 }
 
 // A thread Weft runs keeps its prompts in ~/.weft/threads/<id>.json, rewritten whole on every change.
-async function indexThread(db: DatabaseSync, cardId: string, file: string) {
-  const stat = await fs.promises.stat(file);
+// A thread file's stat when it changed since it was indexed, else null.
+function staleThread(db: DatabaseSync, file: string): fs.Stats | null {
+  const stat = fs.statSync(file);
   const known = db.prepare("SELECT mtime FROM sources WHERE path = ?").get(file) as { mtime: number } | undefined;
-  if (known?.mtime === stat.mtimeMs) return;
+  return known?.mtime === stat.mtimeMs ? null : stat;
+}
+
+async function indexThread(db: DatabaseSync, cardId: string, file: string, stat: fs.Stats) {
   const rows: Row[] = [];
   try {
     const items = JSON.parse(await fs.promises.readFile(file, "utf8")) as { kind?: string; text?: string; at?: number }[];
@@ -145,10 +158,22 @@ async function indexThread(db: DatabaseSync, cardId: string, file: string) {
   store(db, file, `card:${cardId}`, 0, stat.mtimeMs, rows, true);
 }
 
+// A file gone between the listing and its stat is skipped, said once in the log.
+function statOrLog(check: () => fs.Stats | null, name: string): fs.Stats | null {
+  try {
+    return check();
+  } catch (err) {
+    console.error(`Couldn't index ${name}:`, err);
+    return null;
+  }
+}
+
 async function refresh() {
   const db = open();
   for (const [sessionId, file] of sessionFiles()) {
-    await indexSession(db, sessionId, file).catch((err: unknown) => console.error(`Couldn't index ${file}:`, err));
+    const stat = statOrLog(() => staleSession(db, file), file);
+    if (!stat) continue;
+    await indexSession(db, sessionId, file, stat).catch((err: unknown) => console.error(`Couldn't index ${file}:`, err));
     // Let requests through between files; the first pass can read gigabytes.
     await new Promise((resolve) => setImmediate(resolve));
   }
@@ -159,7 +184,9 @@ async function refresh() {
     // No threads yet.
   }
   for (const name of names) {
-    await indexThread(db, name.slice(0, -5), path.join(THREADS_DIR, name)).catch((err: unknown) => console.error(`Couldn't index ${name}:`, err));
+    const file = path.join(THREADS_DIR, name);
+    const stat = statOrLog(() => staleThread(db, file), name);
+    if (stat) await indexThread(db, name.slice(0, -5), file, stat).catch((err: unknown) => console.error(`Couldn't index ${name}:`, err));
   }
   g.__weftSearchReady = true;
 }

@@ -51,7 +51,8 @@ function run(proc, file, args) {
 async function countRunning(server) {
   if (!server) return null;
   try {
-    const { cards } = await (await fetch(`${server.url}/api/cards`, READ_HEADERS)).json();
+    // Every 15 s with Auto on: the brief list (id, title, column), not the megabytes of the full one.
+    const { cards } = await (await fetch(`${server.url}/api/cards?brief=1`, READ_HEADERS)).json();
     return cards.filter((card) => card.column === "running").length;
   } catch {
     return null;

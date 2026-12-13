@@ -2,6 +2,7 @@
 // the XHR upload and audio transcribe helpers.
 
 import { withCreateWiden } from "./widen-signer";
+import { singleFlight } from "./single-flight";
 import type { AgentInfo, TeamRef, ThreadAgent } from "./agents";
 import type { TagInfo, TagRow } from "./tags";
 // The webhook, intake and clone shapes come from their own type-only modules, not from the server modules
@@ -74,14 +75,9 @@ export interface NewCardInput {
   start: boolean;
 }
 
-// Whose skill set: a project's, a card's or an agent's.
-export type SkillSetWhere = { cwd: string } | { card: string } | { agent: string };
-
-// The list after a share changes: every agent, your teams, and which teams each of yours is shared with.
-export type AgentShares = { agents: AgentInfo[]; teams: TeamRef[]; shares: Record<string, string[]> };
-
-// What Settings → Agents sends to make or edit one.
-export type AgentDraft = Pick<AgentInfo, "name" | "emoji" | "tagline" | "soul">;
+// The agents and skills shapes (lib/agent-api-types.ts), re-exported where their callers always found them.
+import type { AgentDraft, AgentShares, SkillSetWhere } from "./agent-api-types";
+export type { AgentDraft, AgentShares, SkillSetWhere };
 
 // A saved upload's answer is @weft/client's, so a transport can name it.
 export type { UploadedAttachment };
@@ -183,7 +179,7 @@ export async function call<T>(method: string, url: string, body?: unknown, signa
 }
 
 export const api = {
-  list: () => call<{ cards: Card[]; home: string; roots: Record<string, string> }>("GET", "/api/cards"),
+  list: singleFlight(() => call<{ cards: Card[]; home: string; roots: Record<string, string> }>("GET", "/api/cards")),
   // A thread in a worker project has no card here: the answer names the worker it went to (start.worker).
   // A new thread with an agent on a worker carries a Touch ID approval for it (lib/widen-signer.ts withCreateWiden).
   create: async (input: NewCardInput) => call<{ card: Card; start?: { started: boolean; at?: number; worker?: string; cardId?: string } }>("POST", "/api/cards", await withCreateWiden(input)),

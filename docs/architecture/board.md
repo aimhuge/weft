@@ -290,6 +290,12 @@ components/Board.tsx  ── state + actions ──▶  components/BoardHeader.t
 
 ## Patterns
 
+- **The card list is megabytes; ask for it rarely.** On a big board `GET /api/cards` is ~6 MB, and on 2026-12-13
+  it was being fetched ~50 times a minute: every card event re-sent the dock badge, and each badge made Electron
+  main re-read the whole list for the tray. So the badge goes out only when the cards that need you change
+  (`waitingKey` in `lib/use-desktop-bridge.ts`), Electron's tray and keep-working read `GET /api/cards?brief=1`
+  (id, title, column: `lib/card-brief.ts`), and `api.list` is single-flight (`lib/single-flight.ts`), so callers
+  asking at once share one response.
 - **One owner per piece of state.** The board's flags live in `lib/use-board-dialogs.ts`, the open card's in
   `lib/use-open-card.ts`, the live stream's effects in `lib/board-live.ts`. A component draws; a hook
   decides; `Board.tsx` wires.

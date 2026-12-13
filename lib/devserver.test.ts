@@ -200,13 +200,15 @@ describe("startDev", () => {
     expect((await dev.devStatus("a")).command).toBe("pnpm dev");
   });
 
-  it("restarts the same command once the old server has exited, without signalling it", async () => {
+  it("restarts the same command once the old server has exited, without signalling it again", async () => {
     await dev.startDev("a", "npm run dev", "/app");
     last().emit("exit", 0);
+    kill.mockClear();
     await dev.startDev("a", "npm run dev", "/app");
     expect(spawn).toHaveBeenCalledTimes(2);
     expect(kill).not.toHaveBeenCalled();
   });
+
 
   it("doesn't mark the new server failed when the replaced one exits non-zero", async () => {
     await dev.startDev("a", "one", "/app");
