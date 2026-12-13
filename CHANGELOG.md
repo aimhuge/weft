@@ -8,6 +8,18 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+## [0.9.9] - 2026-12-13
+
+### Added
+
+- **See who has your secrets.** Every shared vault now lists the computers holding its key: whose each is, when and by which computer it was sent, and whether it **has it**, was **sent but not accepted yet**, **asked to join** or was **removed**. The 🔐 drawer's line reads "Shared with AimHuge · 2 computers have it · 1 waiting" and opens the list with Send to… in it. Settings → Secrets is now a list of vaults that opens one at a time, and Settings search finds a vault by project, repo, secret name (never a value) or words like "share", "who has" and "send". (`supabase/migrations/20261213120435_vault_holders.sql`, `components/VaultHolders.tsx`, `components/VaultList.tsx`, `components/SettingsSecretsPage.tsx`, `lib/settings-search-vaults.ts`)
+- **A shared vault sets the project up on a computer that doesn't have it.** When another computer sends you a vault for a repo you've never cloned, 🔐 says "fotoflo/groovenfill was sent to this computer by MacBook-Air-3 · Set it up", and a notice tells you too. Set it up clones the repo into the folder you pick with your own GitHub sign-in, and if the repo is private and your account can't reach it, it says so plainly. It then accepts the secrets with one Touch ID, writes .env.local so the project runs, and opens the repo's own welcome in the pane: its docs/welcome.md, README or SOUL.md, with how to start it. A first card waits beside it, ready to run the project. (`electron/vault-arrivals.cjs`, `components/VaultArrivals.tsx`, `lib/vault-arrival.ts`, `lib/clone-into.ts`, `lib/repo-welcome.ts`)
+
+### Fixed
+
+- **Send to… keeps a teammate's Mac ticked, and Share Secrets… is on a project's right-click menu.** Ticking a teammate's Mac in the vault's Send to… list unticked itself a moment later, because each tick re-fetched the list and reset it to your own Macs (`components/VaultSendPicker.tsx`). A project's right-click menu now has Share Secrets…, which opens the share dialog on that project's repo vault, so sharing no longer starts in Settings (`lib/project-menu.ts`, `components/project-menu-handler.ts`).
+- **The web board and worker boards back off when weft.zip is slow.** A team or worker board that keeps failing to load now waits longer between tries instead of polling every few seconds. (`lib/poll-backoff.ts`)
+
 ## [0.9.8] - 2026-12-12
 
 ### Added
