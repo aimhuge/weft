@@ -13,6 +13,7 @@ import { compareCardOrder, ordersForSlot } from "./card-order";
 import { orphanTasks } from "./tasks";
 import { writeFileAtomic } from "./atomic-write";
 import { keepDeleted } from "./card-trash-file";
+import { remember } from "./thread-cache";
 
 // The app was called Threadboard and kept its data in ~/.threadboard. Move that folder to
 // ~/.weft the first time, unless ~/.weft already exists. If the move fails, keep using the old one.
@@ -256,13 +257,10 @@ export function deleteCard(id: string) {
 
 export function getThread(id: string): ThreadItem[] {
   const threads = state().threads;
-  let items = threads.get(id);
-  if (!items) {
-    const file = threadFile(id);
-    items = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as ThreadItem[]) : [];
-    threads.set(id, items);
-  }
-  return items;
+  const cached = threads.get(id);
+  if (cached) return remember(threads, id, cached);
+  const file = threadFile(id);
+  return remember(threads, id, fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as ThreadItem[]) : []);
 }
 
 function saveThread(id: string) {
@@ -270,7 +268,7 @@ function saveThread(id: string) {
 }
 
 export function replaceThread(id: string, items: ThreadItem[]) {
-  state().threads.set(id, items);
+  remember(state().threads, id, items);
   saveThread(id);
   setPictures(id, threadPictures(items));
 }
@@ -294,7 +292,7 @@ export function decorateCard(id: string, patch: Partial<Pick<Card, "thumb" | "em
 }
 
 export function clearThread(id: string) {
-  state().threads.set(id, []);
+  remember(state().threads, id, []);
   saveThread(id);
   publish({ type: "thread_cleared", cardId: id });
 }
@@ -313,7 +311,7 @@ export function appendThread(cardId: string, item: ThreadItem): number {
 export function foldThread(cardId: string, from: number) {
   const items = foldFrom(getThread(cardId), from, Date.now());
   const folded = items[items.length - 1];
-  state().threads.set(cardId, items);
+  remember(state().threads, cardId, items);
   saveThread(cardId);
   setPictures(cardId, threadPictures(items));
   if (folded) publish({ type: "thread", cardId, item: folded, index: items.length - 1, truncate: true });
@@ -322,7 +320,7 @@ export function foldThread(cardId: string, from: number) {
 // Drops the thread from `from` on (a copilot check-in it answered QUIET, lib/copilot-initiative-run.ts).
 export function dropThreadFrom(cardId: string, from: number) {
   const items = getThread(cardId).slice(0, from);
-  state().threads.set(cardId, items);
+  remember(state().threads, cardId, items);
   saveThread(cardId);
   const last = items[items.length - 1];
   publish(last ? { type: "thread", cardId, item: last, index: items.length - 1, truncate: true } : { type: "thread_cleared", cardId });
