@@ -8,6 +8,13 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+## [0.9.11] - 2026-12-14
+
+### Fixed
+
+- **A restart can no longer leave Weft with no window.** Weft read your Appearance cookie before it opened its window, with no time limit, and after a Restart When Idle that read waited ten minutes for Chromium's network service. Meanwhile there was no window and no server, and every new launch handed off to the stuck copy and quit. Now the read gives up after 1.5 seconds, the window opens in the system theme, and your own theme returns the next time it changes. `electron/theme-source.cjs`
+- **Weft updates itself again.** Since 0.9.8, Weft downloaded each new version and then could not install it, so it only offered the release page. It now installs updates on its own again. Updating from 0.9.8, 0.9.9 or 0.9.10 takes one manual download, and after that every update installs itself. Weft also checks the download against the release before installing it, and if an install ever fails the Software Update window says why. The window's What's New now reads as formatted notes instead of raw text. `electron/updater.cjs`, `electron/update-download.cjs`, `electron/release-notes.cjs`
+
 ## [0.9.10] - 2026-12-14
 
 0.9.10 includes everything from 0.9.9, published a few hours earlier.
