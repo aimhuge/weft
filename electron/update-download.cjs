@@ -32,7 +32,7 @@ function totalBytes(res) {
 }
 
 // Downloads `url` to a file, calling `onProgress({ received, total })` as the bytes arrive.
-// Returns { path, bytes } — the file sits in the OS's temp folder, for the proxy to serve to Squirrel.
+// Returns { path, bytes, sha256 } — the file sits in the OS's temp folder, for the proxy to serve to Squirrel.
 /**
  * @typedef {object} DownloadOptions
  * @property {(progress: { received: number, total: number }) => void} [onProgress] Called as the bytes arrive.
@@ -44,7 +44,7 @@ function totalBytes(res) {
 /**
  * @param {string} url The zip's url.
  * @param {DownloadOptions} [options]
- * @returns {Promise<{ path: string, bytes: number }>}
+ * @returns {Promise<{ path: string, bytes: number, sha256: string }>}
  */
 async function downloadToFile(url, { onProgress = () => {}, fetchImpl = fetch, dir = os.tmpdir(), signal } = {}) {
   const res = await fetchImpl(url, { cache: "no-store", signal });
@@ -52,6 +52,7 @@ async function downloadToFile(url, { onProgress = () => {}, fetchImpl = fetch, d
   const total = totalBytes(res);
   const target = path.join(dir, `weft-update-${crypto.randomBytes(6).toString("hex")}.zip`);
   const out = fs.createWriteStream(target);
+  const hash = crypto.createHash("sha256"); // hashed as it arrives, so the zip is never read twice
   let received = 0;
   let lastReported = 0;
 
@@ -63,6 +64,7 @@ async function downloadToFile(url, { onProgress = () => {}, fetchImpl = fetch, d
       if (done) break;
       if (!value?.length) continue;
       received += value.length;
+      hash.update(value);
       await new Promise((resolve, reject) => out.write(value, (err) => (err ? reject(err) : resolve())));
       // Report on a floor, so a fast download doesn't redraw the window for every chunk.
       if (received - lastReported >= MIN_BYTES_BETWEEN_UPDATES) {
@@ -78,7 +80,7 @@ async function downloadToFile(url, { onProgress = () => {}, fetchImpl = fetch, d
   }
 
   onProgress({ received, total });
-  return { path: target, bytes: received };
+  return { path: target, bytes: received, sha256: hash.digest("hex") };
 }
 
 // The release zip's URL in a Squirrel feed: releases[].updateTo.url, for the release the feed names.
@@ -88,8 +90,8 @@ function releaseZipUrl(feed, version) {
   return typeof url === "string" && url ? url : null;
 }
 
-// The hash and the size the feed gives for a release's zip, when it gives them: Squirrel checks both when the
-// feed names them, so the proxy can pass them on and Squirrel still verifies what it installs.
+// The hash and the size the feed gives for a release's zip, when it gives them. updater.cjs checks the downloaded
+// file against both before Squirrel sees it; the proxy passes the hash on in its feed too.
 function releaseZipDigest(feed, version) {
   const entry = (feed?.releases || []).find((r) => r?.version === version);
   const updateTo = entry?.updateTo || {};
@@ -151,8 +153,9 @@ function createProxyServer({ file, version, size, notes = "", sha256 = null }) {
     if (requestUrl === "/") {
       // Squirrel's feed: the release it wants, and where to get it. The hash and the size go along when the
       // release feed gave them, so Squirrel still verifies the bytes it installs.
-      /** @type {{ version: string, url: string, notes: string, sha256?: string }} */
-      const updateTo = { version, url: `${url()}${filePath}`, notes };
+      // The same static format as the release's update.json, which Squirrel reads with serverType "json".
+      /** @type {{ version: string, name: string, pub_date: string, url: string, notes: string, sha256?: string }} */
+      const updateTo = { version, name: `Weft ${version}`, pub_date: new Date().toISOString(), url: `${url()}${filePath}`, notes };
       if (sha256) updateTo.sha256 = sha256;
       const body = Buffer.from(
         JSON.stringify({

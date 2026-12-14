@@ -101,8 +101,10 @@ async function downloadAndServeToSquirrel({ release, feedBody, downloadZip, prox
   if (!zipUrl) throw new Error("the update feed names no download for this release");
   listen();
   const file = await downloadZip(zipUrl, { onProgress });
-  // The release feed's hash and size, when it gave them: Squirrel checks both, so it still verifies the zip.
+  // The release feed's hash and size, when it gave them: checked here, before Squirrel is handed anything, so a
+  // broken download says so in plain words instead of failing somewhere inside Squirrel.
   const digest = releaseZipDigest(feedBody, release.version);
+  checkDigest(file, digest);
   const server = proxy({
     file: file.path,
     version: release.version,
@@ -113,9 +115,21 @@ async function downloadAndServeToSquirrel({ release, feedBody, downloadZip, prox
   const local = await server.listen();
   // Only the newest proxy is of any use: an earlier download's Squirrel has already taken its file.
   keep(server);
-  // Squirrel reads the feed from here now, and downloads the zip from the same place.
-  autoUpdater.setFeedURL({ url: local.url, headers: local.headers });
+  // Squirrel reads the feed from here now, and downloads the zip from the same place. The proxy serves the static
+  // release format ({ currentRelease, releases }), which Squirrel reads only with serverType "json": without it
+  // Squirrel expects a bare { url } and fails every update (0.9.8 to 0.9.10 shipped that way).
+  autoUpdater.setFeedURL({ url: local.url, headers: local.headers, serverType: "json" });
   autoUpdater.checkForUpdates();
+}
+
+// Throws when the downloaded zip isn't the one the feed names: a wrong size or a wrong sha256.
+function checkDigest(file, digest) {
+  if (digest.size && file.bytes !== digest.size) {
+    throw new Error(`the download was ${file.bytes} bytes, not the release's ${digest.size}`);
+  }
+  if (digest.sha256 && file.sha256 && file.sha256.toLowerCase() !== digest.sha256.toLowerCase()) {
+    throw new Error("the download doesn't match the release's checksum");
+  }
 }
 
 // The progress the bar draws from, put on the state as the bytes arrive.
@@ -193,9 +207,11 @@ function createUpdater(options) {
     onChange(state);
   }
 
+  // The install couldn't happen here: offer the release page, and keep the reason so the window can say it.
   function fallBack(release, err) {
-    if (err) log.warn?.(`Weft updater: ${err.message || err}; offering the download instead`);
-    set({ ...found(release), phase: "available" });
+    const reason = err ? String(err.message || err) : null;
+    if (reason) log.warn?.(`Weft updater: ${release.version}: ${reason}; offering the download instead`);
+    set({ ...found(release), phase: "available", ...(reason && packaged ? { error: reason } : {}) });
   }
 
   // What a check found, carried through every phase after it so the update window can show it.
@@ -215,6 +231,7 @@ function createUpdater(options) {
     if (squirrelReady) return;
     squirrelReady = true;
     autoUpdater.on("update-downloaded", () => {
+      log.info?.(`Weft updater: ${state.version} is downloaded and ready to install`);
       set({ ...state, phase: "ready" });
       const body = "Weft restarts into it once no threads are running and you've stepped away. Or restart now.";
       notify(`Weft ${state.version} is ready`, body, { install: () => install(), open: openWindow });

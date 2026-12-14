@@ -66,7 +66,8 @@ describe("createUpdater", () => {
     const { updater, squirrel, notify } = make();
     await updater.check();
     // The zip is downloaded here and served to Squirrel over localhost, so Squirrel reads its feed from there.
-    expect(squirrel.setFeedURL).toHaveBeenCalledWith({ url: "http://127.0.0.1:1234", headers: { Authorization: "Basic dGVzdA==" } });
+    // serverType "json": the proxy serves the static release format, which Squirrel misreads without it.
+    expect(squirrel.setFeedURL).toHaveBeenCalledWith({ url: "http://127.0.0.1:1234", headers: { Authorization: "Basic dGVzdA==" }, serverType: "json" });
     expect(squirrel.checkForUpdates).toHaveBeenCalled();
     expect(updater.state()).toMatchObject({ phase: "downloading", version: "0.4.0" });
     squirrel.emit("update-downloaded");
@@ -142,7 +143,8 @@ describe("createUpdater", () => {
     const downloadZip = vi.fn(() => Promise.reject(new Error("no network")));
     const { updater, openExternal } = make({ downloadZip });
     await updater.check();
-    expect(updater.state()).toMatchObject({ phase: "available", version: "0.4.0" });
+    // The reason stays on the state, so the window says why instead of a bare "can't update".
+    expect(updater.state()).toMatchObject({ phase: "available", version: "0.4.0", error: "no network" });
     (updater.menuItem() as { click: () => void }).click();
     expect(openExternal).toHaveBeenCalledWith("https://example.test/releases/tag/v0.4.0");
   });

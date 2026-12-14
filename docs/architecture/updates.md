@@ -109,8 +109,9 @@ the dialogs, the notification, the board's running count), so the logic file sta
 - A packaged Weft fetches `https://github.com/aimhuge/weft/releases/latest/download/update.json` 30s after launch and
   every 4 hours (`WEFT_UPDATE_FEED` overrides it). Dev mode follows origin/main instead (below, #dev-mode).
 - `update.json` is Squirrel.Mac's static JSON feed (`currentRelease`, `releases[].updateTo.url` → the zip), plus
-  `page` and `download` for the fallback. The zip's `sha256` and `size` go in `updateTo` too, which Squirrel checks
-  when the feed names them: `scripts/release-feed.mjs` hashes the built zip, and the release workflow writes the feed
+  `page` and `download` for the fallback. The zip's `sha256` and `size` go in `updateTo` too, and Weft checks the
+  downloaded zip against both before Squirrel sees it (`checkDigest()` in `electron/updater.cjs`; the hash is taken as
+  the bytes stream in): `scripts/release-feed.mjs` hashes the built zip, and the release workflow writes the feed
   after the build so the hash is of the file that was published.
 - When the feed's version is newer, **Weft downloads the zip itself** and hands it to Squirrel over a localhost proxy
   (`electron/update-download.cjs`):
@@ -123,6 +124,9 @@ the dialogs, the notification, the board's running count), so the logic file sta
     Squirrel still does the signed install and the atomic bundle swap. The server needs a password in the
     `Authorization` header (a random one per download, given to Squirrel with `setFeedURL`), and answers only its own
     two paths.
+  - `setFeedURL` must say `serverType: "json"`: that static format is what the proxy serves, and without it Squirrel
+    expects a bare `{ url }` and fails. 0.9.8 to 0.9.10 shipped without it, so no Mac on those versions could install
+    an update on its own; each needs one manual install of 0.9.11 or later. `updater.test.ts` pins the call.
   - This is the shape `electron-updater`'s `MacUpdater` uses. Weft doesn't use electron-updater on macOS because that
     would need a different feed (`latest-mac.yml`) and a different release pipeline. Windows uses electron-updater
     already, and it reports progress itself, so it isn't routed through here.
@@ -136,8 +140,10 @@ the dialogs, the notification, the board's running count), so the logic file sta
   `powerMonitor.getSystemIdleTime()`) and the board reports exactly 0 running threads. A count the server couldn't give
   (an error, a 403) counts as busy, so it never cuts a turn off. The ready notification's click opens the Software
   Update window; its **Restart Now** button goes through the same `install()` as the menu, asking when threads run.
-- Squirrel only installs into a signed app. An unsigned build (or any Squirrel error) falls back to **Download Weft
-  X…**, which opens the release page.
+- Squirrel only installs into a signed app. An unsigned build (or any download, checksum or Squirrel error) falls back
+  to **Download Weft X…**, which opens the release page. The reason stays on the state as `error`, and the Software
+  Update window says it ("Weft couldn't install it on its own (…)"); it also goes to `~/Library/Logs/Weft/updater.log`
+  (`fileLog()` in `electron/updater-app.cjs`), since a packaged app's console goes nowhere.
 - **What an update brings, and what it installs.** Squirrel replaces the whole `.app` bundle, so the new
   bundle arrives with its code: `app.asar` (Electron main's packages, in the derived allow-list) and
   `Resources/server` (the Next standalone bundle) are already installed by the update itself. The one
@@ -158,6 +164,9 @@ the dialogs, the notification, the board's running count), so the logic file sta
   check, the release notes and one button for the next step (Check Now, Download…, Restart to Update). Opening it while
   idle checks right away. `electron/update-view.cjs` words each state (a feed 404 reads as "no release published yet");
   the updater keeps `notes`, `checkedAt`, `error` and `upToDate` in its state for it, and `updater.info()` hands it over.
+  The notes are the CHANGELOG section in markdown; `electron/release-notes.cjs` turns them into headings, bullets and
+  paragraphs with bold and code spans (dropping the developer file lists), and `update.js` builds them with
+  `textContent`, never as HTML.
   Without a window (`openWindow` unset) **Check for Updates…** falls back to message boxes.
 - **The download's progress is shown in that window.** While the zip downloads, a bar sits under the version rows with
   the percentage and the sizes ("512 KB of 1.0 MB downloaded"), because Weft downloads the zip itself and knows how far

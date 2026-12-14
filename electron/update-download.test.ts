@@ -1,4 +1,5 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createProxyServer, downloadToFile, releaseZipDigest, releaseZipUrl, totalBytes } from "./update-download.cjs";
 
@@ -35,6 +36,8 @@ describe("downloadToFile", () => {
     expect(seen.at(-1)).toEqual({ received: 1280 * 1024, total: 1280 * 1024 });
     expect(seen.length).toBeGreaterThan(1); // the bar moved more than once
     expect(readFileSync(file.path).length).toBe(1280 * 1024);
+    // The hash is taken as the bytes arrive, so it matches the file on disk without a second read.
+    expect(file.sha256).toBe(createHash("sha256").update(readFileSync(file.path)).digest("hex"));
     rmSync(file.path, { force: true });
   });
 
@@ -98,6 +101,9 @@ describe("createProxyServer", () => {
     const release = feed.releases[0];
     if (!release) throw new Error("Expected a release in the proxy feed");
     expect(release.updateTo.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/.+\.zip$/);
+    // The static release format Squirrel reads with serverType "json", the same shape as the release's update.json.
+    expect(release.updateTo).toMatchObject({ version: "0.4.0", name: "Weft 0.4.0" });
+    expect(Date.parse((release.updateTo as { pub_date?: string }).pub_date ?? "")).not.toBeNaN();
 
     // The zip, at the url the feed named.
     const zipRes = await fetch(release.updateTo.url, { headers: { Authorization: auth } });

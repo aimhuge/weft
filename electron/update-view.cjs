@@ -1,5 +1,7 @@
 // What the Software Update window (update-window.cjs) says for an updater state: a headline, a line under
 // it, the release notes and the buttons. Pure, so the window's page only draws what this returns.
+const { notesBlocks } = require("./release-notes.cjs");
+
 const CHECK_HOURS = 4;
 
 function ago(at, now) {
@@ -75,6 +77,13 @@ function devButtons(state) {
   return [{ ...check(state.error ? "Try Again" : "Check Now"), primary: true }];
 }
 
+// Why a found release wasn't installed: a packaged build only lands here when its own install failed, and says why.
+function availableDetail(state, packaged) {
+  if (!packaged) return "Dev mode updates with git pull. The release page has the app build.";
+  const why = state.error ? ` (${state.error})` : "";
+  return `Weft couldn't install it on its own${why}. Check Again retries, or Download… gets it from the release page.`;
+}
+
 function headline(state, currentVersion, packaged) {
   const v = state.version;
   switch (state.phase) {
@@ -93,9 +102,7 @@ function headline(state, currentVersion, packaged) {
       return {
         tone: "new",
         title: `Weft ${v} is out`,
-        detail: packaged
-          ? "This build can't update itself, so get the new version from its release page."
-          : "Dev mode updates with git pull. The release page has the app build.",
+        detail: availableDetail(state, packaged),
       };
   }
   if (state.error) return { tone: "error", title: "Couldn't check for updates", detail: errorDetail(state.error) };
@@ -137,6 +144,8 @@ function updateView({ state, currentVersion, packaged, running = null, dev = fal
     current: `Weft ${running || currentVersion}${packaged ? "" : " (dev)"}`,
     latest,
     notes: state.notes || "",
+    // The notes as headings, items and paragraphs (release-notes.cjs), which the page draws with textContent.
+    notesBlocks: notesBlocks(state.notes),
     checked: state.checkedAt ? `Checked ${ago(state.checkedAt, now)}` : "Not checked yet",
     buttons: dev ? devButtons(state) : buttons(state),
     // What the progress bar draws: null unless a download is running.

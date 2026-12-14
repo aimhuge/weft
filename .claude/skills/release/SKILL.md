@@ -1,6 +1,6 @@
 ---
 name: release
-description: Ship a new Weft version end to end — commit the tree, bump the version, have the Copywriter write the "What's new" splash, tag, build and sign the dmg on a Mac mini, publish the GitHub release the installed apps update from (the OTA), and check weft.zip offers it. Use when the user says "release", "ship a new version", "build a new dmg", "push an OTA" or "cut X.Y.Z". Weft's own repo only.
+description: Ship a new Weft version end to end — commit the tree, send the server's changes to installed Macs as a server patch first, bump the version, have the Copywriter write the "What's new" splash, tag, build and sign the dmg on a Mac mini, publish the GitHub release the installed apps update from (the OTA), and check weft.zip offers it. Use when the user says "release", "ship a new version", "build a new dmg", "push an OTA", "ship a server patch" or "cut X.Y.Z". Weft's own repo only.
 argument-hint: "[version, default: next patch]"
 ---
 
@@ -21,7 +21,28 @@ Open a plan page in the pane first (one card per step below) and tick them off a
   with the fixed blob on a temporary index (`GIT_INDEX_FILE`, `read-tree`, `update-index --cacheinfo`, `write-tree`,
   `commit-tree`, then `update-ref refs/heads/main <new> <old>`) — no amend, no reset, no stash: other threads share the tree.
 
-## 2. Bump the version
+## 2. Server patch first (the fast OTA)
+
+Before anything is bumped or built, get the server's changes to the Macs already running Weft: a server patch is a
+~80 MB signed tarball that installed apps take within the hour and switch to with a server restart, with no 500 MB
+download, no relaunch and no manual install (docs/architecture/updates.md#server-patches). The full build follows for
+new installs and for whatever only it can carry.
+
+- `PREV` is `package.json`'s version (the one installed Macs run; the bump comes after this step). Push main first.
+- What changed: `git diff --name-only vPREV HEAD`. The patch carries everything but `electron/`, `pnpm-lock.yaml` and
+  `build/` (`APP_ONLY` in `scripts/server-patch-release.mjs`).
+  - **Only app-side files changed** (Electron main, packages, build config): no patch; go to step 3.
+  - **Only server-side files changed**: `mcp__secrets__run("pnpm patch:release --publish", ["WEFT_PATCH_SIGNING_KEY"], environment: "production")`
+    on the committed tree. Ask whether the full build is needed at all: a patch-only release is fine when nobody needs
+    a new dmg; the user's "build and push to web" means yes.
+  - **Both**: the script refuses (server code may lean on the new Electron side). When the server changes stand alone,
+    build the patch from a detached worktree of HEAD with `electron/` and `build/` put back to `vPREV`
+    (`git checkout vPREV -- electron build`, one throwaway commit there), and only if `pnpm-lock.yaml` is unchanged.
+    When they lean on Electron (a new control-server route, a new preload call), skip the patch.
+- Check: `curl -sL https://github.com/aimhuge/weft/releases/download/patch-latest/patch.json` names `PREV+<sha>`.
+  A full update later clears a staged patch on its own (`stagedPatch()` in `electron/server-patch.cjs`).
+
+## 3. Bump the version
 
 - First `git fetch origin` and `gh release list -R aimhuge/weft -L 1`: another Mac may have released since this one last
   pulled. If `origin/main` is ahead, put this Mac's commits on top of it (temporary index, as above) and take the next
@@ -31,7 +52,7 @@ Open a plan page in the pane first (one card per step below) and tick them off a
   tags the commit without notes.
 - A bump Weft didn't see: `pnpm changelog:release X.Y.Z`.
 
-## 3. The "What's new" splash
+## 4. The "What's new" splash
 
 - `node scripts/release-splash.mjs X.Y.Z --dry-run` asks the Copywriter (its soul from `lib/agents-built-in.json`, the
   CHANGELOG section as the brief) for up to three short lines. Read them; run again without `--dry-run` to write them
@@ -39,14 +60,14 @@ Open a plan page in the pane first (one card per step below) and tick them off a
 - A patch nobody would notice can skip it: no entry, no splash.
 - Commit `lib/release-splashes.json` (`docs(splash): X.Y.Z`) before tagging, so the build carries it.
 
-## 4. Tag and push
+## 5. Tag and push
 
 - `git tag vX.Y.Z` on HEAD (the notes commit, or the splash commit after it), then `git push origin main` and
   `git push origin vX.Y.Z` (aimhuge/weft).
 - The tag starts `.github/workflows/release.yml`. The repo has no signing secrets, so cancel that run:
   `gh run list -R aimhuge/weft -w release.yml -L 1`, then `gh run cancel <id> -R aimhuge/weft`.
 
-## 5. Build and sign
+## 6. Build and sign
 
 - `scripts/package-remote.sh --check` (a mini reachable, the Flexbike Developer ID in this keychain).
 - The script rsyncs the **working tree**, so another card's uncommitted edits would ship in the build but not in the tag.
@@ -58,7 +79,7 @@ Open a plan page in the pane first (one card per step below) and tick them off a
 - It ends with `dist/Weft-X.Y.Z-arm64.dmg` and `.zip`, `codesign` saying "satisfies its Designated Requirement", and
   "not notarized" while `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` and `APPLE_API_KEY_P8` are blanks in the vault.
 
-## 6. Publish (the OTA)
+## 7. Publish (the full update)
 
 - `node scripts/release-feed.mjs X.Y.Z dist --zip dist/Weft-X.Y.Z-arm64.zip` writes `dist/update.json` and `dist/release-notes.md`.
   The zip's sha256 and size go into the feed, which Squirrel checks: it's what proves the installed app is the published one.
@@ -70,7 +91,7 @@ Open a plan page in the pane first (one card per step below) and tick them off a
 - Check: `curl -sL https://github.com/aimhuge/weft/releases/latest/download/update.json` names X.Y.Z. Installed Wefts
   check 30s after launch and every 4 hours, or now with Weft → (or File →) Check for Updates….
 
-## 7. weft.zip
+## 8. weft.zip
 
 - The home page and `weft.zip/download` read the feed through `lib/home-release.ts` (Next's "minutes" cache), so they
   follow within a couple of minutes with no deploy. Check: `curl -sI https://weft.zip/download | grep -i location`
@@ -79,4 +100,4 @@ Open a plan page in the pane first (one card per step below) and tick them off a
 ## Wrap up
 
 Show the release page in the pane, and say what shipped: version, signed or notarized, the splash lines, and anything
-skipped (CI cancelled, not notarized).
+skipped (CI cancelled, not notarized), and whether a server patch went out first (its build, or why there was none).

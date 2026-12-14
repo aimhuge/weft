@@ -12,7 +12,7 @@
     $("latest").textContent = v.latest;
     $("latest-row").hidden = !v.latest;
     $("checked").textContent = v.checked;
-    $("notes").textContent = v.notes;
+    drawNotes(v.notesBlocks || []);
     $("notes-wrap").hidden = !v.notes;
     drawProgress(v.progress);
     var bar = $("buttons");
@@ -25,6 +25,30 @@
       if (b.primary) el.className = "primary";
       el.addEventListener("click", function () { api.act(b.action); });
       bar.appendChild(el);
+    });
+  }
+
+  // The release notes, from release-notes.cjs's blocks: headings, bullets and paragraphs, built with textContent.
+  function drawNotes(blocks) {
+    var box = $("notes");
+    box.textContent = "";
+    var list = null;
+    blocks.forEach(function (b) {
+      if (b.kind !== "item") list = null;
+      if (b.kind === "heading") {
+        var h = document.createElement("h3");
+        h.textContent = b.text;
+        box.appendChild(h);
+        return;
+      }
+      if (b.kind === "item" && !list) list = box.appendChild(document.createElement("ul"));
+      var el = document.createElement(b.kind === "item" ? "li" : "p");
+      b.spans.forEach(function (s) {
+        var span = document.createElement(s.bold ? "strong" : s.code ? "code" : "span");
+        span.textContent = s.text;
+        el.appendChild(span);
+      });
+      (b.kind === "item" ? list : box).appendChild(el);
     });
   }
 

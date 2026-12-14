@@ -40,6 +40,7 @@ describe("updateView", () => {
   it("downloading lets you close", () => {
     const v = view({ phase: "downloading", version: "0.4.0", notes: "- faster" });
     expect(v).toMatchObject({ tone: "busy", title: "Downloading Weft 0.4.0…", latest: "Weft 0.4.0", notes: "- faster" });
+    expect(v.notesBlocks).toEqual([{ kind: "item", spans: [{ text: "faster" }] }]);
     expect(actions(v)).toEqual(["close"]);
   });
 
@@ -67,7 +68,9 @@ describe("updateView", () => {
   });
 
   it("available offers the download, worded for packaged and dev", () => {
-    expect(view({ phase: "available", version: "0.4.0" }).detail).toMatch(/can't update itself/);
+    expect(view({ phase: "available", version: "0.4.0" }).detail).toMatch(/couldn't install it on its own\. Check Again/);
+    // The reason the install failed is shown, never swallowed.
+    expect(view({ phase: "available", version: "0.4.0", error: "bad feed" }).detail).toMatch(/on its own \(bad feed\)/);
     const dev = view({ phase: "available", version: "0.4.0" }, false);
     expect(dev.detail).toMatch(/git pull/);
     expect(actions(dev)).toEqual(["check", "download"]);

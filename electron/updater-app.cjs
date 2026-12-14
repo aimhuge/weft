@@ -2,7 +2,24 @@
 //
 // Kept apart from updater.cjs, which holds the update's own logic and knows nothing about Electron: this file is the
 // wiring, and the state machine there is the thing worth reading on its own.
+const fs = require("node:fs");
+const path = require("node:path");
 const { createUpdater } = require("./updater.cjs");
+
+// Updater trouble goes to ~/Library/Logs/Weft/updater.log as well as the console: a packaged app's console goes
+// nowhere, and a failed install with no trace is how 0.9.8's broken updater went unnoticed for two releases.
+function fileLog(file) {
+  const write = (level, message) => {
+    console[level](message);
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.appendFileSync(file, `${new Date().toISOString()} ${level} ${message}\n`);
+    } catch {
+      // the console line above is all there is
+    }
+  };
+  return { warn: (m) => write("warn", m), info: (m) => write("info", m) };
+}
 
 function createAppUpdater({ getServer, onChange, openWindow }) {
   const { armRestart } = require("./restart-when-idle.cjs");
@@ -44,6 +61,7 @@ function createAppUpdater({ getServer, onChange, openWindow }) {
     onBeforeInstall: () => BaseWindow.getAllWindows().forEach((w) => w.destroy()),
     onChange,
     openWindow,
+    log: fileLog(path.join(app.getPath("logs"), "updater.log")),
   });
   // Server patches between versions (patcher.cjs): they share the running count and the restart when idle, and wait
   // while a full update is downloading or ready.

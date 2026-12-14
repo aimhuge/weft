@@ -55,11 +55,16 @@
       dd { margin: 0; -webkit-user-select: text; user-select: text; }
       .notes-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
       .notes-wrap h2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0; text-transform: uppercase; letter-spacing: 0.04em; }
-      pre {
-        flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
-        background: var(--well); font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap;
-        -webkit-user-select: text; user-select: text; cursor: text;
+      .notes {
+        flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 4px 14px 10px; border: 1px solid var(--line); border-radius: 8px;
+        background: var(--well); font-size: 12.5px; line-height: 1.5; -webkit-user-select: text; user-select: text; cursor: text;
       }
+      .notes h3 { font-size: 12px; font-weight: 600; margin: 10px 0 2px; }
+      .notes p { margin: 8px 0 0; }
+      .notes ul { margin: 2px 0 0; padding-left: 18px; }
+      .notes li { margin: 4px 0 0; }
+      .notes strong { font-weight: 600; }
+      .notes code { font: 11.5px ui-monospace, "SF Mono", Menlo, monospace; }
       .spacer { flex: 1; }
       .notes-wrap:not([hidden]) + .spacer { display: none; }
       .progress { display: flex; flex-direction: column; gap: 6px; }
@@ -99,7 +104,7 @@
       </section>
       <section class="notes-wrap" id="notes-wrap" hidden>
         <h2>What's new</h2>
-        <pre id="notes"></pre>
+        <div class="notes" id="notes"></div>
       </section>
       <div class="spacer"></div>
       <footer id="buttons"></footer>
