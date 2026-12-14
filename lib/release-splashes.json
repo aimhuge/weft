@@ -1,5 +1,5 @@
 {
-  "0.9.11": {
+  "0.10.0": {
     "lines": [
       "A restart no longer leaves Weft without a window, so your board is always there when you come back",
       "Weft installs its own updates again, so you stop being the one who clicks download",

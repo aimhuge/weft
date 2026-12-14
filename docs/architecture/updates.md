@@ -126,7 +126,7 @@ the dialogs, the notification, the board's running count), so the logic file sta
     two paths.
   - `setFeedURL` must say `serverType: "json"`: that static format is what the proxy serves, and without it Squirrel
     expects a bare `{ url }` and fails. 0.9.8 to 0.9.10 shipped without it, so no Mac on those versions could install
-    an update on its own; each needs one manual install of 0.9.11 or later. `updater.test.ts` pins the call.
+    an update on its own; each needs one manual install of 0.10.0 or later. `updater.test.ts` pins the call.
   - This is the shape `electron-updater`'s `MacUpdater` uses. Weft doesn't use electron-updater on macOS because that
     would need a different feed (`latest-mac.yml`) and a different release pipeline. Windows uses electron-updater
     already, and it reports progress itself, so it isn't routed through here.

@@ -8,7 +8,7 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
-## [0.9.11] - 2026-12-14
+## [0.10.0] - 2026-12-14
 
 ### Fixed
 
