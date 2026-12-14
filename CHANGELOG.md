@@ -8,6 +8,22 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+## [0.9.10] - 2026-12-14
+
+0.9.10 includes everything from 0.9.9, published a few hours earlier.
+
+### Added
+
+- **See who has your secrets.** Every shared vault now lists the computers holding its key: whose each is, when and by which computer it was sent, and whether it **has it**, was **sent but not accepted yet**, **asked to join** or was **removed**. The 🔐 drawer's line reads "Shared with AimHuge · 2 computers have it · 1 waiting" and opens the list with Send to… in it. Settings → Secrets is now a list of vaults that opens one at a time, and Settings search finds a vault by project, repo, secret name (never a value) or words like "share", "who has" and "send". (`supabase/migrations/20261213120435_vault_holders.sql`, `components/VaultHolders.tsx`, `components/VaultList.tsx`, `components/SettingsSecretsPage.tsx`, `lib/settings-search-vaults.ts`)
+- **A shared vault sets the project up on a computer that doesn't have it.** When another computer sends you a vault for a repo you've never cloned, 🔐 says "fotoflo/groovenfill was sent to this computer by MacBook-Air-3 · Set it up", and a notice tells you too. Set it up clones the repo into the folder you pick with your own GitHub sign-in, and if the repo is private and your account can't reach it, it says so plainly. It then accepts the secrets with one Touch ID, writes .env.local so the project runs, and opens the repo's own welcome in the pane: its docs/welcome.md, README or SOUL.md, with how to start it. A first card waits beside it, ready to run the project. (`electron/vault-arrivals.cjs`, `components/VaultArrivals.tsx`, `lib/vault-arrival.ts`, `lib/clone-into.ts`, `lib/repo-welcome.ts`)
+
+### Fixed
+
+- **Weft uses far less memory after a long day.** Weft kept every thread it had ever opened parsed in memory and never let go: 607 threads after 8 hours, hundreds of MB. Now it keeps the 20 most recently used. Every change is already on disk as it happens, so a dropped thread is only re-read, never lost. (`lib/thread-cache.ts`, `lib/store.ts`)
+- **Weft stops pinning your Mac.** The dock badge refetched the whole card list (about 6 MB) every time it updated, about 50 times a minute. Now it updates only when the set of cards that need you changes. The tray and the keep-working check read a short id, title and column list (`GET /api/cards?brief=1`), and callers that ask at the same moment share one fetch. A card's dev server no longer outlives its card: Weft records each server's process group, ends the group when its leader exits, and on launch ends any a crashed or force-quit Weft left running. Search re-reads only the thread files that changed. (`lib/dev-groups.ts`, `lib/card-brief.ts`, `lib/client-api.ts`, `instrumentation.ts`)
+- **Send to… keeps a teammate's Mac ticked, and Share Secrets… is on a project's right-click menu.** Ticking a teammate's Mac in the vault's Send to… list unticked itself a moment later, because each tick re-fetched the list and reset it to your own Macs (`components/VaultSendPicker.tsx`). A project's right-click menu now has Share Secrets…, which opens the share dialog on that project's repo vault, so sharing no longer starts in Settings (`lib/project-menu.ts`, `components/project-menu-handler.ts`).
+- **Team and worker boards stop hammering weft.zip when it refuses them.** When a board's fallback read fails (a spent Supabase quota answers 402), the next read waits twice as long, up to once an hour, instead of retrying every few minutes. A deleted worker card also leaves this Mac's boards at once. (`lib/poll-backoff.ts`, `lib/workers-account.ts`)
+
 ## [0.9.9] - 2026-12-14
 
 ### Added
