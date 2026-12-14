@@ -1,4 +1,11 @@
 {
+  "0.9.11": {
+    "lines": [
+      "A restart no longer leaves Weft without a window, so your board is always there when you come back",
+      "Weft installs its own updates again, so you stop being the one who clicks download",
+      "The Software Update window now says why an install failed, and shows your release notes as readable notes"
+    ]
+  },
   "0.9.8": {
     "lines": [
       "Your AI now opens, comments on and merges pull requests and issues, so GitHub work stays on your board.",
