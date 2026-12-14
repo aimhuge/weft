@@ -36,18 +36,33 @@ function themeSource(value, custom) {
 // window background, menus and the startup screen the same theme as the board.
 const THEME_COOKIE = "weft-theme";
 
-async function syncThemeSource(cookies, nativeTheme) {
-  const [saved] = await cookies.get({ name: THEME_COOKIE }).catch(() => []);
-  const [custom] = await cookies.get({ name: CUSTOM_COOKIE }).catch(() => []);
+// main.cjs awaits this before it creates the window, and Chromium answers cookies.get from its network
+// service. When that process comes up late (it did ten minutes late after a restart-when-idle relaunch
+// 2026-12-13), an unbounded read left Weft with no window and no server. So a read that takes longer than
+// this gives up and the window follows the system until the next change to either cookie.
+const READ_TIMEOUT_MS = 1500;
+
+function readCookie(cookies, name, timeoutMs) {
+  let timer;
+  const late = new Promise((resolve) => (timer = setTimeout(() => resolve([]), timeoutMs)));
+  const read = cookies.get({ name }).catch(() => []);
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
+
+async function syncThemeSource(cookies, nativeTheme, timeoutMs) {
+  const [[saved], [custom]] = await Promise.all([
+    readCookie(cookies, THEME_COOKIE, timeoutMs),
+    readCookie(cookies, CUSTOM_COOKIE, timeoutMs),
+  ]);
   nativeTheme.themeSource = themeSource(saved?.value, custom?.value);
 }
 
-async function followThemeChoice(cookies, nativeTheme) {
-  await syncThemeSource(cookies, nativeTheme);
+async function followThemeChoice(cookies, nativeTheme, { timeoutMs = READ_TIMEOUT_MS } = {}) {
+  await syncThemeSource(cookies, nativeTheme, timeoutMs);
   cookies.on("changed", (_event, cookie, cause, removed) => {
     // Rewriting a cookie first reports the old value as removed; wait for the new one.
     if (![THEME_COOKIE, CUSTOM_COOKIE].includes(cookie.name) || (removed && cause === "overwrite")) return;
-    void syncThemeSource(cookies, nativeTheme);
+    void syncThemeSource(cookies, nativeTheme, timeoutMs);
   });
 }
 

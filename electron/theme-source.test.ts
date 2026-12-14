@@ -71,4 +71,13 @@ describe("followThemeChoice", () => {
     await followThemeChoice(cookies, nativeTheme);
     expect(nativeTheme.themeSource).toBe("system");
   });
+
+  it("doesn't hold startup when the cookie store never answers", async () => {
+    // A network service that comes up late left a relaunched Weft with no window: the read must give up.
+    const cookies = { get: vi.fn(() => new Promise<never>(() => {})), on: vi.fn() };
+    const nativeTheme = { themeSource: "" };
+    await followThemeChoice(cookies, nativeTheme, { timeoutMs: 20 });
+    expect(nativeTheme.themeSource).toBe("system");
+    expect(cookies.on).toHaveBeenCalledWith("changed", expect.any(Function));
+  });
 });
