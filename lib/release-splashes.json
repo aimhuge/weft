@@ -176,5 +176,12 @@
       "See who's holding your shared vault keys, and whether they've accepted them.",
       "A vault sent to a new computer sets that project up for you, ready to run."
     ]
+  },
+  "0.9.10": {
+    "lines": [
+      "See who's holding your shared vault keys, and whether they've accepted them.",
+      "A vault sent to a new computer sets that project up for you, ready to run.",
+      "Weft runs lighter on a long day: far less CPU and memory."
+    ]
   }
 }
