@@ -239,7 +239,7 @@ async function startServer({ preferredPort, env, onStatus, onFatal, onMark, onNo
   function launch() {
     const { bin, args, cwd, env: modeEnv } = command(port, app);
     log.write(`\n--- ${new Date().toISOString()} starting: ${path.basename(bin)} ${args.join(" ")}\n`);
-    const child = spawn(bin, args, { cwd, env: { ...process.env, ...env, ...modeEnv }, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(bin, args, { cwd, env: { ...process.env, ...env, ...modeEnv }, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     proc = child;
     startedAt = Date.now();
     for (const stream of [child.stdout, child.stderr]) {

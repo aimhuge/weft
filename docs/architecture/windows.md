@@ -88,6 +88,11 @@ Claude Code threads need none of the lookups: the Agent SDK finds its own `claud
 Codex sign-in runs `codex login` from Weft and shows the browser link in the login dialog.
 For puku-cli and other npm shims, both login and status checks use `spawnPlan()`.
 
+Background status checks and connector commands set `windowsHide: true`, as do the server supervisor,
+Electron's Git lookups and vault-approved commands whose output is captured in the app. Piped stdio alone
+does not hide a Windows console: an npm shim still starts `cmd.exe`, which otherwise flashes a black window
+each time a login poll runs. Interactive terminals keep their own window behavior.
+
 ## Dictation
 
 Same flow as docs/architecture/dictation.md, with three Windows pieces:

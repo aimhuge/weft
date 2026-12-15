@@ -46,7 +46,7 @@ export function runCli(bin: string, args: string[], { timeout, env, encoding = "
   return new Promise((resolve, reject) => {
     // A Windows .cmd shim (the toolchain's gog.cmd, an npm global) runs through cmd.exe (lib/win-command.ts).
     const plan = spawnPlan(bin, args, { env: env ?? process.env });
-    const opts = { timeout, env, encoding, maxBuffer, windowsVerbatimArguments: plan.windowsVerbatimArguments };
+    const opts = { timeout, env, encoding, maxBuffer, windowsHide: true, windowsVerbatimArguments: plan.windowsVerbatimArguments };
     const child = execFile(plan.command, plan.args, opts as Parameters<typeof execFile>[2], (err, stdout, stderr) => {
       if (!err) {
         resolve(stdout);

@@ -57,7 +57,7 @@ function createExec({ spawn, env = process.env, now = Date.now, setTimer = setTi
         resolve({ exitCode, signal: sig, timedOut, output: out, cut, ms: now() - started });
       };
       try {
-        child = spawn(argv[0], argv.slice(1), { cwd, env: { ...baseEnv(env), ...extra, ...values }, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+        child = spawn(argv[0], argv.slice(1), { cwd, env: { ...baseEnv(env), ...extra, ...values }, detached: true, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       } catch (err) {
         out = err.message;
         finish(null, null);
