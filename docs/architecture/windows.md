@@ -93,6 +93,10 @@ Electron's Git lookups and vault-approved commands whose output is captured in t
 does not hide a Windows console: an npm shim still starts `cmd.exe`, which otherwise flashes a black window
 each time a login poll runs. Interactive terminals keep their own window behavior.
 
+Git and GitHub CLI calls throughout the server also hide their consoles, including host-version reads and
+project reflog discovery at startup. These use promisified `execFile` directly and bypass the connector runner;
+covering only login probes leaves their startup and periodic checks able to flash a window.
+
 ## Dictation
 
 Same flow as docs/architecture/dictation.md, with three Windows pieces:

@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 
 export function gitBranch(cwd: string) {
   try {
-    return execFileSync("git", ["-C", cwd, "--no-optional-locks", "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8", timeout: 3000 }).trim() || undefined;
+    return execFileSync("git", ["-C", cwd, "--no-optional-locks", "rev-parse", "--abbrev-ref", "HEAD"], { windowsHide: true, encoding: "utf8", timeout: 3000 }).trim() || undefined;
   } catch {
     return undefined;
   }
@@ -12,7 +12,7 @@ export function gitBranch(cwd: string) {
 
 export function changedLines(cwd: string) {
   try {
-    const out = execFileSync("git", ["-C", cwd, "--no-optional-locks", "diff", "HEAD", "--numstat"], { encoding: "utf8", timeout: 3000 });
+    const out = execFileSync("git", ["-C", cwd, "--no-optional-locks", "diff", "HEAD", "--numstat"], { windowsHide: true, encoding: "utf8", timeout: 3000 });
     let added = 0;
     let removed = 0;
     for (const line of out.split("\n")) {

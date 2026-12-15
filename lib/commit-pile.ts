@@ -209,7 +209,7 @@ export function pilePrompt({ pile, map, commitScript, origin }: PilePromptInput)
 }
 
 function git(cwd: string, args: string[]) {
-  return execFileSync("git", ["-C", cwd, "--no-optional-locks", ...args], { encoding: "utf8", timeout: 5000 });
+  return execFileSync("git", ["-C", cwd, "--no-optional-locks", ...args], { windowsHide: true, encoding: "utf8", timeout: 5000 });
 }
 
 // The top of the git repo holding cwd; throws when cwd isn't in one.

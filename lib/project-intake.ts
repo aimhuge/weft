@@ -49,7 +49,7 @@ function remember(folder: string, keys: string[]) {
 
 function git(folder: string, args: string[]): Promise<string> {
   return new Promise((resolve) => {
-    execFile("git", ["-C", folder, ...args], { timeout: 5000 }, (err, out) => {
+    execFile("git", ["-C", folder, ...args], { windowsHide: true, timeout: 5000 }, (err, out) => {
       resolve(err ? "" : out.trim());
     });
   });

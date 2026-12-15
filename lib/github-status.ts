@@ -22,7 +22,7 @@ const repos = () => globalSingleton("__weftGithubRepos", () => new Map<string, {
 
 export async function githubAccount(): Promise<{ account: GithubAccount | null; error: string | null }> {
   try {
-    const { stdout } = await run("gh", ["api", "user", "--jq", ".login"], { timeout: 10_000 });
+    const { stdout } = await run("gh", ["api", "user", "--jq", ".login"], { windowsHide: true, timeout: 10_000 });
     const login = stdout.trim();
     if (!login) return { account: null, error: "The GitHub CLI isn't logged in. Run gh auth login." };
     return { account: { login, url: `https://github.com/${login}` }, error: null };

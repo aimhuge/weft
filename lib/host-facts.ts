@@ -26,7 +26,7 @@ type Env = Record<string, string | undefined>;
 export type Git = (args: string[], cwd: string) => Promise<string>;
 
 const execGit = promisify(execFile);
-const runGit: Git = async (args, cwd) => (await execGit("git", args, { cwd, timeout: 10_000 })).stdout;
+const runGit: Git = async (args, cwd) => (await execGit("git", args, { windowsHide: true, cwd, timeout: 10_000 })).stdout;
 
 // A Mac re-counts the behind (local refs only) when the last count is this old; a worker's update loop keeps its own.
 export const RECOUNT_MS = 10 * 60_000;

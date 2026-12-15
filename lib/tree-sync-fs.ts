@@ -26,7 +26,7 @@ const isSecret = (p: string) => {
 // Bytes from git, for a file HEAD holds (`git show` would turn them into a string).
 const gitBytes = (root: string, args: string[]) =>
   new Promise<Buffer>((resolve, reject) => {
-    execFile("git", args, { cwd: root, encoding: "buffer", maxBuffer: MAX_FILE + 1024 }, (err, stdout) => {
+    execFile("git", args, { windowsHide: true, cwd: root, encoding: "buffer", maxBuffer: MAX_FILE + 1024 }, (err, stdout) => {
       if (err) reject(new Error(err.message));
       else resolve(stdout);
     });
@@ -53,7 +53,7 @@ export function treeFs(root: string, git: Git = defaultGit) {
     if (!paths.length) return new Set();
     // Exit 1 means none of them is ignored: no output either way.
     const listed = await new Promise<string>((resolve) => {
-      const child = execFile("git", ["check-ignore", "-z", "--stdin"], { cwd: root }, (_err, stdout) => resolve(stdout));
+      const child = execFile("git", ["check-ignore", "-z", "--stdin"], { windowsHide: true, cwd: root }, (_err, stdout) => resolve(stdout));
       child.stdin?.end(paths.join("\0") + "\0");
     });
     return new Set(listed.split("\0").filter(Boolean));

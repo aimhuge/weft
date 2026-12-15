@@ -56,7 +56,7 @@ export async function githubProfile(now = Date.now()): Promise<GithubProfile | n
   if (c.at && now - c.at < (c.profile ? PROFILE_TTL : MISS_TTL)) return c.profile;
   let profile: GithubProfile | null = null;
   try {
-    const { stdout } = await run("gh", ["api", "user"], { timeout: 10_000 });
+    const { stdout } = await run("gh", ["api", "user"], { windowsHide: true, timeout: 10_000 });
     profile = parseProfile(stdout);
   } catch {
     // No gh, not signed in, or offline: keep the last profile we had.

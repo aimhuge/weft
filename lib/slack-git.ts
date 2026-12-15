@@ -72,7 +72,7 @@ function filesUnder(dir: string): string[] {
 
 async function repoOf(cwd: string): Promise<Repo | null> {
   try {
-    const { stdout } = await run("git", ["rev-parse", "--absolute-git-dir", "--git-common-dir"], { cwd });
+    const { stdout } = await run("git", ["rev-parse", "--absolute-git-dir", "--git-common-dir"], { windowsHide: true, cwd });
     // Two lines, always: the git dir, then the common dir (relative to cwd for the main worktree).
     const [gitDir, common] = stdout.trim().split("\n");
     return { cwd, gitDir: String(gitDir), commonDir: path.resolve(cwd, String(common)) };
@@ -85,7 +85,7 @@ async function repoOf(cwd: string): Promise<Repo | null> {
 async function pushedCount(cwd: string, e: ReflogEntry): Promise<number> {
   const range = ZERO.test(e.old) ? [e.sha, "--max-count=50"] : [`${e.old}..${e.sha}`];
   try {
-    const { stdout } = await run("git", ["rev-list", "--count", ...range], { cwd });
+    const { stdout } = await run("git", ["rev-list", "--count", ...range], { windowsHide: true, cwd });
     return Number(stdout.trim()) || 1;
   } catch {
     return 1;

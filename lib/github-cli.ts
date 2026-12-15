@@ -39,7 +39,7 @@ export async function runGh(args: string[], cwd: string): Promise<string> {
   const refusal = ghCredentialRefusal(args);
   if (refusal) throw new Error(refusal);
   try {
-    const { stdout } = await run("gh", args, { cwd, timeout: GH_TIMEOUT_MS, maxBuffer: GH_MAX_BUFFER });
+    const { stdout } = await run("gh", args, { windowsHide: true, cwd, timeout: GH_TIMEOUT_MS, maxBuffer: GH_MAX_BUFFER });
     return stdout.trim();
   } catch (err) {
     throw new Error(ghFailure(err, cwd));
@@ -56,7 +56,7 @@ export async function runGhWithInput(args: string[], cwd: string, input: string)
   const refusal = ghCredentialRefusal(args);
   if (refusal) throw new Error(refusal);
   return new Promise<string>((resolve, reject) => {
-    const child = spawn("gh", args, { cwd, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn("gh", args, { windowsHide: true, cwd, stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), GH_TIMEOUT_MS);
