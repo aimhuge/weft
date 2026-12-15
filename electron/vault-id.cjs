@@ -5,7 +5,7 @@ const path = require("node:path");
 
 function git(folder, args) {
   return new Promise((resolve) => {
-    execFile("git", ["-C", folder, ...args], { timeout: 5000 }, (err, stdout) => resolve(err ? null : String(stdout)));
+    execFile("git", ["-C", folder, ...args], { timeout: 5000, windowsHide: true }, (err, stdout) => resolve(err ? null : String(stdout)));
   });
 }
 

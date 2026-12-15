@@ -338,11 +338,11 @@ describe("when auth login exits", () => {
     child().emit("close", 0, null);
     await flush();
 
-    expect(cp.execFile).toHaveBeenCalledWith("/usr/local/bin/claude", ["auth", "status", "--json"], {
+    expect(cp.execFile).toHaveBeenCalledWith("/usr/local/bin/claude", ["auth", "status", "--json"], expect.objectContaining({
       env: expect.objectContaining({ CLAUDE_CODE_ENTRYPOINT: "sdk-ts" }) as unknown,
       timeout: 10_000,
       maxBuffer: 1024 * 1024,
-    });
+    }));
     expect(lastPublished()?.state).toBe("done");
     expect(first).toHaveBeenCalledTimes(1);
     expect(second).toHaveBeenCalledTimes(1);

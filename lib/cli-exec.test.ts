@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The CLI runner every connector uses: find a command on PATH, run it, hear what it said. Nothing real is
 // touched: node:child_process is faked, so the tests pin the runner's own decisions.
@@ -28,8 +28,12 @@ vi.mock("node:child_process", () => ({
 }));
 
 const { runCli, runCliBuffer, runCliText, whichBin } = await import("./cli-exec");
+const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+
+afterEach(() => Object.defineProperty(process, "platform", platform));
 
 beforeEach(() => {
+  Object.defineProperty(process, "platform", { ...platform, value: "darwin" });
   cp.execFile.mockClear();
   cp.execFileSync.mockClear();
   cp.stdin = [];
@@ -63,7 +67,7 @@ describe("runCli", () => {
   it("is the tool's stdout", async () => {
     cp.answer.stdout = "hello";
     await expect(runCli("/bin/tool", ["say"])).resolves.toBe("hello");
-    expect(cp.execFile).toHaveBeenCalledWith("/bin/tool", ["say"], expect.objectContaining({ timeout: undefined }), expect.any(Function));
+    expect(cp.execFile).toHaveBeenCalledWith("/bin/tool", ["say"], expect.objectContaining({ timeout: undefined, windowsHide: true }), expect.any(Function));
   });
 
   it("passes the timeout, the env and the input along", async () => {

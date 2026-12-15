@@ -88,7 +88,7 @@ export async function authStatus(backend: Backend): Promise<CliStatus> {
     execFile(
       plan.command,
       plan.args,
-      { env, timeout: STATUS_TIMEOUT_MS, maxBuffer: 1024 * 1024, ...(plan.windowsVerbatimArguments && { windowsVerbatimArguments: true }) },
+      { env, windowsHide: true, timeout: STATUS_TIMEOUT_MS, maxBuffer: 1024 * 1024, ...(plan.windowsVerbatimArguments && { windowsVerbatimArguments: true }) },
       (err, stdout: string | undefined, stderr: string | undefined) => {
         const status = check.parse(stdout ?? "", stderr ?? "");
         if (status) {
