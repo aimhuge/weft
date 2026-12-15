@@ -65,9 +65,9 @@ export function sourceBefore(tool: string, input: Record<string, unknown>, after
 function committed(file: string): string | null {
   try {
     const dir = path.dirname(file);
-    const rel = execFileSync("git", ["ls-files", "--full-name", "--", path.basename(file)], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const rel = execFileSync("git", ["ls-files", "--full-name", "--", path.basename(file)], { windowsHide: true, cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     if (!rel) return null;
-    return execFileSync("git", ["show", `HEAD:${rel}`], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    return execFileSync("git", ["show", `HEAD:${rel}`], { windowsHide: true, cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   } catch {
     return null;
   }

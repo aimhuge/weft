@@ -162,7 +162,7 @@ function possibleImporters(root: string, file: string): string[] {
   const parsed = path.parse(file);
   const name = parsed.name === "index" ? path.basename(parsed.dir) : parsed.name;
   try {
-    const out = execFileSync("git", ["grep", "-l", "--untracked", "-F", name, "--", "*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const out = execFileSync("git", ["grep", "-l", "--untracked", "-F", name, "--", "*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs"], { windowsHide: true, cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     return out
       .split("\n")
       .filter(Boolean)

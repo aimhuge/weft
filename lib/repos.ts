@@ -171,7 +171,7 @@ export async function githubRepos({ fresh = false } = {}): Promise<GithubRepo[]>
     const { stdout } = await run(
       "gh",
       ["api", "user/repos?sort=pushed&per_page=100&affiliation=owner,collaborator,organization_member"],
-      { timeout: 20_000, maxBuffer: 32 * 1024 * 1024 },
+      { windowsHide: true, timeout: 20_000, maxBuffer: 32 * 1024 * 1024 },
     );
     const raw = JSON.parse(stdout) as {
       full_name: string;

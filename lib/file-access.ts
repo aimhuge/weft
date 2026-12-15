@@ -155,7 +155,7 @@ export async function statFile(cwd: string, input: string): Promise<FileStat & {
 export async function headOf(cwd: string, input: string): Promise<{ path: string; text: string | null }> {
   const { rel } = await safePath(cwd, input);
   try {
-    const { stdout } = await execFileAsync("git", ["show", `HEAD:./${rel}`], { cwd, maxBuffer: MAX_READ });
+    const { stdout } = await execFileAsync("git", ["show", `HEAD:./${rel}`], { windowsHide: true, cwd, maxBuffer: MAX_READ });
     return { path: rel, text: stdout };
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
@@ -174,7 +174,7 @@ export async function listFiles(cwd: string): Promise<string[]> {
     const { stdout } = await execFileAsync(
       "git",
       ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-      { cwd, maxBuffer: 8 * 1024 * 1024 },
+      { windowsHide: true, cwd, maxBuffer: 8 * 1024 * 1024 },
     );
     const files = stdout.split("\0").filter(Boolean);
     return files.slice(0, MAX_LIST);

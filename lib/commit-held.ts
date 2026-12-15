@@ -24,11 +24,11 @@ import { workDir } from "./work-dir";
 const run = promisify(execFile);
 
 async function git(root: string, args: string[]) {
-  return (await run("git", ["-C", root, ...args], { maxBuffer: 64 << 20 })).stdout;
+  return (await run("git", ["-C", root, ...args], { windowsHide: true, maxBuffer: 64 << 20 })).stdout;
 }
 
 async function writeBlob(root: string, text: string) {
-  const job = run("git", ["-C", root, "hash-object", "-w", "--stdin"]);
+  const job = run("git", ["-C", root, "hash-object", "-w", "--stdin"], { windowsHide: true });
   job.child.stdin?.end(text);
   return (await job).stdout.trim();
 }

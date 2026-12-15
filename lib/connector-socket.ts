@@ -39,7 +39,7 @@ export function repoOfRemote(url: string): string | null {
 
 const originRepo = (cwd: string) =>
   new Promise<string | null>((resolve) => {
-    execFile("git", ["-C", cwd, "config", "--get", "remote.origin.url"], { timeout: 5_000 }, (err, out) => resolve(err ? null : repoOfRemote(out)));
+    execFile("git", ["-C", cwd, "config", "--get", "remote.origin.url"], { windowsHide: true, timeout: 5_000 }, (err, out) => resolve(err ? null : repoOfRemote(out)));
   });
 
 type Reply = Record<string, unknown>;

@@ -34,7 +34,7 @@ async function userId(): Promise<string | null> {
 // gh api with a JSON body on stdin, so the hook's secret never shows in a process list.
 function ghApi(args: string[], folder: string, body?: unknown): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile("gh", ["api", ...args, ...(body === undefined ? [] : ["--input", "-"])], { cwd: folder, timeout: 30_000 }, (err, stdout, stderr) => {
+    const child = execFile("gh", ["api", ...args, ...(body === undefined ? [] : ["--input", "-"])], { windowsHide: true, cwd: folder, timeout: 30_000 }, (err, stdout, stderr) => {
       if (err) reject(Object.assign(new Error(err.message), { code: err.code, stderr }));
       else resolve(stdout);
     });

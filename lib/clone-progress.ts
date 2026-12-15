@@ -50,7 +50,7 @@ export function runClone(fullName: string, target: string): Promise<void> {
   const job: CloneJob = { status: "running", line: "Starting…", percent: 0 };
   jobs().set(key(fullName), job);
   return new Promise<void>((resolve, reject) => {
-    const child = spawn("gh", ["repo", "clone", fullName, target, "--", "--progress"], { timeout: TIMEOUT_MS });
+    const child = spawn("gh", ["repo", "clone", fullName, target, "--", "--progress"], { windowsHide: true, timeout: TIMEOUT_MS });
     let said = "";
     let partial = "";
     const take = (chunk: Buffer) => {

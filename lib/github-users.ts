@@ -12,7 +12,7 @@ import { isGithubLogin, type PersonHit } from "./share-grant-types";
 export type Gh = (args: string[]) => Promise<string>;
 
 const exec = promisify(execFile);
-const realGh: Gh = async (args) => (await exec("gh", args, { timeout: 10_000, maxBuffer: 1024 * 1024 })).stdout;
+const realGh: Gh = async (args) => (await exec("gh", args, { windowsHide: true, timeout: 10_000, maxBuffer: 1024 * 1024 })).stdout;
 
 export const SEARCH_TTL = 5 * 60_000;
 export const SEARCH_LIMIT = 8;

@@ -36,7 +36,7 @@ export const roadmap: Source = (projects) =>
 // Feature and fix commits from the last week, without the changelog and release bookkeeping.
 const log = (cwd: string) =>
   new Promise<string[]>((resolve) =>
-    execFile("git", ["log", "--since=7 days ago", "--format=%s", "-n", "40"], { cwd, timeout: 3_000 }, (err, out) =>
+    execFile("git", ["log", "--since=7 days ago", "--format=%s", "-n", "40"], { windowsHide: true, cwd, timeout: 3_000 }, (err, out) =>
       resolve(err ? [] : out.split("\n").filter((s) => /^(feat|fix|perf|refactor)/.test(s)).slice(0, MAX_ITEMS)),
     ),
   );

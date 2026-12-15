@@ -110,7 +110,7 @@ export async function redactOnWorker(cardId: string, text: string): Promise<stri
 }
 
 export const gitRemote = (root: string) =>
-  new Promise<string | null>((done) => execFile("git", ["-C", root, "remote", "get-url", "origin"], { timeout: 5_000 }, (err, out) => done(err ? null : out.trim())));
+  new Promise<string | null>((done) => execFile("git", ["-C", root, "remote", "get-url", "origin"], { windowsHide: true, timeout: 5_000 }, (err, out) => done(err ? null : out.trim())));
 
 const execHere: Exec = async (req, label) => {
   const { createExec, reply } = await import("../electron/secret-exec.cjs");
