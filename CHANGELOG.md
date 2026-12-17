@@ -8,6 +8,10 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+### Added
+
+- **Search in the ⏰ Crons drawer.** A filter box at the top of the drawer narrows the crons to those whose name, prompt, folder, schedule or source thread's title holds every word you type, in any order; Escape clears it. Files: `components/CronsDrawer.tsx`, `lib/cron-search.ts`.
+
 ## [0.10.0] - 2026-12-14
 
 ### Fixed
