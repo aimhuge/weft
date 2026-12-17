@@ -31,6 +31,16 @@ describe("CronsDrawer", () => {
     expect(view.getByText(/No crons yet/)).toBeInTheDocument();
   });
 
+  it("filters the crons by a search, and says when none match", () => {
+    const { view } = setup([makeCron({ id: "k1", name: "Nightly sweep" }), makeCron({ id: "k2", name: "Digest" })]);
+    const box = view.getByLabelText("Filter crons");
+    fireEvent.change(box, { target: { value: "digest" } });
+    expect(view.queryByText("Nightly sweep")).toBeNull();
+    expect(view.getByText("Digest")).toBeInTheDocument();
+    fireEvent.change(box, { target: { value: "zzz" } });
+    expect(view.getByText(/No crons match/)).toBeInTheDocument();
+  });
+
   it("lists a cron with its schedule and next run", () => {
     const { view } = setup();
     expect(view.getByText("Nightly sweep")).toBeInTheDocument();

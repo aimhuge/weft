@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { searchCrons } from "@/lib/cron-search";
 import { formOf, inputOf, runLabel } from "@/lib/cron-form";
 import type { Cron } from "@/lib/cron-types";
 import { cronSummary, runTone, sortCrons, TONE_CLASS, TONE_LABEL } from "@/lib/crons-view";
@@ -10,6 +11,7 @@ import { hostFor } from "@/lib/project-host";
 import type { Card } from "@/lib/types";
 import CronEditor from "./CronEditor";
 import CronSwitch from "./CronSwitch";
+import SearchField from "./SearchField";
 import { Note } from "./VaultParts";
 import "./crons.css";
 
@@ -96,15 +98,24 @@ function CronItem({ cron, cards, now, onOpenCard, act, update, remove, run }: { 
 // runs as dots (a click opens that run's card and its page), Run now, Edit and Delete. Its name opens the source thread.
 export default function CronsDrawer({ crons, update, remove, run, cards, onOpenCard, notify }: Props) {
   const now = useNow();
+  const [query, setQuery] = useState("");
   const act = (fn: () => Promise<unknown>) => void fn().catch(notify);
   if (!crons.length) {
     return <Note>No crons yet. Open a thread and click ⏰ in its header, or hover one of your messages and click ⏰ to repeat from there.</Note>;
   }
+  const shown = searchCrons(sortCrons(crons), query, (c) => cards.find((k) => k.id === c.sourceId)?.title);
   return (
-    <ul className="min-h-0 flex-1 overflow-y-auto">
-      {sortCrons(crons).map((cron) => (
-        <CronItem key={cron.id} cron={cron} cards={cards} now={now} onOpenCard={onOpenCard} act={act} update={update} remove={remove} run={run} />
-      ))}
-    </ul>
+    <>
+      <SearchField query={query} onQuery={setQuery} label="Filter crons" className="mx-3 my-2" />
+      {shown.length ? (
+        <ul className="min-h-0 flex-1 overflow-y-auto">
+          {shown.map((cron) => (
+            <CronItem key={cron.id} cron={cron} cards={cards} now={now} onOpenCard={onOpenCard} act={act} update={update} remove={remove} run={run} />
+          ))}
+        </ul>
+      ) : (
+        <Note>No crons match “{query.trim()}”.</Note>
+      )}
+    </>
   );
 }
