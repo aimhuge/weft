@@ -13,7 +13,7 @@ const COMMIT_SCRIPT = /\bcommit\.sh\b/;
 
 // The changed files this command line names, repo-relative.
 export async function namedPaths(root: string, command: string) {
-  const { stdout } = await run("git", ["-C", root, "diff", "--name-only", "HEAD"], { maxBuffer: 8 << 20 });
+  const { stdout } = await run("git", ["-C", root, "diff", "--name-only", "HEAD"], { windowsHide: true, maxBuffer: 8 << 20 });
   const words = new Set(command.split(/[\s"']+/));
   return stdout.split("\n").filter((p) => p && words.has(p));
 }

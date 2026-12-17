@@ -48,7 +48,7 @@ describe("parseCloneLine", () => {
 describe("runClone", () => {
   it("runs gh with --progress for git and tracks the job until it's done", async () => {
     const done = runClone("Me/App", "/dev/app");
-    expect(spawn).toHaveBeenCalledWith("gh", ["repo", "clone", "Me/App", "/dev/app", "--", "--progress"], { timeout: 600_000 });
+    expect(spawn).toHaveBeenCalledWith("gh", ["repo", "clone", "Me/App", "/dev/app", "--", "--progress"], { windowsHide: true, timeout: 600_000 });
     expect(cloneProgress("me/app")).toEqual({ status: "running", line: "Starting…", percent: 0 });
     const child = children[0]!;
     child.stderr.emit("data", Buffer.from("Cloning into '/dev/app'...\nReceiving objects:  10% (1/10)\rReceiving obj"));

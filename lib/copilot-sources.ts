@@ -188,7 +188,7 @@ export const supabase: Source = async (projects) => {
 
 const gh = (args: string[], cwd: string) =>
   new Promise<string>((resolve, reject) =>
-    execFile("gh", args, { cwd, timeout: 6_000 }, (err, out) => (err ? reject(new Error(err.message)) : resolve(out))),
+    execFile("gh", args, { windowsHide: true, cwd, timeout: 6_000 }, (err, out) => (err ? reject(new Error(err.message)) : resolve(out))),
   );
 
 // Open PRs and the newest open issues per repo, through your own `gh` sign-in; kept 10 minutes.

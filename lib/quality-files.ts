@@ -46,7 +46,7 @@ function walk(root: string, rel = "", out: string[] = []): string[] {
 // Every file, relative to root: git's tracked and untracked-but-not-ignored files, else a walk.
 export function listFiles(root: string): string[] {
   try {
-    return execFileSync("git", ["ls-files", "-co", "--exclude-standard"], {
+    return execFileSync("git", ["ls-files", "-co", "--exclude-standard"], { windowsHide: true,
       cwd: root,
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,

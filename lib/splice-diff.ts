@@ -12,7 +12,7 @@ export const DIFF_CAP = 32_000;
 
 export type Git = (args: string[], cwd: string) => string;
 
-const git: Git = (args, cwd) => execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+const git: Git = (args, cwd) => execFileSync("git", args, { windowsHide: true, cwd, encoding: "utf8", maxBuffer: 8 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
 
 // One file's diff with only the hunks that mention one of `symbols`; all of it when none do (a symbol renamed
 // away, say) or when the edits named none.

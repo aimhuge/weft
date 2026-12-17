@@ -24,11 +24,11 @@ class FakeChild extends EventEmitter {
   });
 }
 let children: FakeChild[] = [];
-const fakeSpawn = () => {
+const fakeSpawn = vi.fn(() => {
   const c = new FakeChild();
   children.push(c);
   return c;
-};
+});
 const fakeApp = {
   isPackaged: false,
   getPath: (key: string) => (key === "logs" ? path.join(tmpDir, "logs") : tmpDir),
@@ -47,6 +47,7 @@ globalThis.fetch = () => {
 };
 
 afterEach(() => {
+  fakeSpawn.mockClear();
   children = [];
   serverAlive = false;
 });
@@ -94,6 +95,16 @@ async function markReadyAndResolve(handle: Promise<Awaited<ReturnType<typeof sta
 }
 
 describe("startServer supervisor", () => {
+  it("hides the server console on launch and restart while keeping log pipes", async () => {
+    const { handle } = makeSupervisor();
+    const supervisor = await markReadyAndResolve(handle);
+    await supervisor.restart();
+    expect(fakeSpawn).toHaveBeenCalledTimes(2);
+    for (const call of fakeSpawn.mock.calls as unknown[][]) {
+      expect(call[2]).toMatchObject({ windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    }
+  });
+
   it("calls onMark('port') and onStatus on the first crash", async () => {
     const { handle, onStatus, onMark, onNotify } = makeSupervisor();
     await markReady();

@@ -62,7 +62,7 @@ describe("searchGithubUsers", () => {
     h.execFile.mockImplementation((_cmd: string, _args: string[], _opts: unknown, cb: (e: unknown, v: unknown) => void) => cb(null, { stdout: "realuser\thttps://av\n" }));
     expect(await searchGithubUsers("realuser")).toEqual([{ login: "realuser", name: null, avatarUrl: "https://av", kind: "github" }]);
     expect(h.execFile.mock.calls[0]![0]).toBe("gh");
-    expect(h.execFile.mock.calls[0]![2]).toEqual({ timeout: 10_000, maxBuffer: 1024 * 1024 });
+    expect(h.execFile.mock.calls[0]![2]).toEqual({ windowsHide: true, timeout: 10_000, maxBuffer: 1024 * 1024 });
   });
 });
 

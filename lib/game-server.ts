@@ -103,7 +103,7 @@ function userName(): string {
   const c = cache();
   if (c.name === null) {
     try {
-      c.name = execFileSync("git", ["config", "--global", "user.name"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+      c.name = execFileSync("git", ["config", "--global", "user.name"], { windowsHide: true, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     } catch {
       c.name = "";
     }

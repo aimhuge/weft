@@ -6,7 +6,7 @@ import path from "node:path";
 // wrote, and which claimed files are clean again. Both read `git status` and the file's mtime, nothing else.
 
 const git = (cwd: string, args: string[]) =>
-  execFileSync("git", ["-C", cwd, "--no-optional-locks", ...args], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] });
+  execFileSync("git", ["-C", cwd, "--no-optional-locks", ...args], { windowsHide: true, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] });
 
 // The repo holding a folder, as its real path (the way claims name files), or undefined outside git.
 export function repoRoot(cwd: string): string | undefined {

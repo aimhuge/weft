@@ -102,7 +102,7 @@ export const RECENT_MS = 60 * 60 * 1000;
 // can race a card's Done, which commits the same files moments before the click: that's no failure.
 export async function recentCommit(root: string, paths: string[], since = Date.now() - RECENT_MS) {
   const args = ["-C", root, "-c", "core.quotePath=false", "log", `--since=@${Math.floor(since / 1000)}`, "--format=%x00%h", "--name-only", "--", ...paths];
-  const out = (await run("git", args)).stdout;
+  const out = (await run("git", args, { windowsHide: true })).stdout;
   const touched = new Set(out.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("\0")));
   const hash = out.match(/\0(\w+)/)?.[1];
   return { hash, missing: paths.filter((p) => !touched.has(p)) };
@@ -112,7 +112,7 @@ export async function recentCommit(root: string, paths: string[], since = Date.n
 async function finish(root: string, req: CommitRequest, result: CommitResult): Promise<CommitResult> {
   if (req.push) {
     try {
-      await run("git", ["-C", root, "push"], { timeout: 120_000 });
+      await run("git", ["-C", root, "push"], { windowsHide: true, timeout: 120_000 });
       result.pushed = true;
     } catch (err) {
       return { ...result, failed: "push", error: output(err) };
@@ -158,7 +158,7 @@ async function attempt(cardId: string, req: CommitRequest, script: string): Prom
   }
   // Those files' changes are in, so no card's claim on them stands (lib/claims.ts).
   releaseClaims(req.paths.map((p) => path.join(root, p)), held.map((p) => path.join(root, p)), committer.id);
-  result.hash = (await run("git", ["-C", root, "rev-parse", "--short", "HEAD"])).stdout.trim();
+  result.hash = (await run("git", ["-C", root, "rev-parse", "--short", "HEAD"], { windowsHide: true })).stdout.trim();
   // The change's card shipped: its changelog drafts are committed now (lib/changelog-stamp.ts).
   stampAfterCommit(req.done, root, head(root));
   // And CHANGELOG.md goes in right after, before the push below (lib/changelog-write.ts).

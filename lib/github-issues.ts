@@ -78,7 +78,7 @@ export function ghError(err: unknown, folder: string): string {
 
 async function gh(args: string[], folder: string): Promise<string> {
   try {
-    const { stdout } = await run("gh", args, { cwd: folder, timeout: 30_000, maxBuffer: 32 * 1024 * 1024 });
+    const { stdout } = await run("gh", args, { windowsHide: true, cwd: folder, timeout: 30_000, maxBuffer: 32 * 1024 * 1024 });
     return stdout;
   } catch (err) {
     throw new Error(ghError(err, folder));

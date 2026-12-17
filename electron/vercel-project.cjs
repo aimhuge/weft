@@ -106,7 +106,7 @@ function frameworkOf(folder) {
 function gitRemote(folder) {
   const { execFile } = require("node:child_process");
   return new Promise((resolve) => {
-    execFile("git", ["-C", folder, "remote", "get-url", "origin"], { timeout: 5000 }, (err, stdout) => resolve(err ? null : String(stdout)));
+    execFile("git", ["-C", folder, "remote", "get-url", "origin"], { timeout: 5000, windowsHide: true }, (err, stdout) => resolve(err ? null : String(stdout)));
   });
 }
 

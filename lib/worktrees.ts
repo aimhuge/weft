@@ -13,7 +13,7 @@ import type { Card } from "./types";
 const run = promisify(execFile);
 
 export async function git(cwd: string, args: string[], timeout = 60_000): Promise<string> {
-  const { stdout } = await run("git", ["-C", cwd, ...args], { timeout, maxBuffer: 16 << 20 });
+  const { stdout } = await run("git", ["-C", cwd, ...args], { windowsHide: true, timeout, maxBuffer: 16 << 20 });
   return stdout.trimEnd();
 }
 

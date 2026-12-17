@@ -25,7 +25,7 @@ export function clearGithubEmails() {
 }
 
 export async function repoCollaborators(repo: string): Promise<{ login: string; avatarUrl: string }[]> {
-  const { stdout } = await run("gh", ["api", `repos/${repo}/collaborators`, "--paginate", "--jq", '.[] | [.login, .avatar_url] | @tsv'], {
+  const { stdout } = await run("gh", ["api", `repos/${repo}/collaborators`, "--paginate", "--jq", '.[] | [.login, .avatar_url] | @tsv'], { windowsHide: true,
     timeout: 20_000,
     maxBuffer: 4 * 1024 * 1024,
   });
@@ -42,7 +42,7 @@ async function publicEmail(login: string, now: number): Promise<string | null> {
   if (hit && now - hit.at < EMAIL_TTL) return hit.email;
   let email: string | null = null;
   try {
-    const { stdout } = await run("gh", ["api", `users/${login}`, "--jq", ".email"], { timeout: 10_000 });
+    const { stdout } = await run("gh", ["api", `users/${login}`, "--jq", ".email"], { windowsHide: true, timeout: 10_000 });
     const text = stdout.trim();
     email = text && text !== "null" ? text : null;
   } catch {

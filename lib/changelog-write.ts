@@ -13,7 +13,7 @@ import { globalSingleton } from "./global-singleton";
 // has its notes (scripts/release-feed.mjs). A project with no CHANGELOG.md and no entries never gets one.
 
 const run = promisify(execFile);
-const git = (root: string, args: string[]) => run("git", ["-C", root, ...args], { timeout: 120_000, maxBuffer: 8 << 20 });
+const git = (root: string, args: string[]) => run("git", ["-C", root, ...args], { windowsHide: true, timeout: 120_000, maxBuffer: 8 << 20 });
 
 async function versionAt(root: string, rev: string): Promise<string | null> {
   try {

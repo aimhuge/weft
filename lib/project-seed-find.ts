@@ -18,7 +18,7 @@ const run = promisify(execFile);
 const ISSUE_FIELDS = "number,title,body,labels,url,state,updatedAt";
 
 async function gh(args: string[], cwd: string) {
-  const { stdout } = await run("gh", args, { cwd, timeout: 20_000, maxBuffer: 8 * 1024 * 1024 });
+  const { stdout } = await run("gh", args, { windowsHide: true, cwd, timeout: 20_000, maxBuffer: 8 * 1024 * 1024 });
   return JSON.parse(stdout) as GhIssue[];
 }
 
@@ -38,7 +38,7 @@ async function supabase(folder: string) {
 // TODO/FIXME comments in tracked code, leaving out docs and lockfiles.
 async function todos(folder: string) {
   const args = ["grep", "-n", "-I", "-E", "\\b(TODO|FIXME)\\b", "--", ".", ":!*.md", ":!*lock*", ":!*.min.*"];
-  const { stdout } = await run("git", args, { cwd: folder, timeout: 10_000, maxBuffer: 16 * 1024 * 1024 });
+  const { stdout } = await run("git", args, { windowsHide: true, cwd: folder, timeout: 10_000, maxBuffer: 16 * 1024 * 1024 });
   return stdout;
 }
 

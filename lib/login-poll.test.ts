@@ -3,6 +3,7 @@
 // (faked `auth status`, a stand-in child, an in-memory bus) is rebuilt below.
 
 import { EventEmitter } from "node:events";
+import fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LoginView } from "./types";
 
@@ -81,11 +82,24 @@ beforeEach(async () => {
 
 afterEach(() => {
   Object.defineProperty(process, "platform", platform);
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
 describe("post-exit polling", () => {
+  it("checks a Windows shim without opening a console and still reads its status", async () => {
+    const fileStats = fs.statSync(new URL(import.meta.url));
+    setPlatform("win32");
+    vi.stubEnv("PATH", "C:\\Program Files\\Weft");
+    vi.stubEnv("PATHEXT", ".CMD");
+    vi.spyOn(fs, "statSync").mockReturnValueOnce(fileStats);
+    statusSays('{"loggedIn":true}');
+    await expect(login.authStatus("puku")).resolves.toEqual({ loggedIn: true });
+    expect(cp.execFile).toHaveBeenCalledWith(expect.stringMatching(/cmd\.exe$/i), expect.any(Array),
+      expect.objectContaining({ windowsHide: true, windowsVerbatimArguments: true, timeout: 10_000 }));
+  });
+
   it("polls auth status after a clean exit and succeeds when the credential appears", async () => {
     const onDone = vi.fn();
     let calls = 0;

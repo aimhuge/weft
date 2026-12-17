@@ -246,7 +246,7 @@ describe("githubRepos", () => {
     expect(execFile).toHaveBeenCalledWith(
       "gh",
       ["api", "user/repos?sort=pushed&per_page=100&affiliation=owner,collaborator,organization_member"],
-      { timeout: 20_000, maxBuffer: 32 * 1024 * 1024 },
+      { windowsHide: true, timeout: 20_000, maxBuffer: 32 * 1024 * 1024 },
       expect.any(Function),
     );
   });

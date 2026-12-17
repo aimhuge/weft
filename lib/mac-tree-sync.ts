@@ -152,7 +152,7 @@ export function createMacSync(deps: MacSyncDeps) {
 
 const gitDirOf = (dir: string) => {
   try {
-    return path.resolve(dir, execFileSync("git", ["rev-parse", "--git-dir"], { cwd: dir, encoding: "utf8" }).trim());
+    return path.resolve(dir, execFileSync("git", ["rev-parse", "--git-dir"], { windowsHide: true, cwd: dir, encoding: "utf8" }).trim());
   } catch {
     return path.join(dir, ".git");
   }

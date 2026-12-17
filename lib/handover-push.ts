@@ -21,7 +21,7 @@ const gitEnv = (env: NodeJS.ProcessEnv = process.env) => ({ ...env, GIT_TERMINAL
 
 export const defaultGit: Git = (cwd, args, env) =>
   new Promise((resolve, reject) => {
-    execFile("git", args, { cwd, env: gitEnv(env), timeout: 60_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile("git", args, { windowsHide: true, cwd, env: gitEnv(env), timeout: 60_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(new Error(stderr.trim() || err.message));
       else resolve(stdout);
     });

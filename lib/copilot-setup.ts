@@ -22,7 +22,7 @@ const has = (root: string, ...names: string[]) => names.some((n) => fs.existsSyn
 const WEB = ["next", "react", "vue", "svelte", "@sveltejs/kit", "nuxt", "astro", "vite", "@remix-run/react", "solid-js"];
 
 const ghSignedIn = () =>
-  new Promise<boolean>((resolve) => execFile("gh", ["auth", "status"], { timeout: 5_000 }, (err) => resolve(!err)));
+  new Promise<boolean>((resolve) => execFile("gh", ["auth", "status"], { windowsHide: true, timeout: 5_000 }, (err) => resolve(!err)));
 
 const linked = (s: Status, root: string) => Boolean(s.folders?.find((f) => f.folder === root)?.link);
 

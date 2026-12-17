@@ -48,7 +48,7 @@ export const checkInsOn = (file = FILE) => !readState(file).off;
 export const setCheckInsOn = (on: boolean, file = FILE) => writeState({ ...readState(file), off: on ? undefined : true }, file);
 
 export const git = (cwd: string, args: string[]) =>
-  new Promise<string>((resolve) => execFile("git", args, { cwd, timeout: 5_000 }, (err, out) => resolve(err ? "" : out.trim())));
+  new Promise<string>((resolve) => execFile("git", args, { windowsHide: true, cwd, timeout: 5_000 }, (err, out) => resolve(err ? "" : out.trim())));
 
 type Send = (text: string, opts: { cli: string }) => void;
 

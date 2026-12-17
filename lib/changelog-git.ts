@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 // added, the paths and subject of each one, and a sha a thread names. Each is null or empty when git can't answer.
 
 const git = (root: string, args: string[]) =>
-  execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  execFileSync("git", ["-C", root, ...args], { windowsHide: true, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 
 const attempt = <T>(read: () => T, fallback: T): T => {
   try {

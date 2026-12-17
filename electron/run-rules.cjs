@@ -25,7 +25,7 @@ function sameRule(a, b) {
 const MAX_UNTRACKED = 2000;
 function treeFingerprint(cwd) {
   try {
-    const git = (args) => execFileSync("git", args, { cwd, stdio: ["ignore", "pipe", "ignore"], timeout: 5000, maxBuffer: 64 * 1024 * 1024 });
+    const git = (args) => execFileSync("git", args, { cwd, stdio: ["ignore", "pipe", "ignore"], windowsHide: true, timeout: 5000, maxBuffer: 64 * 1024 * 1024 });
     const sum = crypto.createHash("sha256").update(git(["rev-parse", "HEAD"])).update(git(["diff", "HEAD", "--binary"]));
     const untracked = git(["ls-files", "-o", "--exclude-standard", "-z"]).toString().split("\0").filter(Boolean);
     if (untracked.length > MAX_UNTRACKED) return null;

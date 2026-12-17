@@ -24,7 +24,7 @@ function tsvPairs(stdout: string): { login: string; avatarUrl: string }[] {
 
 export async function githubOrgs(): Promise<GithubOrgsResult> {
   try {
-    const { stdout } = await run("gh", ["api", "user/orgs", "--paginate", "--jq", ".[] | [.login, .avatar_url] | @tsv"], OPTS);
+    const { stdout } = await run("gh", ["api", "user/orgs", "--paginate", "--jq", ".[] | [.login, .avatar_url] | @tsv"], { ...OPTS, windowsHide: true });
     const orgs = tsvPairs(stdout).sort((a, b) => a.login.toLowerCase().localeCompare(b.login.toLowerCase()));
     return { orgs, error: null };
   } catch (err) {
@@ -35,7 +35,7 @@ export async function githubOrgs(): Promise<GithubOrgsResult> {
 // An org's live repos as owner/name, sorted; none for a login that isn't an org name.
 export async function githubOrgRepos(org: string): Promise<string[]> {
   if (!ORG_PATTERN.test(org)) return [];
-  const { stdout } = await run("gh", ["api", `orgs/${org}/repos`, "--paginate", "--jq", ".[] | select(.archived | not) | .full_name"], OPTS);
+  const { stdout } = await run("gh", ["api", `orgs/${org}/repos`, "--paginate", "--jq", ".[] | select(.archived | not) | .full_name"], { ...OPTS, windowsHide: true });
   return stdout
     .split("\n")
     .map((s) => s.trim())
@@ -45,7 +45,7 @@ export async function githubOrgRepos(org: string): Promise<string[]> {
 
 export async function githubOrgMembers(org: string): Promise<GithubOrgMember[]> {
   if (!ORG_PATTERN.test(org)) return [];
-  const { stdout } = await run("gh", ["api", `orgs/${org}/members`, "--paginate", "--jq", ".[] | [.login, .avatar_url] | @tsv"], OPTS);
+  const { stdout } = await run("gh", ["api", `orgs/${org}/members`, "--paginate", "--jq", ".[] | [.login, .avatar_url] | @tsv"], { ...OPTS, windowsHide: true });
   return tsvPairs(stdout);
 }
 
