@@ -26,7 +26,10 @@ export function stepOut(session: Session, toolUseId: string): Promise<void> {
   let w = session.retryWindow;
   if (!w) {
     const { promise: closed, resolve: done } = Promise.withResolvers<undefined>();
-    const ready = session.query.setPermissionMode("default").catch(() => {});
+    const ready: Promise<void> = session.query.setPermissionMode("default").then(
+      () => undefined,
+      () => undefined,
+    );
     w = { ids: new Set(), ready, closed, done, timer: setTimeout(() => void backToAuto(session), WINDOW_MS) };
     session.retryWindow = w;
   }
