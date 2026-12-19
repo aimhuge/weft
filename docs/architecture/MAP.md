@@ -126,6 +126,8 @@ When a new doc lands in this folder, add it here on the same change.
   `electron/copilot-window.cjs` is the copilot's own window (behind `WEFT_COPILOT`, `electron/features.cjs`): placed, hidden on close, its open state sent to the board;
   `electron/protocol-client.cjs` registers `weft://` with the OS (the dev Electron too on Windows and Linux) and listens for links;
   `electron/startup-screen.cjs` runs the start screen and shows why the board didn't load (Retry, Logs, Quit);
+  `electron/gpu-recover.cjs` writes every crashed GPU or renderer process to `<logs>/crashes.log` and, after a GPU crash, re-lays out and repaints the window's views and reloads a dead board (before, the board went see-through while the pane kept drawing);
+  `electron/data-dir.cjs` is the `~/.weft` (or `WEFT_DATA`) path;
   `electron/startup-timer.cjs` times every launch into `~/.weft/startup.jsonl` (`node electron/startup-timer.cjs` lists them).
 - `electron/browser-pane.cjs`: native browser pane, a set of tabs per card (`electron/pane-tabs.cjs`: which tabs, which is current;
   `electron/pane-ipc.cjs` the board's IPC, `electron/pane-find.cjs` ⌘F in the page, `electron/pane-url.cjs` address rules (`addressBarUrl` turns the board's non-addresses into a Google search; threads keep to `normalizeUrl`), `electron/pane-zoom.cjs`, `electron/pane-capture.cjs` screenshots and thumbnails,

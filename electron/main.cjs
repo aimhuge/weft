@@ -15,7 +15,7 @@ const {
   shell,
 } = require("electron");
 const crypto = require("node:crypto");
-const os = require("node:os");
+const { dataDir } = require("./data-dir.cjs");
 const path = require("node:path");
 const { registerAboutBridge } = require("./about.cjs");
 const { COPILOT_ENABLED } = require("./features.cjs");
@@ -110,10 +110,6 @@ listenForLinks({ app, protocol: PROTOCOL, showMain, handleLink });
 
 function background() {
   return nativeTheme.shouldUseDarkColors ? "#131312" : "#f4f3ef";
-}
-
-function dataDir() {
-  return process.env.WEFT_DATA || path.join(os.homedir(), ".weft");
 }
 
 function sendMenu(action, payload) {
@@ -294,6 +290,9 @@ const menus = createMenus({
   toggleCopilot,
   dataDir,
 });
+
+// A crashed GPU or renderer goes in <logs>/crashes.log, and a GPU crash gets the window drawing again (electron/gpu-recover.cjs).
+require("./gpu-recover.cjs").watchProcesses({ app, getWindow: () => win, getBoard: () => appView });
 
 // ---- IPC from the board and copilot ----
 
