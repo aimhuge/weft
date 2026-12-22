@@ -102,11 +102,11 @@ describe("hostRerunModel", () => {
   });
 
   it("is the next model when the card already ran on the default", () => {
-    expect(hostRerunModel({ backend: "claude", model: "claude-fable-5-2" })).toBe("claude-opus-5-5");
+    expect(hostRerunModel({ backend: "claude", model: "claude-fable-5-2" })).toBe("claude-opus-5-6");
   });
 
   it("skips another version of the same family, which likely shares the limit", () => {
-    expect(hostRerunModel({ backend: "claude", model: "claude-fable-5-1" })).toBe("claude-opus-5-5");
+    expect(hostRerunModel({ backend: "claude", model: "claude-fable-5-1" })).toBe("claude-opus-5-6");
     expect(hostRerunModel({ backend: "puku", model: "puku-ai-2.8" })).toBe("opus-4.8");
   });
 
