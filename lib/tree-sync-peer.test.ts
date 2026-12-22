@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { treeFs } from "./tree-sync-fs";
 import { createPeer, type SyncPeer, type SyncStatus } from "./tree-sync-peer";
 
@@ -66,6 +66,19 @@ async function settle(...ps: SyncPeer[]) {
 const at = (root: string, p: string) => (existsSync(path.join(root, p)) ? readFileSync(path.join(root, p), "utf8") : null);
 
 describe("folder sync between two checkouts", () => {
+  it("leaves no periodic checks when stopped during startup", async () => {
+    const { px } = link();
+    const timers = vi.spyOn(globalThis, "setInterval");
+    try {
+      const starting = px.start();
+      px.stop();
+      await starting;
+      expect(timers).not.toHaveBeenCalled();
+    } finally {
+      timers.mockRestore();
+    }
+  });
+
   it("brings both ends level at hello, each way, and leaves secrets and ignored files alone", async () => {
     writeFileSync(path.join(x, "a.ts"), "a from x\n");
     writeFileSync(path.join(x, "new.ts"), "new\n");

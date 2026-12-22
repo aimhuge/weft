@@ -53,6 +53,7 @@ lib/mac-tree-sync.ts  ◀─ /api/tree-sync ─▶ lib/line-tree-sync.ts ─ tre
   so work done while the line was down just flows when it comes back.
 - **The checkout** (`lib/tree-sync-fs.ts`): states from `git status` and `git ls-tree`, writes through a temp file
   renamed over the old (never through a symlinked folder out of the checkout), bytes checked against their blob id.
+- Closing a channel during startup stops the peer immediately. Only the current session may start a watcher, and stopped peers cannot install periodic checks.
 - **The board window carries it**, since it holds the session line ([project-hosts.md](project-hosts.md)): it opens the
   `tree` channel whenever the worker's line comes up (`keepSynced`, held from `useTreeSync` in the worker board hook), and
   pumps texts; the server's peer does the files. It holds the worker's line while a folder syncs.

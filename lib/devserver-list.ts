@@ -1,13 +1,12 @@
 import type { DevServerEntry, DevServerStatus } from "./types";
-import { devStatus, runs } from "./devserver";
+import { devStatus, listening, runs } from "./devserver";
 import { isDevServerTask } from "./tasks";
 import { listCards } from "./store";
 
 // The Weft-wide list of dev servers (lib/devserver.ts "weft" runs, plus background shell tasks
 // threads started the old way). The drawer reads this; mcp__devservers__status replies with it.
 export async function listDev(): Promise<DevServerEntry[]> {
-  // Probed together: each probe can take up to its 2s timeout.
-  const weft = await Promise.all([...runs].map(async ([cardId, run]) => toEntry(cardId, run, await devStatus(cardId, run.url))));
+  const weft = await Promise.all([...runs].map(async ([cardId, run]) => toEntry(cardId, run, await devStatus(cardId, run.url, listening))));
   const thread: DevServerEntry[] = [];
   for (const card of listCards()) {
     if (!card.tasks) continue;

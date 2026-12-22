@@ -1,6 +1,6 @@
 import path from "node:path";
 import { detectDevCommands } from "./dev-commands";
-import { devStatus, reachable, restartDev, runs, startDev, type Run } from "./devserver";
+import { devStatus, listening, restartDev, runs, startDev, type Run } from "./devserver";
 import { listCards } from "./store";
 import type { Card, DevLauncher, LauncherCommand, ServiceState } from "./types";
 
@@ -38,9 +38,9 @@ function owner(key: string, cards: readonly Card[]): { cardId: string; title?: s
 
 async function withRun(cwd: string, c: LauncherCommand, cards: readonly Card[]): Promise<LauncherCommand> {
   const found = runFor(cwd, c.command);
-  if (!found) return c.url && (await reachable(c.url)) ? { ...c, answering: true } : c;
+  if (!found) return c.url && (await listening(c.url)) ? { ...c, answering: true } : c;
   const url = found.run.url ?? c.url;
-  const status = await devStatus(found.key, url);
+  const status = await devStatus(found.key, url, listening);
   // With no url to probe, a live run reads as running until it exits (as in lib/devserver-list.ts).
   const state: ServiceState = status.state === "starting" && !url ? "running" : status.state;
   return { ...c, run: { id: `dev:${found.key}`, state, startedAt: found.run.startedAt, restarts: found.run.restarts ?? 0, ...owner(found.key, cards) } };

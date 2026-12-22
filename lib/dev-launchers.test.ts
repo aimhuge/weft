@@ -14,7 +14,7 @@ const startDev = vi.fn();
 vi.mock("./devserver", () => ({
   runs: runMap,
   devStatus,
-  reachable,
+  listening: reachable,
   restartDev,
   startDev,
 }));

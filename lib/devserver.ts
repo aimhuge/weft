@@ -1,3 +1,4 @@
+import { createConnection } from "node:net";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import type { DevServerStatus } from "./types";
 import { cliEnv } from "./env";
@@ -32,10 +33,42 @@ export async function reachable(url: string): Promise<boolean> {
   }
 }
 
-export async function devStatus(cardId: string, url?: string): Promise<DevServerStatus> {
+// A Services refresh asks about both live runs and every command in every open
+// folder. Share the same socket across rows. Only explicit readiness checks
+// (start and review) should make a local framework compile and render a page.
+const pending = new Map<string, Promise<boolean>>();
+
+export function listening(raw: string): Promise<boolean> {
+  const url = URL.parse(raw);
+  if (!url || !["http:", "https:"].includes(url.protocol)) return Promise.resolve(false);
+  const host = url.hostname === "[::1]" ? "::1" : url.hostname;
+  const local = ["localhost", "127.0.0.1", "::1", "0.0.0.0"].includes(host);
+  const key = local ? url.origin : url.href;
+  const current = pending.get(key);
+  if (current) return current;
+  const check = local ? portOpen(host, Number(url.port || (url.protocol === "https:" ? 443 : 80))) : reachable(raw);
+  const result = check.finally(() => pending.delete(key));
+  pending.set(key, result);
+  return result;
+}
+
+function portOpen(host: string, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = createConnection({ host, port });
+    const finish = (up: boolean) => {
+      socket.destroy();
+      resolve(up);
+    };
+    socket.once("connect", () => finish(true));
+    socket.once("error", () => finish(false));
+    socket.setTimeout(1000, () => finish(false));
+  });
+}
+
+export async function devStatus(cardId: string, url?: string, check = reachable): Promise<DevServerStatus> {
   const run = runs.get(cardId);
   const probe = url ?? run?.url;
-  const up = probe ? await reachable(probe) : false;
+  const up = probe ? await check(probe) : false;
   const state = !run ? (up ? "running" : "stopped") : run.exited ? (run.failed ? "failed" : "stopped") : up ? "running" : "starting";
   return { state, command: run?.command, reachable: up, log: run?.log.trim().split("\n").slice(-12).join("\n") ?? "" };
 }

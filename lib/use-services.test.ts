@@ -34,6 +34,18 @@ afterEach(() => {
 });
 
 describe("useServices", () => {
+  it("skips ticks while a slow poll is outstanding, then resumes", async () => {
+    vi.useFakeTimers();
+    let finish!: () => void;
+    api.services.mockReturnValueOnce(new Promise((resolve) => { finish = () => resolve({ services: [] }); }));
+    renderHook(() => useServices(true));
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(api.services).toHaveBeenCalledTimes(1);
+    await act(() => { finish(); return Promise.resolve(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(api.services).toHaveBeenCalledTimes(2);
+  });
+
   it("loads the list, and again on focus", async () => {
     const { result } = renderHook(() => useServices());
     await waitFor(() => expect(result.current.loaded).toBe(true));
@@ -69,10 +81,8 @@ describe("useServices", () => {
     // Open the drawer: the effect re-runs (one immediate call) and starts the prefs-driven rate (2000ms).
     rerender({ active: true });
     expect(api.services).toHaveBeenCalledTimes(3);
-    await act(() => {
-      vi.advanceTimersByTime(2_000);
-      return Promise.resolve();
-    });
+    // Resolve the opening request before ticking. A pending request now skips the tick.
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
     expect(api.services).toHaveBeenCalledTimes(4);
   });
 

@@ -20,6 +20,7 @@ export function useServices(open = false) {
   const [error, setError] = useState<string | null>(null);
   const refreshMs = useSyncExternalStore(subscribeServicesRefresh, servicesRefreshMs, () => DEFAULT_REFRESH_MS);
   const latest = useRef(0);
+  const loading = useRef(false);
   // Read in reload: an open drawer also asks for each dev server's real memory (lib/dev-footprint.ts).
   const active = useRef(open);
   useEffect(() => {
@@ -28,6 +29,7 @@ export function useServices(open = false) {
 
   const reload = useCallback(async () => {
     const mine = ++latest.current;
+    loading.current = true;
     try {
       const answer = await api.services(active.current);
       if (mine !== latest.current) return;
@@ -39,12 +41,16 @@ export function useServices(open = false) {
       setError(null);
     } catch (err) {
       if (mine === latest.current) setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (mine === latest.current) loading.current = false;
     }
   }, []);
 
   useEffect(() => {
-    const load = () => void reload();
-    load();
+    // A slow process snapshot can span several ticks. User actions and
+    // opening the drawer still request fresh data immediately.
+    const load = () => { if (!loading.current) void reload(); };
+    void reload();
     window.addEventListener("focus", load);
     const every = open ? refreshMs : IDLE_POLL_MS;
     const poll = every ? setInterval(load, every) : undefined;

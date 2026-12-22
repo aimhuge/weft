@@ -1,3 +1,5 @@
+import { createServer } from "node:net";
+import { once } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Card } from "./types";
 
@@ -39,6 +41,36 @@ afterEach(() => {
   cards.length = 0;
 });
 
+describe("passive service checks", () => {
+  it("shares five concurrent checks without sending a page request and notices shutdown", async () => {
+    const bytes = vi.fn();
+    const connected = vi.fn();
+    const server = createServer((socket) => {
+      connected();
+      socket.on("data", bytes);
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("expected a TCP listener");
+    const url = `http://127.0.0.1:${address.port}`;
+    try {
+      const accepted = once(server, "connection");
+      const checks = Array.from({ length: 5 }, (_, i) => dev.listening(`${url}/${i}`));
+      expect(await Promise.all(checks)).toEqual([true, true, true, true, true]);
+      await accepted;
+    } finally {
+      server.close();
+      await once(server, "close");
+    }
+    expect(connected).toHaveBeenCalledTimes(1);
+    expect(bytes).not.toHaveBeenCalled();
+    expect(await dev.listening(url)).toBe(false);
+    expect(await dev.listening("bad url")).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe("parseUrl", () => {
   it("reads localhost:N, port N, and on port N", () => {
     expect(list.parseUrl("npm run dev (localhost:3000)")).toBe("http://localhost:3000");
@@ -75,8 +107,10 @@ describe("listDev", () => {
     // The thread task was started first; the Weft run came later.
     cards.push({ id: "t1", title: "T1", cwd: "/proj2", tasks: [{ id: "tk1", kind: "shell", description: "next dev on port 4001", background: true, status: "running", startedAt: 5 }] } as Card);
     await dev.startDev("a", "npm run dev", "/proj", "A", "http://localhost:3000");
-    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+    const probe = vi.spyOn(dev, "listening").mockResolvedValue(true);
     const all = await list.listDev();
+    expect(probe).toHaveBeenCalledWith("http://localhost:3000");
+    probe.mockRestore();
     expect(all).toHaveLength(2);
     expect(all[0]).toMatchObject({ source: "weft", cardId: "a", title: "A", cwd: "/proj", command: "npm run dev", url: "http://localhost:3000" });
     expect(all[0]?.state).toBe("running");

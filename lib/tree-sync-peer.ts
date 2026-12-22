@@ -74,7 +74,7 @@ export function createPeer(deps: PeerDeps) {
   const post = (m: SyncMessage) => frame(m, `f${frag++}`).forEach((t) => deps.send(t));
   // One thing at a time, in order: messages, watcher batches and checks never interleave.
   const serial = (task: () => Promise<unknown>) => {
-    const next = queue.then(task).catch((err: unknown) => log(`folder sync: ${(err as Error).message}`));
+    const next = queue.then(() => stopped ? undefined : task()).catch((err: unknown) => log(`folder sync: ${(err as Error).message}`));
     queue = next;
     return next;
   };
@@ -86,6 +86,7 @@ export function createPeer(deps: PeerDeps) {
   let saving: ReturnType<typeof setTimeout> | undefined;
   function saveBases() {
     clearTimeout(saving);
+    if (stopped) return;
     saving = setTimeout(() => {
       if (!where) return;
       const body = JSON.stringify({ head: where.head, files: engine.saved() });
@@ -228,6 +229,7 @@ export function createPeer(deps: PeerDeps) {
       const at = await deps.fs.where();
       for (const [p, s] of Object.entries(await loadBases(at.head))) engine.local(p, s);
       await serial(hello);
+      if (stopped) return;
       timers.push(setInterval(() => void serial(check), deps.checkMs ?? 2_000));
       timers.push(setInterval(() => void serial(rescan), deps.rescanMs ?? 15_000));
     },

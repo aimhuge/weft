@@ -83,6 +83,24 @@ describe("open", () => {
 });
 
 describe("opened", () => {
+  it("never attaches a late watcher when the channel closes during startup", async () => {
+    const m = make();
+    const opening = m.sync.opened(T);
+    m.sync.close(T);
+    await opening;
+    expect(m.watch).not.toHaveBeenCalled();
+    expect(m.peer.spies.stop).toHaveBeenCalledTimes(1);
+    expect(m.sync.count()).toBe(0);
+  });
+
+  it("cleans up a started peer when the watcher fails to attach", async () => {
+    const m = make();
+    m.watch.mockImplementationOnce(() => { throw new Error("cannot watch"); });
+    await expect(m.sync.opened(T)).rejects.toThrow("cannot watch");
+    expect(m.sync.count()).toBe(0);
+    expect(m.peer.spies.stop).toHaveBeenCalledTimes(1);
+  });
+
   it("refuses a folder this Mac has no checkout of", async () => {
     await expect(make(null).sync.opened(T)).rejects.toThrow("no checkout");
   });

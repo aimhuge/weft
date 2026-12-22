@@ -91,6 +91,7 @@ export function createMacSync(deps: MacSyncDeps) {
         self: deps.self(),
         other: { id: t.workerId.toLowerCase(), label: t.workerName ?? "your worker" },
         send: (text) => {
+          if (sessions.get(k) !== session) return;
           if (session.held.length >= MAX_HELD) { close(t); return; }
           session.held.push(text);
           session.waiting?.();
@@ -100,20 +101,28 @@ export function createMacSync(deps: MacSyncDeps) {
         // A commit a thread makes on the worker doesn't leave this checkout behind: it catches up (lib/tree-sync-follow.ts).
         follow: follower(dir, t.workerName ?? "your worker"),
         onStatus: (s) => {
+          if (sessions.get(k) !== session) return;
           session.status = s;
           statuses.set(k, s);
           if (s.kind === "synced") leads.delete(k);
         },
       });
       session.peer = peer;
-      sessions.set(k, session);
-      await peer.start();
-      const unwatch = deps.watch(dir, (paths) => void peer.touched(paths));
+      let unwatch: (() => void) | undefined;
       session.stop = () => {
-        unwatch();
+        unwatch?.();
         peer.stop();
         statuses.set(k, { kind: "paused", reason: "Not connected to the worker right now." });
       };
+      sessions.set(k, session);
+      try {
+        await peer.start();
+        if (sessions.get(k) !== session) return;
+        unwatch = deps.watch(dir, (paths) => void peer.touched(paths));
+      } catch (err) {
+        if (sessions.get(k) === session) close(t);
+        throw err;
+      }
     },
 
     receive(t: Target, texts: string[]): void {
