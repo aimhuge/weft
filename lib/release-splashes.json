@@ -1,4 +1,11 @@
 {
+  "0.10.1": {
+    "lines": [
+      "Leave Services open without making your dev server render the homepage every second.",
+      "Find a scheduled task by searching the Crons drawer for its name, prompt or folder.",
+      "Choose Opus 5.6 or Sonnet 5.6 when you start a Claude Code thread."
+    ]
+  },
   "0.10.0": {
     "lines": [
       "A restart no longer leaves Weft without a window, so your board is always there when you come back",
