@@ -318,7 +318,8 @@
       "qs@>=6.7.0 <6.16.1": "^6.16.1",
       "ip-address@<10.7.4": "^10.7.4",
       "semver@>=6.0.0 <6.3.2": "^6.3.2",
-      "semver@>=7.0.0 <7.8.6": "^7.8.6"
+      "semver@>=7.0.0 <7.8.6": "^7.8.6",
+      "plist@<5.0.1": "^5.0.1"
     },
     "patchedDependencies": {
       "libsodium-wrappers@0.7.16": "patches/libsodium-wrappers@0.7.16.patch"
