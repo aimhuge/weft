@@ -8,10 +8,18 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-22
+
 ### Added
 
-- **Search in the ⏰ Crons drawer.** A filter box at the top of the drawer narrows the crons to those whose name, prompt, folder, schedule or source thread's title holds every word you type, in any order; Escape clears it. Files: `components/CronsDrawer.tsx`, `lib/cron-search.ts`.
-- **Opus 5.6 and Sonnet 5.6 in the model picker.** Claude Code cards can now run on `claude-opus-5-6` and `claude-sonnet-5-6`, listed above the 5.5 models, which stay available. When a Fable card hits a limit, it now falls back to Opus 5.6. (`lib/new-thread.ts`)
+- Search the Crons drawer by name, prompt, folder, schedule or thread title. Press Escape to clear the filter.
+- Choose Opus 5.6 or Sonnet 5.6 for Claude Code cards. The 5.5 models remain available.
+
+### Fixed
+
+- Services checks local ports without repeatedly loading your homepage. Commands that share a server now share a check, and slow checks no longer pile up.
+- Closing a folder sync during startup stops its background checks and file watcher.
+- The board repaints after a GPU crash. On Windows, background Git and status checks no longer pop up console windows.
 
 ## [0.10.0] - 2026-12-14
 
