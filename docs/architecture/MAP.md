@@ -72,7 +72,7 @@ matching doc below. When a feature lands, add or update its entry here and in it
 - `editor.md` — the open card's four columns (thread, editor, pane, show), the editor (CodeMirror, TipTap markdown with diff3 saves, Changes vs. HEAD), the files route and its safety, `weft:open-file`, inline diffs.
 - `file-drop.md` — files dragged from Finder: the hand-off store, the window router, the `dropTarget` composers, why waiting files go in on the next task.
 - `simple-mode.md` — Regular mode's pieces, each its own toggle (full-page pane with the shared composer, folded turn steps, one-box new card, three-pile board).
-- `show-rail.md` — the browser pane's 72 px rail of one mini per turn and per page, its dots, fallbacks and browser history, and the two events that sync it with the chat.
+- `show-rail.md` — the browser pane's 72 px rail (folds to an edge strip, opens on hover/focus/pin: `components/EdgeReveal.tsx`) of one mini per turn and per page, its dots, fallbacks and browser history, and the two events that sync it with the chat.
 - `board-view.md` — `mcp__board_view__*`: a thread's eyes and hands on the board window itself, fixed scripts, the token-guarded control server.
 - `keyboard-shortcuts.md` — the shortcut registry, the `?` sheet, the printed sheet, tooltips, key badges, the `ModifierHint` component, ⌘T new browser tab (`lib/pane-new-tab.ts`), ⌘F find in the thread and the pane (`lib/thread-find.ts`, `lib/use-thread-find.ts`, `lib/find-highlight.ts`, `lib/find-reveal.ts`, `components/FindField.tsx`, `components/PaneFind.tsx`).
 - `themes.md` — System/Light/Dark, a scene (one of Weft's pictures behind the board with its own palette), or a theme you prompted up.

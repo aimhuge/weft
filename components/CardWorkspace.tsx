@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { COLUMNS, type ColumnId, type Layout } from "@/lib/workspace-layout";
+import EdgeReveal from "./EdgeReveal";
 import Icon, { type IconName } from "./Icon";
 
 const SLIVER_WIDTH = 18; // An 18 px sliver for a closed column, its icon centered.
@@ -82,6 +83,12 @@ function Column({
     );
   }
   const isFill = id === fill;
+  // The show rail (the history) folds to an edge strip and opens on hover or focus (components/EdgeReveal.tsx).
+  if (id === "show" && !isFill) {
+    return (
+      <EdgeReveal width={layout.width[id]}>{node}</EdgeReveal>
+    );
+  }
   return (
     <div
       data-column={id}
