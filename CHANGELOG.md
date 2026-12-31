@@ -8,6 +8,10 @@ lands; a release moves those lines under its version and tags the commit `vX.Y.Z
 
 ## [Unreleased]
 
+### Changed
+
+- **The history rail folds to the right edge.** The Show column (the history of turns and pages at the right of an open card) is now an 8 px strip that gives its space back to the page. Move the pointer to the right edge and it opens; it stays open while you hover it, tab into it, or pin it with the edge handle (tap, Enter or Space), and folds 250 ms after the pointer leaves. The rail stays mounted, so page pictures and follow-the-chat keep working. The left side, other columns and Simple mode's pill are unchanged. `components/EdgeReveal.tsx`, `components/CardWorkspace.tsx`.
+
 ## [0.10.1] - 2026-12-22
 
 ### Added
