@@ -58,7 +58,9 @@ describe("CardWorkspace", () => {
     expect(screen.getByTestId("thread")).toBeTruthy();
     expect(screen.queryByTestId("editor")).toBeNull();
     expect(screen.getByTestId("pane")).toBeTruthy();
+    // show stays mounted but folded to an edge strip (components/EdgeReveal.tsx)
     expect(screen.getByTestId("show")).toBeTruthy();
+    expect(document.querySelector('[data-edge-reveal="folded"]')).toBeTruthy();
   });
 
   it("marks the fill column with data-fill and renders others with a width style", () => {

@@ -7,6 +7,15 @@ name and a relative time ("just now", "2m", "1h") under it; a turn is a light ro
 words (three lines, clamped) and the time, so the pictures carry the rail. It's a view over the thread the
 board already has, plus one field (each message you send carries `page`) and the page pictures. No model calls.
 
+## Folded to the edge
+
+The show *column* (the rail's slot at the right of an open card's workspace, `components/CardWorkspace.tsx`) is wrapped in
+`components/EdgeReveal.tsx`: folded it takes an 8 px strip, so the page reclaims the space; the pointer reaching that
+edge opens it to its column width, and it stays open while hovered, while anything in it has focus, or when pinned (the
+edge handle is a button: tap or Enter/Space pins it, again lets go), folding 250 ms after the pointer leaves. The rail stays
+mounted (clipped), so page pictures and follow-the-chat keep working. The in-pane rail of Simple mode's full-page pane
+(`RailPill`) is unchanged.
+
 ## Where it lives
 
 - `lib/show-rail.ts`: the pure projection, `showMinis(items, { live, now, visits })` → `Mini[]`
